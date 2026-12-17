@@ -110,5 +110,5 @@ const arcadeMode = (() => {
   ui.build.textContent='Full arsenal online';
  }
 
- return {start,update,defeat,updateHud};
+ return {start,update,defeat,updateHud,formations};
 })();

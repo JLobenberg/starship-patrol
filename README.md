@@ -141,13 +141,13 @@ Unofficial fan-inspired prototype with generated painted artwork.
 
 Repair stations appear in safe transit after sectors 2, 6, 10, 14, 18, and 22. Approach the docking bay and press **C** to fly inside and restore hull. Repairs take 10 seconds per full hull of damage, plus docking and departure. Each station can service the ship once. Hold W to fly past a station when you want to skip repairs.
 
-## Vector mode
+## Battle Arena mode
 
-Pick **Vector** in the game-mode selector, then choose one of five Federation ships. Rounds of enemy ships attack in a large open arena.
+Pick **Battle Arena** in the game-mode selector, then choose one of five Federation ships. It is Arcade flown in all directions: the same waves, enemy hit points and scoring in a large open arena, with a Borg cube every fifth wave.
 
 - Left click: fly to that point, speeding up and braking. Hold to keep flying toward the cursor.
 - Point with the mouse and press Q, W, E or R: each press fires that weapon at the pointer, in any direction.
-- Phasers strip shields and torpedoes break hulls. Armor reduces hull damage. Shields recharge after a few seconds without being hit.
+- Phasers strip shields and torpedoes break hulls. Armor reduces hull damage. As in Arcade, shields recharge seven seconds after the last hit.
 
 | Ship | Class | Q | W | E | R |
 | --- | --- | --- | --- | --- | --- |

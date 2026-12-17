@@ -1,8 +1,8 @@
 'use strict';
 
-// Vector mode: free flight with the mouse, Q W E R weapons aimed at the pointer,
-// heavy shields and salvage upgrades in an open arena.
-// Players see "Vector"; the code, state and element ids still say "dogfight".
+// Battle Arena: Arcade flown in all directions. Waves, enemy hit points and
+// scoring follow Arcade; you steer with the mouse and aim Q W E R at the pointer.
+// Players see "Battle Arena"; the code, state and element ids still say "dogfight".
 const dogfightMode = (() => {
  const WORLD_W=5600,WORLD_H=5200;
  // How many world units one canvas pixel shows. Higher shows more battlefield.
@@ -13,49 +13,41 @@ const dogfightMode = (() => {
  // Star Trek weapon systems. All of them can fire in any direction.
  // type: beam (instant), bolt (flies), buff (protects your own ship).
  const WEAPONS={
-  phasers:{name:'Phaser array',type:'beam',color:'#ff9b42',cooldown:1.1,damage:95,shield:1.3,hull:0.8,range:560},
-  heavyPhasers:{name:'Type XII phasers',type:'beam',color:'#ffad4d',cooldown:1.4,damage:140,shield:1.3,hull:0.8,range:620},
-  phaserStrip:{name:'Phaser strip',type:'beam',color:'#ff9b42',cooldown:1.3,damage:65,shield:1.4,hull:0.7,range:420},
-  lance:{name:'Phaser lance',type:'beam',color:'#ffd27a',cooldown:10,damage:430,shield:1,hull:1.2,range:950,width:16,pierce:true},
-  tractor:{name:'Tractor beam',type:'beam',color:'#7fc8ff',cooldown:8,damage:30,shield:1,hull:1,range:520,slow:4},
-  pulse:{name:'Pulse phasers',type:'bolt',color:'#ffa23c',cooldown:0.55,damage:15,shield:1.1,hull:1,speed:860,life:0.7,r:6,count:1,burst:4,twin:16,look:'glow',size:12},
-  photon:{name:'Photon torpedoes',type:'bolt',color:'#ff664b',cooldown:2.3,damage:75,shield:0.6,hull:1.6,speed:520,life:2.2,r:9,count:2,spread:0.09},
-  salvo:{name:'Photon salvo',type:'bolt',color:'#ff664b',cooldown:3,damage:68,shield:0.6,hull:1.6,speed:520,life:2.3,r:9,count:3,spread:0.11},
-  broadside:{name:'Torpedo broadside',type:'bolt',color:'#ff664b',cooldown:4.2,damage:60,shield:0.6,hull:1.6,speed:480,life:2.4,r:9,count:6,spread:0.13},
-  quantum:{name:'Quantum torpedo',type:'bolt',color:'#9cddff',cooldown:6,damage:260,shield:0.8,hull:1.5,speed:460,life:3.2,r:13,count:1},
-  transphasic:{name:'Transphasic torpedo',type:'bolt',color:'#c9a2ff',cooldown:9,damage:240,shield:1,hull:1.3,speed:430,life:3.2,r:13,count:1,bypass:0.6,look:'glow',size:30},
-  tricobalt:{name:'Tricobalt device',type:'bolt',color:'#ffd166',cooldown:10,damage:300,shield:1,hull:1.3,speed:300,life:3.6,r:16,count:1,splash:240,look:'glow',size:38},
+  phasers:{name:'Phaser array',type:'beam',color:'#ff9b42',cooldown:1.1,damage:57,shield:1.3,hull:0.8,range:560},
+  heavyPhasers:{name:'Type XII phasers',type:'beam',color:'#ffad4d',cooldown:1.4,damage:84,shield:1.3,hull:0.8,range:620},
+  phaserStrip:{name:'Phaser strip',type:'beam',color:'#ff9b42',cooldown:1.3,damage:39,shield:1.4,hull:0.7,range:420},
+  lance:{name:'Phaser lance',type:'beam',color:'#ffd27a',cooldown:10,damage:260,shield:1,hull:1.2,range:950,width:16,pierce:true},
+  tractor:{name:'Tractor beam',type:'beam',color:'#7fc8ff',cooldown:8,damage:18,shield:1,hull:1,range:520,slow:4},
+  pulse:{name:'Pulse phasers',type:'bolt',color:'#ffa23c',cooldown:0.55,damage:9,shield:1.1,hull:1,speed:860,life:0.7,r:6,count:1,burst:4,twin:16,look:'glow',size:12},
+  photon:{name:'Photon torpedoes',type:'bolt',color:'#ff664b',cooldown:2.3,damage:45,shield:0.6,hull:1.6,speed:520,life:2.2,r:9,count:2,spread:0.09},
+  salvo:{name:'Photon salvo',type:'bolt',color:'#ff664b',cooldown:3,damage:40,shield:0.6,hull:1.6,speed:520,life:2.3,r:9,count:3,spread:0.11},
+  broadside:{name:'Torpedo broadside',type:'bolt',color:'#ff664b',cooldown:4.2,damage:36,shield:0.6,hull:1.6,speed:480,life:2.4,r:9,count:6,spread:0.13},
+  quantum:{name:'Quantum torpedo',type:'bolt',color:'#9cddff',cooldown:6,damage:150,shield:0.8,hull:1.5,speed:460,life:3.2,r:13,count:1},
+  transphasic:{name:'Transphasic torpedo',type:'bolt',color:'#c9a2ff',cooldown:9,damage:145,shield:1,hull:1.3,speed:430,life:3.2,r:13,count:1,bypass:0.6,look:'glow',size:30},
+  tricobalt:{name:'Tricobalt device',type:'bolt',color:'#ffd166',cooldown:10,damage:180,shield:1,hull:1.3,speed:300,life:3.6,r:16,count:1,splash:240,look:'glow',size:38},
   ablative:{name:'Ablative armor',type:'buff',color:'#c7d2dc',cooldown:18,seconds:5,cut:0.7},
   reinforce:{name:'Shield reinforcement',type:'buff',color:'#6cc8ff',cooldown:20,restore:0.3}
  };
 
- // armor is the share of hull damage that the plating stops. regen is shield recharge per second.
+ // Hit points sit around Arcade's 100 hull and 100 shields. armor is the share of
+ // hull damage the plating stops. recharge is shields per second after a quiet spell.
  const SHIPS={
-  resolute:{name:'USS Resolute',role:'Light escort',style:'Hit and run',hull:420,shield:580,armor:0.15,regen:0.042,speed:350,accel:420,turn:3.8,size:104,radius:42,span:400,guns:['pulse','quantum','phaserStrip','ablative']},
-  meridian:{name:'USS Meridian',role:'Medium cruiser',style:'Control the fight',hull:520,shield:780,armor:0.2,regen:0.028,speed:280,accel:290,turn:2.8,size:122,radius:50,span:480,guns:['phasers','photon','tractor','tricobalt']},
-  reckoning:{name:'USS Reckoning',role:'Flagship',style:'All-rounder',hull:600,shield:920,armor:0.22,regen:0.025,speed:260,accel:255,turn:2.4,size:170,radius:58,span:662,guns:['phasers','photon','pulse','quantum']},
-  aurelian:{name:'USS Aurelian',role:'Heavy cruiser',style:'Big guns',hull:660,shield:1000,armor:0.28,regen:0.024,speed:225,accel:210,turn:2,size:166,radius:60,span:366,guns:['heavyPhasers','salvo','quantum','transphasic']},
-  colossus:{name:'USS Colossus',role:'Tank dreadnought',style:'Outlast them',hull:900,shield:1500,armor:0.4,regen:0.022,speed:175,accel:150,turn:1.45,size:184,radius:70,span:620,guns:['heavyPhasers','broadside','reinforce','lance']}
+  resolute:{name:'USS Resolute',role:'Light escort',style:'Hit and run',hull:80,shield:80,armor:0.05,recharge:2.4,speed:350,accel:420,turn:3.8,size:104,radius:42,span:400,guns:['pulse','quantum','phaserStrip','ablative']},
+  meridian:{name:'USS Meridian',role:'Medium cruiser',style:'Control the fight',hull:95,shield:105,armor:0.1,recharge:2,speed:280,accel:290,turn:2.8,size:122,radius:50,span:480,guns:['phasers','photon','tractor','tricobalt']},
+  reckoning:{name:'USS Reckoning',role:'Flagship',style:'All-rounder',hull:100,shield:100,armor:0.1,recharge:2,speed:260,accel:255,turn:2.4,size:170,radius:58,span:662,guns:['phasers','photon','pulse','quantum']},
+  aurelian:{name:'USS Aurelian',role:'Heavy cruiser',style:'Big guns',hull:115,shield:120,armor:0.15,recharge:1.8,speed:225,accel:210,turn:2,size:166,radius:60,span:366,guns:['heavyPhasers','salvo','quantum','transphasic']},
+  colossus:{name:'USS Colossus',role:'Tank dreadnought',style:'Outlast them',hull:140,shield:150,armor:0.2,recharge:1.6,speed:175,accel:150,turn:1.45,size:184,radius:70,span:620,guns:['heavyPhasers','broadside','reinforce','lance']}
  };
  // Saucer centre and phaser-ring radius, in each ship's art units (bow is negative y).
  const SAUCERS={resolute:[-70,100],meridian:[-58,128],reckoning:[-188,92],aurelian:[-72,76],colossus:[-112,146]};
  const KEYS=['KeyQ','KeyW','KeyE','KeyR'];
  const loadout=run=>SHIPS[run.ship].guns[KEYS.indexOf(run.weapon)];
 
- // size is the drawn length; base is the size paintShip draws that hull at.
- const ENEMIES={
-  javelin:{name:'Javelin',look:'javelin',base:91,size:96,radius:36,hull:170,shield:260,speed:240,accel:260,turn:2.4,range:330,guns:{bolt:{every:2.2,damage:24,burst:3}}},
-  gunship:{name:'Gunship',look:'gunship',base:75,size:110,radius:46,hull:300,shield:450,speed:195,accel:200,turn:1.9,range:380,guns:{bolt:{every:2,damage:26,burst:3},torpedo:{every:6,damage:110}}},
-  corvette:{name:'Corvette',look:'corvette',base:85,size:116,radius:48,hull:260,shield:380,speed:225,accel:230,turn:2.1,range:420,guns:{torpedo:{every:3.8,damage:110}}},
-  warden:{name:'Warden cruiser',look:'warden',base:127,size:160,radius:64,hull:520,shield:850,speed:170,accel:150,turn:1.4,range:430,guns:{beam:{every:4.2,damage:150},torpedo:{every:6,damage:140}}},
-  dreadnought:{name:'Obsidian dreadnought',look:'dreadnought',base:104,size:200,radius:84,hull:800,shield:1300,speed:135,accel:110,turn:1,range:450,guns:{beam:{every:3.8,damage:180},torpedo:{every:5.5,damage:150},bolt:{every:2.4,damage:24,burst:4}}},
-  cube:{name:'Borg cube',look:'cube',base:225,size:250,radius:105,hull:1600,shield:1500,speed:85,accel:60,turn:0.6,range:420,guns:{beam:{every:2.8,damage:160},torpedo:{every:4.5,damage:160}}}
- };
-
- const ROUNDS=[
-  ['javelin'],['javelin','javelin'],['gunship'],['warden'],
-  ['corvette','corvette','javelin'],['dreadnought'],['warden','gunship','javelin'],['cube']
- ];
+ // Enemy ships are Arcade's own. This sets how they fly and shoot in the open.
+ const ENEMY_SCALE=1.35;
+ const TORPEDO_SHIPS=new Set(['lancer','bomber','corvette','pike','mortar']);
+ const BEAM_SHIPS=new Set(['cube','warden']);
+ const breakTime=3;
 
  // Salvage left by destroyed ships. apply() receives the boost as a fraction.
  // A rare drop counts twice.
@@ -163,7 +155,7 @@ const dogfightMode = (() => {
   wire();
   dialoguePlayer?.stop();stopMusic();enableAudio();keys.clear();releaseControls();closePicker();
   state=fresh(ui.difficulty.value);
-  overlay('Vector','Choose your ship.','Five ships, each with its own strengths and weapons.','');
+  overlay('Battle Arena','Choose your ship.','Five ships, each with its own strengths and weapons.','');
   ui.start.hidden=true;
   const list=document.createElement('div');
   list.id='dogfightShips';
@@ -195,7 +187,7 @@ const dogfightMode = (() => {
   state.dogfight={
    ship:id,x:WORLD_W/2,y:WORLD_H*0.72,vx:0,vy:0,ax:0,ay:0,heading:-Math.PI/2,target:null,
    weapon:'KeyQ',ready:{KeyQ:0,KeyW:0,KeyE:0,KeyR:0},
-   round:0,nextRoundAt:1.2,foes:[],shots:[],beams:[],charges:[],blasts:[],loot:[],gear:{},
+   wave:0,cleared:0,score:0,best:bestScore(),nextWaveAt:1.2,foes:[],shots:[],beams:[],charges:[],blasts:[],loot:[],gear:{},
    mods:{phaser:1,torpedo:1,cool:1,armor:0,speed:1},destroyed:0,camX:0,camY:0
   };
   followCamera(state.dogfight);
@@ -205,31 +197,66 @@ const dogfightMode = (() => {
   hud();requestGameFrame();
  }
 
- function launchRound(run){
-  run.round++;run.nextRoundAt=null;
-  const lap=Math.floor((run.round-1)/ROUNDS.length),boost=1+lap*0.3;
-  const group=ROUNDS[(run.round-1)%ROUNDS.length];
-  group.forEach((type,i)=>{
-   const spec=ENEMIES[type];
-   const angle=-Math.PI/2+(i-(group.length-1)/2)*0.7;
-   const x=clamp(run.x+Math.cos(angle)*1500,150,WORLD_W-150);
-   let y=run.y+Math.sin(angle)*1500;
-   if(y<150)y=run.y+1500;
-   run.foes.push({
-    type,x,y:clamp(y,150,WORLD_H-150),vx:0,vy:0,
-    heading:Math.atan2(run.y-y,run.x-x),
-    hull:spec.hull*boost,maxHull:spec.hull*boost,shield:spec.shield*boost,maxShield:spec.shield*boost,
-    lastHit:-10,impacts:[],orbit:i%2?1:-1,swapAt:state.time+5+i,
-    ready:{bolt:state.time+2,torpedo:state.time+3.5,beam:state.time+3},charge:null,queued:0,queuedAt:0
-   });
+ // Arcade builds the ship, so hit points, shields and damage match it exactly.
+ function enemySpec(type,wave){
+  spawn(type,W/2,Math.min(wave,encounters.length));
+  const e=state.enemies.pop();
+  const speed=100+e.speed*1.1,heavy=BEAM_SHIPS.has(type);
+  const gun={every:e.interval,damage:e.damage};
+  const guns=heavy?{beam:{every:e.interval,damage:e.damage},torpedo:{every:e.interval*1.6,damage:e.damage}}
+   :TORPEDO_SHIPS.has(type)?{torpedo:gun}:{bolt:{...gun,burst:1}};
+  return {name:e.name??type[0].toUpperCase()+type.slice(1),hull:e.hp,shield:e.maxShield+(e.maxSecondaryShield??0),
+   radius:e.r*ENEMY_SCALE,speed,accel:speed*1.2,turn:clamp(80/e.r,0.7,3),range:heavy?420:TORPEDO_SHIPS.has(type)?400:300,
+   recharge:e.shieldRecharge,guns};
+ }
+
+ function addFoe(run,type,angle,delay){
+  const spec=enemySpec(type,run.wave);
+  const x=clamp(run.x+Math.cos(angle)*1100,150,WORLD_W-150);
+  let y=run.y+Math.sin(angle)*1100;
+  if(y<150)y=run.y+1100;
+  run.foes.push({
+   type,spec,x,y:clamp(y,150,WORLD_H-150),vx:0,vy:0,arrival:state.time+delay,
+   heading:Math.atan2(run.y-y,run.x-x),
+   hull:spec.hull,maxHull:spec.hull,shield:spec.shield,maxShield:spec.shield,
+   lastHit:-10,impacts:[],orbit:run.foes.length%2?1:-1,swapAt:state.time+5+delay,
+   ready:{bolt:state.time+delay+1.5,torpedo:state.time+delay+2.5,beam:state.time+delay+3},charge:null,queued:0,queuedAt:0
   });
-  state.notice={text:`ROUND ${run.round} / ${group.map(type=>ENEMIES[type].name.toUpperCase()).join(' · ')}`,until:state.time+3};
+ }
+
+ // Same waves as Arcade: its formations and counts, a Borg cube every fifth.
+ function launchWave(run){
+  run.wave++;run.nextWaveAt=null;
+  const borg=run.wave%5===0;
+  const formation=arcadeMode.formations[(run.wave-1)%arcadeMode.formations.length];
+  const count=Math.min(11,5+Math.floor((run.wave-1)/2)),opening=Math.min(5,count);
+  // They close in from all round, the first group ahead of you.
+  const bearing=-Math.PI/2+(Math.random()-0.5);
+  for(let slot=0;slot<count;slot++){
+   let type=formation[slot%formation.length];
+   if(borg)type=slot===2?'cube':slot%2===0?'sphere':type;
+   const late=slot>=opening;
+   const angle=bearing+(late?Math.PI:0)+((late?slot-opening:slot)-2)*0.45;
+   addFoe(run,type,angle,late?5+(slot-opening)*0.9:slot*0.2);
+  }
+  state.notice={text:borg?`WAVE ${run.wave} / BORG ASSAULT`:`WAVE ${run.wave}`,until:state.time+2.5};
+ }
+
+ const bestKey=()=>'starship-patrol.arena-best.'+state.difficulty;
+ function bestScore(){
+  try{const stored=Number(window.localStorage.getItem(bestKey()));return Number.isSafeInteger(stored)&&stored>=0?stored:0;}
+  catch{return 0;}
+ }
+ function saveBest(run){
+  if(run.score<=run.best)return;
+  run.best=run.score;
+  try{window.localStorage.setItem(bestKey(),String(run.best));}catch{}
  }
 
  // ---- Loot ----
 
  function dropLoot(run,foe){
-  const count=foe.type==='cube'?3:Math.random()<0.75?1:0;
+  const count=foe.type==='cube'?3:Math.random()<0.3?1:0;
   const kinds=Object.keys(LOOT);
   for(let i=0;i<count;i++)run.loot.push({
    kind:kinds[Math.floor(Math.random()*kinds.length)],rare:Math.random()<0.18,
@@ -330,8 +357,8 @@ const dogfightMode = (() => {
   const weapon=WEAPONS[charge.id],angle=aimAngle(run),from=emitter(run,angle);
   let length=weapon.range;
   const struck=[];
-  for(const foe of run.foes){
-   const at=beamHit(from.x,from.y,angle,weapon.range,foe,ENEMIES[foe.type].radius+(weapon.width??0));
+  for(const foe of arrived(run)){
+   const at=beamHit(from.x,from.y,angle,weapon.range,foe,foe.spec.radius+(weapon.width??0));
    if(at===null)continue;
    if(weapon.pierce)struck.push([foe,at]);
    else if(at<length){length=at;struck[0]=[foe,at];}
@@ -434,19 +461,20 @@ const dogfightMode = (() => {
   if(breached){burst(x,y,'#ffb26b',4);tone('enemyHull');}else tone('enemyShield');
   if(foe.hull<=0&&run.foes.includes(foe)){
    run.foes.splice(run.foes.indexOf(foe),1);
-   run.destroyed++;state.kills++;
+   run.destroyed++;state.kills++;run.score+=100+20*(run.wave-1);
    dropLoot(run,foe);
    run.blasts.push({x:foe.x,y:foe.y,age:0});
    burst(foe.x,foe.y,'#ffbf79',70);tone('torpedoImpact');
   }
  }
 
+ // As in Arcade: a brief grace after each hit and a ceiling on any single one.
  function hitPlayer(run,amount,x,y){
-  const p=state.player;
-  const scale=state.difficulty==='easy'?0.65:state.difficulty==='hard'?1.25:state.difficulty==='q'?1.6:1;
-  const veteran=1+Math.floor((run.round-1)/ROUNDS.length)*0.3;
+  const p=state.player,rules=difficultyRules();
+  if(state.time-(p.lastDamageAt??-Infinity)<rules.hitGrace)return;
+  p.lastDamageAt=state.time;
   const guard=run.armoredUntil>state.time?1-WEAPONS.ablative.cut:1;
-  const breached=strike(p,amount*scale*veteran*guard,1,1-Math.min(0.65,SHIPS[run.ship].armor+run.mods.armor));
+  const breached=strike(p,Math.min(amount,rules.maxHit)*guard,1,1-Math.min(0.65,SHIPS[run.ship].armor+run.mods.armor));
   addImpact(p.impacts,run,x,y);
   tone(breached?'playerHull':'hit');
   if(breached)burst(x,y,'#ff9a6a',5);
@@ -458,7 +486,7 @@ const dogfightMode = (() => {
  }
 
  function flyFoe(run,foe,dt){
-  const spec=ENEMIES[foe.type];
+  const spec=foe.spec;
   const dx=run.x-foe.x,dy=run.y-foe.y,distance=Math.hypot(dx,dy)||1,bearing=Math.atan2(dy,dx);
   const drag=foe.slowUntil>state.time?0.35:1;
   if(state.time>foe.swapAt){foe.orbit*=-1;foe.swapAt=state.time+4+Math.random()*5;}
@@ -469,7 +497,7 @@ const dogfightMode = (() => {
   let wantX=Math.cos(course)*spec.speed,wantY=Math.sin(course)*spec.speed;
   for(const other of run.foes){
    if(other===foe)continue;
-   const gapX=foe.x-other.x,gapY=foe.y-other.y,gap=Math.hypot(gapX,gapY)||1,room=spec.radius+ENEMIES[other.type].radius+60;
+   const gapX=foe.x-other.x,gapY=foe.y-other.y,gap=Math.hypot(gapX,gapY)||1,room=spec.radius+other.spec.radius+60;
    if(gap<room){wantX+=gapX/gap*spec.speed;wantY+=gapY/gap*spec.speed;}
   }
   // Turn back from the arena edge before hitting it.
@@ -490,13 +518,13 @@ const dogfightMode = (() => {
   if(bolt&&foe.queued>0&&state.time>=foe.queuedAt){
    foe.queued--;foe.queuedAt=state.time+0.13;
    const at=muzzle(foe.heading);
-   run.shots.push({side:'enemy',kind:'disruptor',x:at.x,y:at.y,vx:Math.cos(lead)*640,vy:Math.sin(lead)*640,damage:bolt.damage,life:1.5,r:6});
+   run.shots.push({side:'enemy',kind:'disruptor',x:at.x,y:at.y,vx:Math.cos(lead)*430,vy:Math.sin(lead)*430,damage:bolt.damage,life:2,r:6});
    tone('enemyBolt');
   }
   if(torpedo&&state.time>=foe.ready.torpedo&&distance<760&&off<1){
    foe.ready.torpedo=state.time+torpedo.every;
    const at=muzzle(foe.heading);
-   run.shots.push({side:'enemy',kind:'torpedo',x:at.x,y:at.y,vx:Math.cos(lead)*330,vy:Math.sin(lead)*330,damage:torpedo.damage,life:3.2,seek:0.9,r:10});
+   run.shots.push({side:'enemy',kind:'torpedo',x:at.x,y:at.y,vx:Math.cos(lead)*300,vy:Math.sin(lead)*300,damage:torpedo.damage,life:3.2,seek:0.9,r:10});
    tone('enemyPlasma');
   }
   if(beam&&!foe.charge&&state.time>=foe.ready.beam&&distance<600){
@@ -507,7 +535,7 @@ const dogfightMode = (() => {
  // Beams warn first: the line follows you, locks, then fires.
  function updateCharge(run,foe,dt){
   if(!foe.charge)return;
-  const charge=foe.charge,spec=ENEMIES[foe.type];
+  const charge=foe.charge,spec=foe.spec;
   charge.age+=dt;
   if(charge.age<0.6)charge.angle=Math.atan2(run.y-foe.y,run.x-foe.x);
   if(charge.age<1.05)return;
@@ -532,11 +560,11 @@ const dogfightMode = (() => {
    if(s.side==='enemy'){
     if(Math.hypot(s.x-run.x,s.y-run.y)<SHIPS[run.ship].radius+s.r){s.life=0;hitPlayer(run,s.damage,s.x,s.y);}
    }else{
-    const foe=run.foes.find(f=>Math.hypot(s.x-f.x,s.y-f.y)<ENEMIES[f.type].radius+s.r);
+    const foe=arrived(run).find(f=>Math.hypot(s.x-f.x,s.y-f.y)<f.spec.radius+s.r);
     if(foe){
      s.life=0;
      // A tricobalt blast also catches ships near the one it hits.
-     const near=s.splash?run.foes.filter(f=>f!==foe&&Math.hypot(s.x-f.x,s.y-f.y)<s.splash):[];
+     const near=s.splash?arrived(run).filter(f=>f!==foe&&Math.hypot(s.x-f.x,s.y-f.y)<s.splash):[];
      hitFoe(run,foe,s.damage,s,s.x,s.y);
      for(const other of near)hitFoe(run,other,s.damage*0.5,s,other.x,other.y);
      if(s.splash)run.blasts.push({x:s.x,y:s.y,age:0});
@@ -547,6 +575,8 @@ const dogfightMode = (() => {
   }
   run.shots=run.shots.filter(s=>s.life>0);
  }
+
+ const arrived=run=>run.foes.filter(foe=>state.time>=foe.arrival);
 
  function fade(run,dt){
   for(const v of state.particles){v.x+=v.vx*dt;v.y+=v.vy*dt;v.life-=dt;}
@@ -567,7 +597,8 @@ const dogfightMode = (() => {
    state.time+=dt;state.deathTimer+=dt;fade(run,dt);
    if(state.deathTimer>=1.6){
     state.mode='lost';
-    overlay('Vector results','Ship lost',`${SHIPS[run.ship].name} · Rounds won ${Math.max(0,run.round-1)} · Ships destroyed ${run.destroyed} · Upgrades ${upgradeCount(run)}`,'Fly again');
+    saveBest(run);
+    overlay('Battle Arena results','Ship lost',`${SHIPS[run.ship].name} · Waves cleared ${run.cleared} · Score ${run.score.toLocaleString()} · Best ${run.best.toLocaleString()} · Upgrades ${upgradeCount(run)}`,'Fly again');
     hud();
    }
    return;
@@ -582,22 +613,24 @@ const dogfightMode = (() => {
   // A beam stays anchored to the array while the ship moves.
   for(const beam of run.beams)if(beam.side==='player')Object.assign(beam,emitter(run,beam.angle));
   const p=state.player;
-  if(state.time-p.lastHit>4)p.shield=Math.min(p.maxShield,p.shield+p.maxShield*SHIPS[run.ship].regen*dt);
-  for(const foe of [...run.foes]){
+  if(state.time-p.lastHit>SHIELD_DELAY)p.shield=Math.min(p.maxShield,p.shield+SHIPS[run.ship].recharge*dt);
+  for(const foe of arrived(run)){
    flyFoe(run,foe,dt);
    updateCharge(run,foe,dt);
-   if(state.time-foe.lastHit>5)foe.shield=Math.min(foe.maxShield,foe.shield+foe.maxShield*0.02*dt);
+   const recharge=foe.spec.recharge;
+   if(recharge&&foe.shield>0&&foe.shield<foe.maxShield)foe.shield=Math.min(foe.maxShield,foe.shield+enemyShieldRecovery(foe.maxShield,foe.lastHit,dt,recharge));
    if(state.mode!=='playing')break;
   }
   if(state.mode==='playing')moveShots(run,dt);
   fade(run,dt);
   if(state.mode==='playing'&&!run.foes.length){
-   if(run.nextRoundAt===null){
-    run.nextRoundAt=state.time+3.5;
+   if(run.nextWaveAt===null){
+    run.cleared++;run.score+=500;saveBest(run);
+    run.nextWaveAt=state.time+breakTime;
     run.shots=run.shots.filter(s=>s.side==='player');
-    p.shield=p.maxShield;p.hull=Math.min(p.maxHull,p.hull+p.maxHull*0.3);
-    state.notice={text:'ROUND WON / SHIELDS RESTORED, HULL PATCHED',until:run.nextRoundAt};
-   }else if(state.time>=run.nextRoundAt)launchRound(run);
+    p.hull=Math.min(p.maxHull,p.hull+8);p.shield=Math.min(p.maxShield,p.shield+18);
+    state.notice={text:'WAVE CLEARED / HULL AND SHIELDS PATCHED',until:run.nextWaveAt};
+   }else if(state.time>=run.nextWaveAt)launchWave(run);
   }
   if(typeof tickMusic==='function')tickMusic();
   if(syncHud)hud();
@@ -625,17 +658,17 @@ const dogfightMode = (() => {
  }
 
  function paintFoe(foe){
-  const spec=ENEMIES[foe.type];
+  const spec=foe.spec;
   ctx.save();ctx.translate(foe.x,foe.y);
-  // Enemy art is drawn bow-down; the cube holds its attitude.
-  if(foe.type!=='cube')ctx.rotate(foe.heading-Math.PI/2);
-  ctx.scale(spec.size/spec.base,spec.size/spec.base);
-  paintShip(ctx,spec.look);
+  // Arcade art is drawn bow-down; Borg ships hold their attitude.
+  if(foe.type!=='cube'&&foe.type!=='sphere')ctx.rotate(foe.heading-Math.PI/2);
+  ctx.scale(ENEMY_SCALE,ENEMY_SCALE);
+  ship(0,0,foe.type,0);
   ctx.restore();
   ctx.save();ctx.translate(foe.x,foe.y);
-  paintShield(ctx,spec.radius*1.08,foe.shield/foe.maxShield,foe.impacts,state.time);
+  paintShield(ctx,spec.radius*1.15,foe.shield/foe.maxShield,foe.impacts,state.time);
   ctx.restore();
-  paintBars(foe.x,foe.y-spec.radius-30,spec.radius*1.6,foe);
+  paintBars(foe.x,foe.y-spec.radius-30,Math.max(44,spec.radius*1.6),foe);
  }
 
  function paintLoot(run){
@@ -710,7 +743,7 @@ const dogfightMode = (() => {
    ctx.beginPath();ctx.arc(run.target.x,run.target.y,11,0,Math.PI*2);ctx.stroke();
   }
   paintLoot(run);
-  for(const foe of run.foes){
+  for(const foe of arrived(run)){
    if(foe.charge)paintAimWarning(foe);
    paintFoe(foe);
   }
@@ -724,7 +757,7 @@ const dogfightMode = (() => {
 
  // Arrows point at enemies that are off screen.
  function paintArrows(run){
-  for(const foe of run.foes){
+  for(const foe of arrived(run)){
    const x=(foe.x-run.camX)/ZOOM,y=(foe.y-run.camY)/ZOOM;
    if(x>0&&x<W&&y>0&&y<H)continue;
    ctx.save();ctx.translate(clamp(x,26,W-26),clamp(y,26,H-26));ctx.rotate(Math.atan2(y-H/2,x-W/2));
@@ -754,7 +787,7 @@ const dogfightMode = (() => {
   ctx.fillStyle='#07121dcc';ctx.fillRect(mapX,mapY,mapW,mapH);
   ctx.strokeStyle='#35546988';ctx.lineWidth=1;ctx.strokeRect(mapX,mapY,mapW,mapH);
   ctx.strokeRect(mapX+run.camX*k,mapY+run.camY*k,W*ZOOM*k,H*ZOOM*k);
-  for(const foe of run.foes)dot(foe,5,'#ff6f8f');
+  for(const foe of arrived(run))dot(foe,5,'#ff6f8f');
   for(const item of run.loot)dot(item,4,'#ffd166');
   dot(run,6,'#9fe3c4');
  }
@@ -774,8 +807,8 @@ const dogfightMode = (() => {
   paintArrows(run);
   ctx.save();
   ctx.font='bold 13px monospace';ctx.fillStyle='#c0d7dc';
-  ctx.fillText(`VECTOR / ROUND ${Math.max(1,run.round)}`,24,28);
-  ctx.textAlign='right';ctx.fillText(`DESTROYED ${run.destroyed}`,W-24,28);
+  ctx.fillText(`BATTLE ARENA / WAVE ${Math.max(1,run.wave)}`,24,28);
+  ctx.textAlign='right';ctx.fillText(`SCORE ${run.score.toLocaleString()}`,W-24,28);
   ctx.textAlign='center';
   if(state.notice&&state.notice.until>state.time){ctx.fillStyle='#ffd79a';ctx.font='bold 18px monospace';ctx.fillText(state.notice.text,W/2,76);}
   paintWeaponBar(run);
@@ -805,11 +838,11 @@ const dogfightMode = (() => {
   const label=document.querySelector('.ship-name');
   if(label)label.textContent=run?SHIPS[run.ship].name:'USS Reckoning';
   if(!run)return;
-  missionUI.missionGoal.textContent=`Vector · Round ${Math.max(1,run.round)}`;
+  missionUI.missionGoal.textContent=`Battle Arena · Wave ${Math.max(1,run.wave)}`;
   missionUI.missionTarget.textContent=SHIPS[run.ship].name;
-  missionUI.missionProgress.textContent=`${run.destroyed} destroyed`;
+  missionUI.missionProgress.textContent=`Score ${run.score.toLocaleString()} · Best ${Math.max(run.best,run.score).toLocaleString()}`;
   missionUI.commsSpeaker.textContent='HELM';
-  missionUI.commsMessage.textContent='Phasers strip shields. Torpedoes break hulls. Break off to let your shields recharge.';
+  missionUI.commsMessage.textContent='Clear the wave to patch hull and shields. Every fifth wave brings a Borg cube.';
   ui.build.textContent=SHIPS[run.ship].guns.map((id,i)=>`${KEYS[i].slice(-1)} ${WEAPONS[id].name}`).join(' · ');
   ui.threat.textContent=`${run.foes.length} hostiles`;
  }
@@ -851,5 +884,5 @@ const dogfightMode = (() => {
 
  }
 
- return {menu,begin,update,draw,hud,key,fire,closePicker,releaseControls,SHIPS,LOOT,WEAPONS,ENEMIES,ROUNDS};
+ return {menu,begin,update,draw,hud,key,fire,closePicker,releaseControls,SHIPS,LOOT,WEAPONS};
 })();
