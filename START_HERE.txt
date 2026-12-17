@@ -1,0 +1,66 @@
+STARSHIP PATROL - BROWSER EDITION
+Windows and macOS | Desktop keyboard required
+
+HOW TO PLAY
+
+1. Extract the entire ZIP first. Do not run the game from inside the ZIP.
+2. Open the extracted folder containing index.html.
+3. Double-click index.html. It opens in your default web browser.
+4. Choose a difficulty and click Begin patrol to start the game and audio.
+5. Click Continue or Skip on the story card to enter the game.
+
+If index.html opens as text, right-click it and choose Open With, then
+Microsoft Edge, Google Chrome, Firefox, or Safari.
+
+On Windows: right-click the ZIP and select Extract All.
+On Mac: double-click the ZIP to extract it.
+
+Keep index.html, game.js, graphics.js, sound.js, and the assets folder
+together. The game runs locally without internet, accounts, API keys,
+Node.js, or Python. Use a current desktop browser with JavaScript enabled.
+
+CONTROLS
+
+W / Up arrow          Move forward
+S / Down arrow        Back away within the current arena
+A D / Left Right      Move sideways
+Space (hold)          Fire selected primary weapon
+T                     Switch disruptor / forward phaser after full burst repair
+E                     Fire photon torpedoes (three-round magazine)
+R                     Fire Phaser Array at the three nearest enemies
+V                     Fire three wide phaser sweeps
+
+The ship leaves the nebula with shields and every weapon offline. Engineering rebuilds
+it during sector 1: a salvaged disruptor (single bolts first), shields at 25%, hull
+plating after the second patrol, a two-bolt burst in the third patrol, then in the first harder fight full disruptor bursts,
+full shields, then photon torpedoes (E) 8 seconds into the next patrol. After that: R in sector 2, patrol 2,
+V in 6, Q in 8, G in 10, F in 12 and X in 15.
+G                     Fire Weapons Overload when charged
+Q / F / X             Fire the corresponding weapon after unlocking it
+P / Esc               Pause / resume (Esc exits fullscreen first)
+1 / 2 / 3             Choose an upgrade when offered
+R after defeat        Restart the mission
+Fullscreen button     Toggle fullscreen; Esc exits, P pauses
+
+C near a station      Dock and restore hull and shields
+
+24 sectors. Every second blockade offers a module or a full refit.
+Sound mutes all audio. Music toggles the soundtrack.
+To save, use Save sector checkpoint in the pause menu, then choose Load
+patrol on the briefing screen. Saves are stored in the browser you used
+and do not travel with this ZIP to another computer.
+
+SHARING AND UPDATES
+
+You can share the entire ZIP through Google Drive or another file service.
+Recipients download and extract it, then open index.html.
+The Personal-Music ZIP includes both original Suno recordings for personal,
+non-commercial use. Read MUSIC_NOTICE.md; do not sell or publicly distribute
+the music as part of a commercial game. The Sharing ZIP uses synthesized music.
+For a newer version, extract the new ZIP into a separate folder and play
+that copy. Older downloaded copies do not update automatically.
+
+This portable edition runs in a desktop browser. You can play without
+an installer or administrator access.
+
+Unofficial fan-inspired prototype. Not affiliated with Star Trek owners.

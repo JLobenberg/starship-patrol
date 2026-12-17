@@ -1,0 +1,8 @@
+# Local files and packages
+.DS_Store
+.claude/
+dist/
+
+# Personal-use recordings
+/assets/halcyon-veil-a.mp3
+/assets/halcyon-veil-b.mp3

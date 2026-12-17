@@ -1,0 +1,1380 @@
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const elements = new Map();
+const context2d = new Proxy({}, { get: (_, key) => ['createRadialGradient','createLinearGradient'].includes(key) ? () => ({ addColorStop() {} }) : () => {} });
+const sandbox = {
+  console,
+  document: {
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, { getContext: () => context2d, blur() {}, focus() {} });
+      return elements.get(id);
+    },
+    addEventListener() {},
+  },
+  window: { addEventListener() {} },
+  HTMLElement: class {},
+  requestAnimationFrame() {},
+};
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(`${__dirname}/game.js`, 'utf8'), sandbox);
+vm.runInContext(`function reachFinalDefenders(){
+ while(nextPatrol()){
+  state.enemies.forEach(e=>e.hull=0);update(0);
+  const wave=nextPatrol();if(!wave)break;
+  state.distance=wave.at;state.time=Math.max(state.time,state.quietUntil);update(0);
+ }
+ if(state.mode==='cutscene')update(BAJORK_ENTRANCE_TIME);
+ if(state.mode==='story'&&state.story.current==='bajork')dismissStory();
+}`,sandbox);
+function check(name, code) {
+  vm.runInContext('PY=BASE_PY;keys.clear();',sandbox);
+  try {assert.equal(vm.runInContext(`{ ${code} }`, sandbox), true, name);console.log(`PASS ${name}`);}
+  catch(error){console.error(`FAIL ${name}: ${error.message}`);process.exitCode=1;}
+}
+check('shields absorb hits and overflow reaches hull', `state=fresh(); damage(state.player,125); state.player.shield===0 && state.player.hull===75`);
+check('shields wait seven seconds, then recover at two per second', `state=fresh();state.mode='playing';damage(state.player,50);update(6.9);const before=state.player.shield;update(0.2);before===50 && Math.abs(state.player.shield-50.2)<0.001`);
+check('a new hit restarts the recharge delay', `state=fresh();state.mode='playing';damage(state.player,20);update(6);damage(state.player,10);update(2);state.player.shield===70`);
+check('low shield warning clears at exactly 25 percent', `state=fresh();state.player.shield=24.99;const active=lowShields();state.player.shield=25;active && !lowShields()`);
+check('alarm repeats, pauses, and clears after pickup', `state=fresh();state.mode='playing';state.player.shield=10;state.player.lastHit=0;update(0);const first=state.alarmAt;update(0.5);const noSpam=state.alarmAt===first;update(1.1);const repeat=state.alarmAt>first;state.mode='paused';const frozen=state.alarmAt;update(2);const paused=state.alarmAt===frozen;state.mode='playing';state.pickups.push({x:400,y:595,amount:25});update(0);noSpam && repeat && paused && state.alarmAt===0 && !lowShields()`);
+check('critical ship lights and warning rendering execute', `state=fresh();state.mode='playing';state.player.shield=20;hud();draw();ui.shield.className==='critical' && ui.status.textContent.includes('Shields below 25%')`);
+check('muting prevents alarm audio creation', `const savedAudio=audio;const savedSound=soundOn;let audioCreated=false;audio={createOscillator(){audioCreated=true;}};soundOn=false;tone('alarm');audio=savedAudio;soundOn=savedSound;!audioCreated`);
+check('standing still does not advance route', `state=fresh();state.mode='playing';keys.clear();update(1);state.distance===0`);
+check('forward input advances route', `keys.add('KeyW');update(1);keys.clear();state.distance===170`);
+check('paused simulation does not advance', `state.mode='paused';keys.add('KeyW');const old=state.time;update(1);keys.clear();state.time===old && state.distance===170`);
+check('disruptor bolts deal damage on collision', `state=fresh();state.mode='playing';spawn('scout',400);const enemy=state.enemies[0];enemy.y=230;const initial=enemy.shield;state.shots.push({x:enemy.x,y:enemy.y,vx:0,vy:0,r:5,damage:9,side:'player',kind:'disruptor',life:1});update(0);Math.abs(enemy.shield-(initial-9))<0.001`);
+check('shield pickups cap at 100 and do not heal hull', `state=fresh();state.mode='playing';state.player.shield=90;state.player.hull=45;state.pickups.push({x:400,y:595});update(0);state.player.shield===100 && state.player.hull===45 && state.pickups.length===0`);
+check('holding E fires all three torpedoes in succession before the launcher reloads', `
+ state=fresh();state.unlocks=['torpedo','target','overload','barrage'];state.mode='playing';keys.add('KeyE');update(0);
+ const first=state.shots.length===1&&state.player.torpedoAmmo===2;
+ update(0.01);const spaced=state.shots.length===1;
+ update(TORPEDO_FIRE_DELAY);const second=state.shots.length===2&&state.player.torpedoAmmo===1;
+ update(TORPEDO_FIRE_DELAY);keys.clear();
+ first&&spaced&&second&&state.shots.length===3&&state.player.torpedoAmmo===0&&state.player.torpedoRecharge>2.5
+`);
+check('enemy projectile damages player', `state=fresh();state.mode='playing';state.shots.push({x:400,y:595,vx:0,vy:0,r:5,damage:15,side:'enemy',life:1});update(0);state.player.shield===85 && state.shots.length===0`);
+check('destroyed enemies counted once', `state=fresh();state.mode='playing';spawn('scout',300);state.enemies[0].hull=0;update(0);update(0);state.kills===1 && state.enemies.length===0`);
+check('forward cannot spawn every encounter at once', `state=fresh();state.mode='playing';state.distance=ROUTE;update(0);state.mode==='playing' && state.next===1 && state.journey.nextWave===1 && state.enemies.length===patrolDeployment(encounters[0].waves[0]).length`);
+check('normal clearance continues without an upgrade', `state.enemies.forEach(e=>e.hull=0);update(0);state.mode==='playing'&&state.offers.length===0&&state.next===1`);
+check('every fourth breached sector offers exactly three choices', `state=fresh();state.mode='playing';state.next=3;state.distance=encounters[3].at;update(0);reachFinalDefenders();state.enemies.forEach(e=>e.hull=0);update(0);const time=state.time;const paused=state.mode==='upgrade' && state.offers.length===3 && new Set(state.offers).size===3;update(5);paused&&state.time===time`);
+check('choosing a refit follows a breach and gives a three-second lull', `chooseUpgrade(0);const until=state.quietUntil,then=state.time;state.distance=encounters[4].at;update(2.9);const quiet=state.enemies.length===0&&!state.gate;update(0.11);quiet && Math.abs(until-then-3)<0.001 && state.next===5 && state.enemies.length===patrolDeployment(encounters[4].waves[0]).length`);
+check('all 24 sectors require every patrol and offer six modules and six full refits', `
+ state=fresh();state.mode='playing';let correct=true;
+ for(let i=0;i<encounters.length;i++){state.distance=encounters[i].at;state.time=state.quietUntil;update(0);reachFinalDefenders();state.enemies.forEach(e=>e.hull=0);update(0);if(i!==3){correct=correct&&!!state.gate&&state.mode==='playing';hitGate(99999,400,gateY());update(0);}correct=correct&&((i+1)%2===0?state.mode==='upgrade':state.mode==='playing');if(state.mode==='upgrade')chooseUpgrade(1);}
+ state.distance=ROUTE;state.time=state.quietUntil;update(0);
+ correct && state.next===24 && state.kills===encounters.reduce((n,e,i)=>n+e.waves.reduce((sum,w,j)=>{const mini=!w.final&&Object.values(MINIBOSSES).some(m=>m.sector===i+1&&m.wave===j+1);return sum+(mini?3:patrolDeployment(w).length+(w.final?0:hazardsForWave(i+1,j+1).length));},0),0) && state.upgrades.length===12 && state.mode==='won'
+`);
+check('story cards freeze the simulation and are skipped on future attempts after dismissal', `
+ state=fresh();state.mode='playing';state.story={seen:new Set()};state.distance=encounters[0].at;update(0);
+ const active=state.mode==='story'&&state.story.current==='entry-1'&&!ui.storySkip.hidden;
+ const time=state.time,deadline=state.horde.at;update(30);
+ const frozen=state.time===time&&state.enemies.length===0&&state.horde.at===deadline;
+ ui.storySkip.onclick();update(0);
+ active&&frozen&&state.mode==='playing'&&state.enemies.length>0&&state.story.seen.has('entry-1')&&!showStory('entry-1')
+`);
+check('the sector 2 wreck can be bypassed or broken for a shield cache', `
+ const crosses=shortcut=>{
+  state=fresh();state.mode='playing';state.next=2;state.supply=Infinity;
+  state.journey={index:1,nextWave:2,inCombat:false,wreck:createWreckfield()};
+  const wreck=state.journey.wreck;
+  state.distance=wreck.at-264;PY=BASE_PY-210;
+  state.player.x=shortcut?420:820;keys.add('KeyW');update(0.1);keys.clear();
+  if(!shortcut)return state.distance>wreck.at-264&&wreck.hp===wreck.maxHp;
+  const blocked=state.distance===wreck.at-264;
+  const hit=hitWreckfield({x:420,y:wreckY(wreck)-70,r:5,side:'player',damage:150},wreckY(wreck)+60);
+  const cache=state.pickups.length===1&&state.pickups[0].kind==='wreckShield'&&state.pickups[0].amount===25;keys.add('KeyW');update(0.1);keys.clear();
+  return blocked&&hit&&wreck.hp===0&&cache&&state.distance>wreck.at-264;
+ };
+ const pass=crosses(false)&&crosses(true);PY=BASE_PY;pass
+`);
+check('The Executioner carries four times its original hull and shields and sustains fire', `
+ let valid=true;
+ for(const difficulty of ['easy','medium','hard','q']){
+  const wave=encounters[3].waves.at(-1);
+  state=fresh(difficulty);state.mode='playing';state.story={seen:new Set()};state.next=4;
+  state.journey={index:3,nextWave:encounters[3].waves.length-1};state.distance=wave.at;
+  updateJourney();
+  const ship=state.enemies[0],startingY=ship.y,combatTime=state.time;
+  valid=valid&&state.mode==='cutscene'&&state.enemies.length===1&&ship.type==='bajork';
+  update(BAJORK_ENTRANCE_TIME/2);
+  valid=valid&&state.mode==='cutscene'&&ship.y>startingY&&state.time===combatTime&&state.shots.length===0;
+  update(BAJORK_ENTRANCE_TIME/2);
+  const portrait=document.getElementById('storyPortrait');
+  valid=valid&&state.mode==='story'&&!portrait.hidden&&portrait.src.endsWith('captain-bajork.jpg')&&
+   state.gate.fleetDefense&&state.enemies.length===1;
+  if(difficulty==='q')ui.storySkip.onclick();else ui.start.onclick();
+  const escorts=state.enemies.filter(e=>e.commandEscort);
+  valid=valid&&portrait.hidden&&escorts.length===2&&escorts[0].arrival>state.time&&escorts[1].arrival>escorts[0].arrival;
+  const d=difficultyRules(),rank=0.75,originalBaseHull=300*ENEMY_DURABILITY_MULTIPLIER;
+  const originalHull=originalBaseHull*d.hull*(1+rank*d.hullGrowth);
+  const originalShield=originalBaseHull*0.45*1.25*ENEMY_SHIELD_MULTIPLIER*d.shield*(1+rank*d.shieldGrowth)*4;
+  valid=valid&&Math.abs(ship.hp-originalHull*4)<1e-8&&Math.abs(ship.maxShield-originalShield*4)<1e-8;
+  ship.y=230;enemyVolley(ship);damage(ship,20);
+  valid=valid&&ship.hull===ship.hp&&ship.shield===ship.maxShield-20;
+  for(let burst=0;burst<3;burst++)updateCommanderVolley(ship,ship.volleyCharge.remaining);
+  const shield=ship.shield;
+  damage(ship,100);valid=valid&&!ship.volleyCharge&&ship.fire<1.1&&ship.shield===shield-100&&ship.hull===ship.hp&&
+   [...new Set(state.shots.map(s=>s.kind))].join(',')==='railBolt,disruptor,siegePlasma';
+  damage(ship,ship.shield+100);valid=valid&&ship.shield===0&&ship.hull<ship.hp;
+  const gate=state.gate;hitGate(gate.hp*2,W/2,gateY());
+  valid=valid&&state.gate===gate&&gate.hp===gate.maxHp;
+  state.enemies.forEach(e=>e.hull=0);state.hadEnemies=true;update(0);
+  valid=valid&&!state.gate&&!state.journey&&state.mode==='upgrade'&&missionStatus().opened===1;
+ }
+ valid
+`);
+check('standard blockade wardens give a different portrait hail at every gate without pausing play', `
+ const hails=new Set();
+ let valid=true;
+ for(const [index,route] of encounters.entries()){
+  const sector=index+1,wave=route.waves.at(-1);
+  state=fresh();state.mode='playing';state.next=sector;state.distance=wave.at;
+  state.journey={index,nextWave:route.waves.length-1};updateJourney();
+  if(sector===4||state.gate.boss){valid=valid&&state.comms?.portrait!=='warden';continue;}
+  const hail=state.comms;
+  valid=valid&&state.mode==='playing'&&hail?.portrait==='warden'&&hail.speaker.endsWith(String(sector).padStart(2,'0'))&&
+   typeof hail.text==='string'&&!hails.has(hail.text);
+  hails.add(hail.text);
+ }
+ valid&&hails.size===18
+`);
+check('later story encounters have different firing patterns and the finale changes phases', `
+ let valid=true;
+ for(const [sector,expected] of [[8,'sweep'],[12,'pulse'],[16,'crossfire'],[24,'sweep']]){
+  state=fresh('hard');state.mode='playing';state.next=sector;state.distance=500;
+  state.gate=createBlockade(sector,800);const gate=state.gate;
+  updateBlockade(0);valid=valid&&gate.boss.attack===expected&&Object.hasOwn(storyCards,gate.boss.card);
+  updateBlockade(1.25);valid=valid&&gate.boss.phase==='recovery'&&state.shots.length>0;
+  if(sector===24){
+   gate.hp=gate.maxHp/2;updateBlockade(gate.boss.remaining);
+   valid=valid&&gate.boss.attack==='pulse';
+   updateBlockade(gate.boss.remaining);gate.hp=gate.maxHp/4;
+   updateBlockade(gate.boss.remaining);valid=valid&&gate.boss.attack==='crossfire';
+  }
+ }
+ valid&&Object.hasOwn(storyCards,'extract')
+`);
+check('Wayfarer arrives at 20% hull, blocks death until then, fully repairs, fires paired weapons during its forcefield, and survives incoming hits', `
+ state=fresh('hard');state.mode='playing';state.next=4;
+ spawn('bajork',500,4);spawn('corvette',720,4);
+ const [flagship,escort]=state.enemies;escort.y=230;escort.commandEscort=true;
+ const shield=flagship.shield;
+ state.wayfarer={launchedAt:null,delivered:false};
+ state.gate={fleetDefense:true};
+ state.player.shield=0;state.player.hull=21;state.time=8;updateWayfarer();
+ const waiting=state.wayfarer.launchedAt===null;
+ state.player.lastDamageAt=-99;damage(state.player,999);
+ const protectedHull=state.player.hull===1;
+ state.time=9;updateWayfarer();
+ const arrival=protectedHull&&state.mode==='rescue'&&state.player.hull===1;
+ update(WAYFARER_WARP_TIME);
+ const ally=state.wayfarer,barrier=wayfarerBarrier();
+ const delivered=state.player.shield===state.player.maxShield&&state.player.hull===state.player.maxHull&&ally.delivered&&!wayfarerRescuePending()&&barrier.until-state.time===10&&
+  state.traces.some(trace=>trace.kind==='shieldLink')&&escort.shield===escort.maxShield;
+ const duringField=wayfarerBarrier()!==null;updateWayfarer();
+ const first=state.time,bolts=state.shots.filter(shot=>shot.source==='wayfarer');
+ const pairedBolts=bolts.length===2&&bolts.every(shot=>shot.damage===WAYFARER_BOLT_DAMAGE&&shot.vy<0)&&bolts[0].x!==bolts[1].x;
+ let shotsAbsorbed=true;
+ for(let hits=0;hits<12;hits++){
+  const shot={x:ally.x,y:ally.y,r:5,life:2};hitWayfarer(shot);shotsAbsorbed=shotsAbsorbed&&shot.life===0;
+ }
+ const damaged=shotsAbsorbed&&state.wayfarer===ally&&ally.impacts.length===6&&ally.scorch===1;
+ state.player.shield=70;state.time=first+TARGET_SHOT_GAP+0.001;updateWayfarer();
+ const beam=WAYFARER_PHASER_DAMAGE,near=(a,b)=>Math.abs(a-b)<1e-9;
+ const pairedBeams=duringField&&near(escort.shield,escort.maxShield-2*beam);
+ state.time=first+WAYFARER_PHASER_COOLDOWN-0.1;updateWayfarer();const cooling=near(escort.shield,escort.maxShield-2*beam);
+ state.time=first+WAYFARER_PHASER_COOLDOWN;updateWayfarer();
+ const repeat=near(escort.shield,escort.maxShield-3*beam)&&state.player.shield===70&&flagship.shield===shield;
+ state.time=barrier.until+30;updateWayfarer();
+ waiting&&arrival&&delivered&&pairedBolts&&damaged&&pairedBeams&&cooling&&repeat&&state.wayfarer===ally
+`);
+check('each mini-boss replaces its patrol, shows its card, fights with its trick and pays out repairs', `
+ let valid=true;
+ for(const [type,m] of Object.entries(MINIBOSSES)){
+  state=fresh('medium');state.mode='playing';state.story={seen:new Set()};state.next=m.sector;state.time=5;
+  const route=encounters[m.sector-1];state.distance=route.waves[m.wave-1].at;
+  state.journey={index:m.sector-1,nextWave:m.wave-1,inCombat:false};updateJourney();
+  const boss=state.enemies.find(e=>e.type===type);
+  valid=valid&&state.enemies.length===3&&state.mode==='story'&&state.story.current==='mini-'+type;
+  dismissStory();boss.y=230;boss.ability=0;updateMiniBoss(boss,0.01);
+  if(type==='magpie')valid=valid&&state.enemies.filter(e=>e.drone).length===2;
+  if(type==='needle'){updateMiniBoss(boss,NEEDLE_AIM_TIME);valid=valid&&state.shots.filter(s=>s.source==='needle').length===5;}
+  if(type==='anvil'){const shield=boss.shield;damage(boss,100);valid=valid&&Math.abs(shield-boss.shield-20)<1e-6;updateMiniBoss(boss,ANVIL_BULWARK_TIME);valid=valid&&state.shots.filter(s=>s.source==='anvil').length===8;}
+  state.player.hull=50;miniBossDefeated(boss);valid=valid&&state.player.hull===80;
+ }
+ valid
+`);
+check('new hazard ships lay mines, ram, repair allies and escape', `
+ state=fresh('medium');state.mode='playing';state.next=8;state.time=5;state.player.x=500;
+ for(const type of['minelayer','ram','mender','courier','raider'])spawn(type,500,8);
+ const [layer,ram,mender,courier,ally]=state.enemies;for(const e of state.enemies){e.y=200;e.arrival=0;}
+ layer.ability=0;moveHazard(layer,0.01);const laid=state.enemies.some(e=>e.type==='mine');
+ ram.timer=0;moveHazard(ram,0.01);const locked=ram.phase==='lock';moveHazard(ram,1);moveHazard(ram,0.1);
+ ally.hull=ally.hp/2;mender.ability=0;moveHazard(mender,0.01);const healed=ally.hull>ally.hp/2;
+ courier.x=W-61;courier.direction=1;moveHazard(courier,0.5);
+ laid&&locked&&ram.phase==='dash'&&healed&&courier.gone===true&&courier.hull===0
+`);
+check('asteroids stop both sides, nebulas hide distant ships, and Bajork returns to fight alongside', `
+ state=fresh('medium');state.mode='playing';state.next=2;state.time=5;startCondition();
+ const rock=state.rocks[0],shot=side=>({side,x:rock.x,y:rock.y,r:4,damage:10});
+ const stops=hitRock(shot('enemy'),rock.y+20)&&rock.hp===ROCK_HULL&&hitRock(shot('player'),rock.y+20)&&rock.hp===ROCK_HULL-10;
+ state.next=3;startCondition();state.haze=1;state.player.x=100;
+ const hides=state.rocks.every(r=>r.leaving)&&hiddenByNebula({x:700,y:100})&&!hiddenByNebula({x:120,y:PY-100});
+ state=fresh('medium');state.mode='playing';state.story={seen:new Set()};state.next=13;state.time=5;
+ state.journey={index:12,nextWave:BAJORK_RETURN.wave,inCombat:true};updateEscortAlly(0.01);
+ const greets=state.story.current==='bajork-return';dismissStory();
+ spawn('scout',400,13);state.enemies[0].y=200;state.enemies[0].arrival=0;state.escortAlly.fire=0;state.escortAlly.y=H-200;updateEscortAlly(0.01);
+ const fires=state.shots.filter(s=>s.source==='bajork-ally').length===2;
+ endCondition();state.mode='playing';state.journey=null;for(let i=0;i<200;i++)updateEscortAlly(0.05);
+ stops&&hides&&greets&&fires&&!state.escortAlly&&!state.condition
+`);
+check('sector 1 opens gently with no backups, reinforcements or early ambush, then ramps up', `
+ state=fresh('medium');const sizes=encounters[0].waves.slice(0,5).map(w=>patrolDeployment(w).length);
+ state.mode='playing';state.distance=encounters[0].at;update(0);const count=state.enemies.length;
+ state.time=200;state.sectorStarted=0;state.horde.at=1;updateHorde();
+ JSON.stringify(sizes)==='[3,3,7,10,17]'&&count===3&&reinforcementCountdown()===null&&state.enemies.length===3&&state.horde.at===212
+`);
+check('later villains have portraits, sector 20 has a boss and allies join the finale', `
+ let valid=['sable','venn','core','sable-return','core-allies'].every(id=>Boolean(storyCards[id]?.[3]))&&CAMPAIGN_BOSSES[20].card==='sable-return';
+ state=fresh('medium');state.mode='playing';state.story={seen:new Set()};state.next=24;state.distance=500;state.time=5;
+ state.gate=createBlockade(24,800);updateBlockade(0);dismissStory();updateBlockade(0);
+ state.gate.hp=state.gate.maxHp*0.4;updateBlockade(0.01);
+ valid=valid&&state.story.current==='core-allies'&&Boolean(state.escortAlly);dismissStory();
+ state.enemies=[];state.escortAlly.fire=0;state.escortAlly.y=H-200;updateEscortAlly(0.01);
+ valid=valid&&state.shots.some(s=>s.source==='bajork-ally');
+ const before=state.gate.hp;state.gate.boss.phase='recovery';
+ for(let i=0;i<60;i++){state.player.hull=100;state.player.shield=100;state.escortAlly.fire=9;update(0.05);if(state.mode!=='playing')break;}
+ valid&&(!state.gate||state.gate.hp<before)
+`);
+check('Rook leaves a gap in each salvo and the Echo mirrors the Enterprise', `
+ state=fresh('medium');state.mode='playing';state.time=5;state.next=18;
+ spawn('rook',500,18);const rook=state.enemies[0];rook.y=200;rook.ability=0;updateMiniBoss(rook,0.01);
+ const salvo=state.shots.filter(s=>s.source==='rook').length;
+ state.enemies=[];spawn('echo',500,22);const echo=state.enemies[0];echo.y=200;state.player.x=200;echo.ability=9;
+ for(let i=0;i<60;i++)updateMiniBoss(echo,0.05);
+ salvo>=10&&salvo<=11&&Math.abs(echo.x-(W-200))<1
+`);
+check('asteroids drift in, stay broken between patrols and drift out', `
+ state=fresh('medium');state.mode='playing';state.next=2;startCondition();
+ const offscreen=state.rocks.every(r=>r.y<r.restY-500);
+ for(let i=0;i<100;i++)updateScenery(0.05);
+ const arrived=state.rocks.every(r=>r.y===r.restY);
+ state.rocks[0].hp=0;startCondition();const kept=state.rocks.length===5&&state.rocks[0].hp===0;
+ endCondition();updateScenery(0.05);const still=state.rocks.length===5;
+ for(let i=0;i<100;i++)updateScenery(0.05);
+ offscreen&&arrived&&kept&&still&&state.rocks.length===0
+`);
+check('Q spread pulses pass through a line of ships, hitting each once', `
+ state=fresh();state.mode='playing';state.unlocks=['spread'];state.time=5;state.player.x=500;
+ spawn('cruiser',500);spawn('cruiser',500);const[near,far]=state.enemies;
+ for(const e of state.enemies){e.arrival=0;e.x=e.base=500;e.speed=0;e.fire=99;}near.y=360;far.y=230;
+ specialWeapon('spread');const count=state.shots.length,total=e=>e.hull+e.shield,a=total(near),b=total(far),shot=state.shots[3];
+ for(let i=0;i<40;i++){near.x=far.x=500;near.y=360;far.y=230;update(0.016);}
+ count===7&&shot.struck.length===2&&new Set(shot.struck).size===2&&total(near)<a&&total(far)<b
+`);
+check('a new weapon pauses for its briefing and prompts until it is fired', `
+ state=fresh();state.mode='playing';state.story={seen:new Set()};state.next=1;state.journey={index:0,nextWave:4};state.time=5;
+ grantWeapons();announceWeapons();const waiting=state.mode==='playing';
+ state.time=5+WEAPON_INTRO_DELAY;announceWeapons();const briefed=state.story.current==='weapon-torpedo';dismissStory();
+ announceWeapons();const prompting=state.weaponHint?.key==='E';torpedo();announceWeapons();
+ waiting&&briefed&&prompting&&state.weaponHint===null
+`);
+check('music keeps playing, quieter, under character pop-ups', `
+ const calls=[],previous=recordedMusic,was=[soundOn,musicOn,musicVolume];soundOn=true;musicOn=true;musicVolume=0.4;
+ recordedMusic={failed:false,player:{},update(on,critical,volume){calls.push([on,volume]);},pause(){calls.push('pause');}};
+ state=fresh();state.mode='playing';state.story={seen:new Set()};showStory('entry-1');tickPopupMusic();
+ const kept=!calls.includes('pause')&&calls.at(-1)[0]===true&&Math.abs(calls.at(-1)[1]-0.4*POPUP_MUSIC_LEVEL)<1e-9;
+ dismissStory();tickMusic();const restored=calls.at(-1)[1]===0.4;
+ recordedMusic=previous;[soundOn,musicOn,musicVolume]=was;kept&&restored
+`);
+check('Wayfarer forcefield blocks enemy fire and ships while player weapons pass through until it expires', `
+ state=fresh('hard');state.mode='playing';state.next=4;state.time=10;
+ spawn('raider',500,4);const enemy=state.enemies[0];enemy.y=402;
+ PY=450;state.player.x=500;
+ const barrier={y:400,until:12};
+ state.wayfarer={launchedAt:1,delivered:true,barrier,nextFire:12,nextPhasers:12,secondPhaserAt:Infinity};
+ const createShot=(side,y,vy)=>({side,x:500,y,vx:0,vy,r:4,damage:30,kind:'disruptor',life:2});
+ state.shots=[createShot('enemy',392,200),createShot('player',408,-200)];
+ keys.add('KeyW');update(0.05);keys.clear();
+ const enemyBlocked=!state.shots.some(s=>s.side==='enemy'&&s.life>0)&&barrier.hitX===500&&state.player.shield===100&&
+  enemy.y<=barrier.y-enemy.r&&(PY===barrier.y+42);
+ const shotThrough=state.shots.some(s=>s.side==='player'&&s.life>0&&s.y<barrier.y);
+ const health=()=>enemy.shield+enemy.secondaryShield+enemy.hull;
+ let before=health();
+ const lockFired=fireTargetPhaser(100)===true&&health()<before;
+ before=health();
+ firePhaserRay(0,100,true);
+ const rayThrough=state.traces.at(-1).endY<barrier.y&&health()<before;
+ state.time=12;
+ enemyBlocked&&shotThrough&&lockFired&&rayThrough&&wayfarerBarrier()===null
+`);
+check('critical hull triggers the warp, then Davis’s hailing screen holds the field until dismissal', `
+ state=fresh('q');state.mode='playing';state.next=4;state.story={seen:new Set()};
+ spawn('bajork',500,4);
+ state.wayfarer={launchedAt:null,delivered:false};
+ state.player.shield=0;state.player.hull=21;state.time=15;updateWayfarer();
+ const waiting=state.wayfarer.launchedAt===null;
+ state.player.hull=20;updateWayfarer();update(WAYFARER_WARP_TIME/2);
+ const inbound=state.mode==='rescue'&&state.wayfarer.warpProgress===0.5&&state.time===15&&wayfarerBarrier()===null;
+ update(WAYFARER_WARP_TIME/2);update(12);
+ const hail=state.mode==='story'&&state.story.current==='davis-arrival'&&
+  state.wayfarer.warpProgress===1&&state.time===15&&wayfarerBarrier()===null&&state.player.hull===20;
+ ui.storySkip.onclick();
+ waiting&&inbound&&hail&&state.mode==='playing'&&state.wayfarer.delivered&&wayfarerBarrier()?.until===25&&state.player.shield===state.player.maxShield&&state.player.hull===state.player.maxHull
+`);
+check('enemy stats increase each sector', `state=fresh();spawn('scout',200,1);spawn('scout',200,2);spawn('scout',200,12);const [early,middle,late]=state.enemies;middle.hp>early.hp && middle.maxShield>early.maxShield && middle.damage>early.damage && middle.interval<early.interval && late.hp>middle.hp`);
+check('shield capacity, recharge, and pickups respect upgrades', `state=fresh();state.mode='playing';upgrades.lattice.apply(state.player);upgrades.capacitor.apply(state.player);state.player.shield=124;state.pickups.push({x:400,y:595,amount:55});update(0);state.player.maxShield===125 && state.player.shield===125 && state.player.recharge===2.6 && ui.shield.max===125`);
+check('low-shield warning uses percentage of upgraded shields', `state=fresh();state.player.maxShield=200;state.player.shield=49;const low=lowShields();state.player.shield=50;low && !lowShields()`);
+check('weapon upgrades change projectile damage and reload', `state=fresh();state.unlocks=['torpedo','target','overload','barrage'];upgrades.phaser.apply(state.player);upgrades.torpedo.apply(state.player);updateDisruptor(true);torpedo();Math.abs(state.shots[0].damage-10.8)<0.001 && state.shots[1].damage===85 && state.player.torpedoRecharge===2.85`);
+check('hull upgrade repairs and armor reduces damage', `state=fresh();state.player.hull=40;upgrades.plating.apply(state.player);upgrades.armor.apply(state.player);damage(state.player,50);state.player.maxHull===125 && state.player.hull===100 && state.player.shield===54`);
+check('double clicks cannot install multiple refits', `state=fresh();state.next=1;offerUpgrades();const picked=chooseUpgrade(0);const duplicate=chooseUpgrade(1);picked && !duplicate && state.upgrades.length===1`);
+check('refit clears hostile shots and preserves uncollected pickups', `state=fresh();state.shots.push({side:'enemy'});state.pickups.push({x:250,y:300,amount:25});offerUpgrades();state.shots.length===0 && state.pickups.length===1`);
+check('fresh run clears all upgrades and restores base stats', `state=fresh();state.upgrades.push('lattice');upgrades.lattice.apply(state.player);state=fresh();state.upgrades.length===0 && state.player.maxShield===100 && state.player.phaserDamage===5`);
+check('small and large pickups restore distinct amounts', `state=fresh();state.mode='playing';state.player.shield=0;state.player.lastHit=0;state.pickups.push({x:400,y:595,amount:25});update(0);const small=state.player.shield;state.pickups.push({x:400,y:595,amount:55});update(0);small===25 && state.player.shield===80`);
+check('enemy types have different volley patterns', `state=fresh();spawn('scout',200);spawn('raider',400);spawn('cruiser',600);state.enemies.forEach(enemyVolley);state.shots.length===10&&state.shots[0].vx!==state.shots[1].vx&&state.shots.slice(5).length===5`);
+check('shield impact arcs expire and stop accumulating', `state=fresh();damage(state.player,10,420,580);const localized=state.player.impacts.length===1;tickImpacts(state.player,0.56);localized && state.player.impacts.length===0`);
+check('eligible enemy shield drops decrease on higher difficulty and preserve class values', `
+ const random=Math.random;
+ try{
+  let valid=true;
+  for(const [mode,chance] of [['easy',0.9],['medium',0.75],['hard',0.6],['q',0.45]]){
+   state=fresh(mode);state.mode='playing';
+   Math.random=()=>chance-0.001;
+   for(const type of ['raider','cruiser','scout'])spawn(type,250);
+   state.enemies.forEach(e=>e.hull=0);update(0);
+   const amounts=state.pickups.filter(p=>p.kind!=='hull').map(p=>p.amount).join(',');
+   Math.random=()=>chance;dropShieldSalvage({type:'raider',x:250,y:0});
+   valid=valid&&amounts==='25,55'&&state.pickups.filter(p=>p.kind!=='hull').length===2;
+  }
+  valid
+ }finally{Math.random=random;}
+`);
+check('hull pack drop rates are halved for cruisers and cubes', `
+ state=fresh();const random=Math.random;
+ const cruiser={type:'cruiser',x:300,y:300},cube={type:'cube',x:500,y:300};
+ try{
+  Math.random=()=>0.06;dropHullSalvage(cruiser);
+  Math.random=()=>0.5;dropHullSalvage(cube);
+  const missed=state.pickups.length===0;
+  Math.random=()=>0.059;dropHullSalvage(cruiser);
+  Math.random=()=>0.499;dropHullSalvage(cube);
+  missed&&state.pickups.map(drop=>drop.amount).join(',')==='15,20'
+ }finally{Math.random=random;}
+`);
+check('repair stations appear after a scheduled breach and only dock outside combat', `
+ state=fresh();state.mode='playing';state.next=2;state.journey={index:1,nextWave:7,inCombat:false};
+ state.gate=createBlockade(2,encounters[1].end);const x=W/2,y=BASE_PY;
+ state.player.x=x;state.player.hull=50;state.player.shield=45;
+ hitGate(99999,x,gateY());const station=state.station;
+ state.distance=station.at-DOCK_BAY_OFFSET;PY=y;
+ spawn('scout',650);const unsafe=!safeStation()&&!requestDock();state.enemies=[];
+ state.player.x=50;const tooFar=!requestDock();state.player.x=x;
+ handleKeyDown({code:'KeyC',preventDefault(){}});
+ const docked=station.docking?.repairTime===5.5&&state.player.hull===50&&state.player.shield===45;
+ const distance=state.distance;
+ update(DOCK_APPROACH_TIME/2);const aligning=state.player.hull===50&&state.player.shield===45&&station.docking;
+ update(DOCK_APPROACH_TIME/2+2.5);
+ const half=state.player.hull===75&&state.player.shield===70&&PY===stationY(station)+DOCK_BAY_OFFSET&&state.player.x===station.x;
+ update(2.5);const repaired=state.player.hull===100&&state.player.shield===95&&station.docking;
+ update(0.5+DOCK_EXIT_TIME+0.01);
+ unsafe&&tooFar&&docked&&aligning&&half&&repaired&&state.player.shield===100&&
+ state.distance===distance&&station.used&&!requestDock()
+`);
+check('a station restores depleted upgraded shields even when the hull is full', `
+ state=fresh();state.mode='playing';state.player.maxShield=125;state.player.shield=0;
+ placeRepairStation(2,1200);const station=state.station;
+ state.distance=station.at-DOCK_BAY_OFFSET;PY=BASE_PY;
+ const docked=requestDock()&&station.docking.repairTime===10;
+ update(DOCK_APPROACH_TIME+5);
+ const halfway=state.player.shield===62.5&&state.player.hull===100;
+ update(5+DOCK_EXIT_TIME+0.01);
+ docked&&halfway&&station.used&&state.player.shield===125
+`);
+check('new ship and impact effects render', `state=fresh();state.mode='playing';spawn('scout',200);spawn('raider',400);spawn('cruiser',600);state.enemies.forEach(e=>damage(e,5));damage(state.player,5);state.pickups.push({x:200,y:300,amount:25},{x:600,y:300,amount:55});draw();true`);
+check('zero hull plays an explosion before the defeat menu', `state=fresh();state.mode='playing';damage(state.player,200);update(0);const animating=state.mode==='dying'&&ui.overlay.hidden;update(1.39);const delayed=state.mode==='dying';update(0.02);animating&&delayed&&state.mode==='lost'&&!ui.overlay.hidden`);
+check('rendering executes without exceptions', `draw();true`);
+check('difficulty tiers order all enemy stats and projectile speeds', `let ordered=true;for(const type of ['scout','raider','cruiser']){const snapshots=[];for(const level of ['easy','medium','hard']){state=fresh(level);spawn(type,400,6);const e=state.enemies[0];enemyVolley(e);snapshots.push({hp:e.hp,shield:e.maxShield,damage:e.damage,interval:e.interval,speed:Math.hypot(state.shots[0].vx,state.shots[0].vy)});}for(let i=1;i<3;i++){const a=snapshots[i-1],b=snapshots[i];ordered=ordered&&b.hp>a.hp&&b.shield>a.shield&&b.damage>a.damage&&b.interval<a.interval&&b.speed>a.speed;}}ordered`);
+check('every enemy class grows on every sector of every difficulty', `let growing=true;for(const level of ['easy','medium','hard'])for(const type of ['scout','raider','cruiser']){state=fresh(level);let last;for(let sector=1;sector<=12;sector++){spawn(type,400,sector);const e=state.enemies.at(-1);if(last)growing=growing&&e.hp>last.hp&&e.maxShield>last.maxShield&&e.damage>last.damage&&e.interval<last.interval;last=e;}}growing`);
+check('reinforcement timing and counts scale across all modes', `let correct=true;for(const level of ['easy','medium','hard']){state=fresh(level);state.mode='playing';state.next=1;state.distance=encounters[1].at;update(0);state.horde=null;const d=difficultyRules(),base=state.enemies.length;state.time=d.reinforceAfter-0.01;update(0);correct=correct&&state.reinforcements===0;state.time=d.reinforceAfter;update(0);correct=correct&&state.reinforcements===1&&state.enemies.length===base+d.reinforceSize;}correct`);
+check('reinforcement growth accumulates and still obeys wave and fleet caps', `
+ state=fresh('hard');state.mode='playing';state.hadEnemies=true;spawn('scout',500);
+ const d=difficultyRules(),sizes=[];
+ for(let i=0;i<d.reinforceLimit;i++){
+  state.time=d.reinforceAfter+i*d.reinforceEvery;
+  const before=state.enemies.length;reinforce();sizes.push(state.enemies.length-before);
+ }
+ const count=state.enemies.length;state.time+=90;reinforce();
+ sizes.join(',')==='3,4,3,3'&&state.reinforcements===d.reinforceLimit&&state.enemies.length===count&&count<=ENEMY_POPULATION_CAP
+`);
+check('paused time cannot trigger reinforcements', `state=fresh('hard');state.mode='playing';state.distance=500;update(0);state.time=44;state.mode='paused';update(60);state.time===44&&state.reinforcements===0`);
+check('last enemy killed at deadline prevents reinforcements', `state=fresh('hard');state.mode='playing';state.distance=500;update(0);state.horde=null;state.time=difficultyRules().reinforceAfter;state.enemies.forEach(e=>e.hull=0);update(0);state.mode==='playing'&&state.enemies.length===0&&state.reinforcements===0`);
+check('sector reinforcement clock resets after gate breach', `state=fresh('hard');state.mode='playing';state.distance=500;update(0);reachFinalDefenders();state.enemies.forEach(e=>e.hull=0);update(0);hitGate(99999,400,gateY());state.distance=encounters[1].at;state.time=state.quietUntil;update(0);state.next===2&&state.reinforcements===0&&reinforcementCountdown()===difficultyRules().reinforceAfter`);
+check('torpedo reload has a floor and armor never amplifies damage', `state=fresh();for(let i=0;i<20;i++){upgrades.torpedo.apply(state.player);upgrades.armor.apply(state.player);}state.player.torpedoReload===1.5&&state.player.damageFactor>0&&state.player.damageFactor<1`);
+check('death takes precedence over upgrade reward', `state=fresh();state.mode='playing';state.distance=500;update(0);state.enemies.forEach(e=>e.hull=0);state.player.hull=0;update(0);state.mode==='dying'&&state.offers.length===0`);
+check('pending wings accelerate after active enemies are defeated', `state=fresh();state.mode='playing';state.distance=500;update(0);reachFinalDefenders();state.enemies.filter(e=>e.arrival<=state.time).forEach(e=>e.hull=0);update(0);update(0);const final=encounters[0].waves.at(-1);const pending=state.enemies.length===final.ships.length-final.opening&&state.mode==='playing'&&state.next===1;update(0.7);pending&&state.enemies.some(e=>e.y>-80)`);
+check('all ten enemy classes scale over all 24 sectors', `let valid=true;for(const level of ['easy','medium','hard'])for(const type of ['scout','raider','cruiser','lancer','bomber','swarm','skirmisher','turret','cube','sphere']){state=fresh(level);let last;for(let sector=1;sector<=24;sector++){spawn(type,400,sector);const e=state.enemies.at(-1);valid=valid&&Number.isFinite(e.hp)&&e.interval>0;if(last)valid=valid&&e.hp>last.hp&&e.damage>last.damage;last=e;}}valid`);
+check('Borg milestones each include a cube and three sphere escorts', `encounters.filter((_,i)=>(i+1)%6===0).map(encounter=>encounter.waves.at(-1).ships).every(ships=>ships.some(([type])=>type==='cube')&&ships.filter(([type])=>type==='sphere').length===3)`);
+check('cube fires a sequential fan of three beams', `state=fresh();spawn('cube',400);enemyVolley(state.enemies[0]);state.beams.length===3&&state.beams.every(b=>b.owner.type==='cube')&&state.beams[0].charge<state.beams[1].charge&&state.beams[1].charge<state.beams[2].charge`);
+check('charged beam fan can be dodged', `state=fresh();state.mode='playing';spawn('lancer',300);state.enemies[0].y=180;enemyVolley(state.enemies[0]);state.player.x=650;update(1.7);state.player.shield===100&&state.beams.every(b=>b.fired)`);
+check('charged beam deals damage only once', `state=fresh();state.mode='playing';spawn('lancer',300);state.enemies[0].y=180;enemyVolley(state.enemies[0]);update(1.5);const hit=state.player.shield;update(0.05);hit<100&&state.player.shield===hit`);
+check('destroying a beam attacker interrupts its charge', `state=fresh();state.mode='playing';spawn('lancer',300);enemyVolley(state.enemies[0]);state.enemies[0].hull=0;update(1.2);state.player.shield===100&&state.beams.length===0`);
+check('bomber fires a slow plasma torpedo', `state=fresh();spawn('bomber',400);enemyVolley(state.enemies[0]);state.shots.length===1&&state.shots[0].kind==='plasma'&&Math.hypot(state.shots[0].vx,state.shots[0].vy)<150`);
+check('Hard hordes are large and population capped', `state=fresh('hard');state.mode='playing';state.hadEnemies=true;state.next=2;spawn('scout',300);state.horde=planAmbush();state.horde.at=0;updateHorde();const count=state.enemies.length;updateHorde();count===17&&state.enemies.length===count&&ambushShipsRemaining(state.horde)===14`);
+check('gate blocks forward travel until destroyed', `state=fresh();state.mode='playing';state.gate={at:300,hp:50,maxHp:50,flash:0,sector:1};keys.add('KeyW');update(0.1);keys.clear();const blocked=PY>=gateY()+89.9;hitGate(50,400,gateY());blocked&&state.gate===null`);
+check('weapons damage blockades and cannot tunnel through them', `state=fresh();state.mode='playing';state.gate={at:150,hp:100,maxHp:100,flash:0,sector:1};state.shots.push({x:400,y:500,vx:0,vy:-780,r:3,damage:20,side:'player',kind:'phaser',life:1});update(0.1);state.gate.hp===80&&state.shots.length===0`);
+check('enemy impact sounds distinguish shields and hull', `state=fresh();spawn('scout',300);const original=tone,events=[];tone=kind=>events.push(kind);damage(state.enemies[0],2);state.time+=0.1;state.enemies[0].shield=0;damage(state.enemies[0],2);tone=original;events[0]==='enemyShield'&&events[1]==='enemyHull'`);
+check('pause freezes beam charges and gate effects', `state=fresh();state.mode='paused';spawn('lancer',300);enemyVolley(state.enemies[0]);update(10);state.beams[0].age===0`);
+check('damage drains primary, secondary, then hull in order', `state=fresh();spawn('cube',400);const e=state.enemies[0];e.shield=50;e.secondaryShield=30;e.hull=100;damage(e,60);const first=e.shield===0&&e.secondaryShield===20&&e.hull===100;damage(e,30);first&&e.secondaryShield===0&&e.hull===90`);
+check('layered cruiser shields unlock earlier on harder modes', `let valid=true;for(const [level,threshold]of[['easy',12],['medium',8],['hard',4]]){state=fresh(level);spawn('cruiser',300,threshold-1);spawn('cruiser',500,threshold);valid=valid&&state.enemies[0].maxSecondaryShield===0&&state.enemies[1].maxSecondaryShield>0;}valid`);
+check('predictive beam aim leads moving players more on Hard', `const aims=[];for(const level of['easy','medium','hard']){state=fresh(level);state.player.vx=280;spawn('lancer',300);enemyVolley(state.enemies[0]);aims.push(state.beams[1].aimX);}aims[0]>400&&aims[1]>aims[0]&&aims[2]>aims[1]`);
+check('beam aim locks before firing', `state=fresh();state.mode='playing';spawn('lancer',300);enemyVolley(state.enemies[0]);state.beams.forEach(b=>b.age=b.charge-0.1);const aim=state.beams[1].aimX;state.player.x=650;update(0.02);state.beams[1].aimX===aim`);
+check('armed blockade appears only with the final patrol at the route end', `state=fresh();state.mode='playing';state.distance=500;update(0);const absent=!state.gate;reachFinalDefenders();absent&&!!state.gate&&state.gate.at===encounters[0].end&&gateY()<150&&state.gate.fire>0`);
+check('blockade turrets fire only after the forcefield drops', `state=fresh();state.mode='playing';state.distance=500;update(0);reachFinalDefenders();state.distance=state.gate.at-500;state.gate.fire=0.01;update(0.02);const waiting=state.gate.fire===0.01;state.enemies.forEach(e=>e.hull=0);update(0);update(0.02);waiting&&state.shots.length===blockadeRules().fan.length*2&&state.shots.every(s=>s.side==='enemy')`);
+check('blockade forcefield prevents early breach then lowers', `state=fresh();state.mode='playing';state.distance=500;update(0);reachFinalDefenders();const hp=state.gate.hp;hitGate(99999,400,gateY());const protectedGate=state.gate.hp===hp;state.enemies.forEach(e=>e.hull=0);update(0);hitGate(99999,400,gateY());protectedGate&&state.gate===null&&!state.hadEnemies&&state.next===1`);
+check('continue restores sector checkpoint and rolls back current gains', `state=fresh('hard');state.mode='playing';state.next=4;state.distance=encounters[4].at;state.kills=12;upgrades.lattice.apply(state.player);state.upgrades.push('lattice');update(0);state.kills=16;state.upgrades.push('phaser');state.player.phaserDamage=6;state.player.hull=0;update(0);update(1.4);const failed=state.mode==='lost'&&!ui.continue.hidden;const original=enableAudio;enableAudio=()=>{};const resumed=continueSector();enableAudio=original;failed&&resumed&&state.mode==='playing'&&state.next===4&&state.kills===12&&state.upgrades.length===1&&state.player.hull===100&&state.player.shield===125&&state.player.phaserDamage===5&&state.player.torpedoAmmo===3&&state.enemies.length===0`);
+check('continue cannot be used during active combat', `state=fresh();state.mode='playing';!continueSector()`);
+check('music slider updates only music level', `state=fresh();const before=musicVolume;ui.musicVolume.value='60';ui.musicVolume.oninput();const changed=musicVolume===0.6&&ui.musicLevel.textContent==='60%';ui.musicVolume.value=String(before*100);ui.musicVolume.oninput();changed`);
+check('Q mode is more severe than Hard', `state=fresh('q');const q=difficultyRules();state=fresh('hard');const h=difficultyRules();q.hull>h.hull&&q.damage>h.damage&&q.reinforceAfter<h.reinforceAfter&&q.reinforceSize===h.reinforceSize&&q.beamCharge<h.beamCharge`);
+check('Q blitzes are frequent and respect the shared population cap', `state=fresh('q');state.mode='playing';state.next=12;state.hadEnemies=true;spawn('scout',400);state.horde=planAmbush();const scheduled=state.horde.wavesLeft===5&&ambushShipsRemaining(state.horde)===36;state.time=state.horde.at;updateHorde();scheduled&&state.enemies.length<=ENEMY_POPULATION_CAP&&!state.horde.done&&state.horde.wavesLeft===5`);
+check('weapons unlock at their scheduled sector and patrol', `
+ state=fresh();state.mode='playing';
+ const bare=!state.unlocks?.length&&!specialWeapon('target')&&!specialWeapon('barrage')&&!torpedo()&&state.player.torpedoAmmo===TORPEDO_CAPACITY;
+ state.next=1;state.journey={index:0,nextWave:3};grantWeapons();
+ const beforeTorpedoes=!weaponUnlocked('torpedo');
+ state.journey.nextWave=4;grantWeapons();
+ const torpedoes=state.unlocks.join()==='torpedo';
+
+ state=fresh();state.mode='playing';state.next=1;state.distance=encounters[1].at;
+ updateJourney();
+ const patrol1=state.journey.nextWave===1&&!weaponUnlocked('target')&&!specialWeapon('target');
+ state.enemies=[];state.distance=nextPatrol().at;
+ updateJourney();updateJourney();
+ const patrol2=state.journey.nextWave===2&&state.unlocks.join()==='torpedo,target'&&state.weaponNews.some(item=>item.id==='target'&&item.fresh);
+
+ const have=n=>{state=fresh();state.next=n;grantWeapons();return state.unlocks?.join()??'';};
+ bare&&beforeTorpedoes&&torpedoes&&patrol1&&patrol2&&
+ have(4)==='torpedo,target'&&have(6)==='torpedo,target,barrage'&&
+ have(10)==='torpedo,target,barrage,spread,overload'&&have(15)==='torpedo,target,barrage,spread,overload,quantum,lance'
+`);
+check('refits no longer offer weapons', `let ok=true;for(const n of[4,8,16]){state=fresh();state.next=n;offerUpgrades();ok=ok&&!state.offers.some(o=>o.startsWith('unlock'));}ok`);
+check('V sweeps left to right three times over 0.66s, then recharges for ten seconds', `
+ state=fresh();state.unlocks=['target','barrage'];state.mode='playing';soundOn=false;PY=BASE_PY;
+ const keyV={code:'KeyV',preventDefault(){}};handleKeyDown(keyV);hud();
+ const first=state.traces.length===1&&state.shots.length===0&&!state.player.barrageCooldown&&
+  !specialWeapon('barrage')&&ui.barrageChargeText.textContent==='SWEEP 1/3';
+ let timing=true;
+ for(let i=0;i<33;i++){
+  state.time=Math.floor(i/11)*0.23+(i%11)*0.02;updateBarrage();
+  const ray=state.traces.at(-1),angle=Math.atan2(ray.endX-ray.x,ray.y-ray.endY);
+  timing=timing&&state.traces.length===i+1&&Math.abs(angle-(i%11-5)*0.13)<1e-8;
+  if(i<32)timing=timing&&!state.player.barrageCooldown;
+ }
+ hud();
+ const last=!state.barrage&&Math.abs(state.time-0.66)<1e-8&&state.player.barrageCooldown===10&&ui.barrageChargeText.textContent==='10.0s';
+ update(9.99);handleKeyDown(keyV);const blocked=!state.barrage;update(0.02);
+ handleKeyDown({...keyV,repeat:true});const held=!state.barrage;handleKeyDown(keyV);
+ first&&timing&&last&&blocked&&held&&state.barrage?.fired===1
+`);
+check('V hits on contact, keeps the total damage budget, and stops at wreckage', `
+ state=fresh();state.unlocks=['target','barrage'];state.mode='playing';PY=BASE_PY;state.player.x=500;
+ spawn('cube',500,1);const cube=state.enemies[0];cube.y=PY-164;
+ const durability=()=>cube.hull+cube.shield+cube.secondaryShield,before=durability();
+ specialWeapon('barrage');const immediate=Math.abs(before-durability()-13*4/3)<1e-6;
+ state.time=0.66;updateBarrage();
+ const total=Math.abs(before-durability()-13*44)<1e-6;
+ state=fresh();state.unlocks=['target','barrage'];state.mode='playing';state.player.x=500;
+ state.journey={wreck:createWreckfield()};const wreck=state.journey.wreck;
+ state.distance=wreck.at-150;
+ spawn('cube',500,1);const blockedCube=state.enemies[0];blockedCube.y=200;
+ firePhaserRay(0,20,true);
+ immediate&&total&&wreck.hp===wreck.maxHp-20&&blockedCube.shield===blockedCube.maxShield
+`);
+check('Weapons Overload charges in combat and unlocks no sooner than 80 active seconds', `
+ state=fresh();state.unlocks=['torpedo','target','overload','barrage'];state.mode='playing';const p=state.player;
+ const key={code:'KeyG',preventDefault(){}};
+ updateUltimate(80);handleKeyDown(key);const idle=p.ultimateCharge===0&&!state.ultimate;
+ spawn('gunship',500);const e=state.enemies[0];e.y=200;e.arrival=1;
+ updateUltimate(10);const queued=p.ultimateCharge===0;
+ state.time=1;updateUltimate(79.99);handleKeyDown(key);const early=!state.ultimate;
+ updateUltimate(0.02);hud();const ready=ui.ultimateChargeText.textContent==='READY';
+ handleKeyDown(key);hud();idle&&queued&&early&&ready&&state.ultimate&&p.ultimateCharge===0&&ui.ultimateChargeText.textContent==='WINDUP'
+`);
+check('Weapons Overload fires three aimed salvos without spending normal weapon charge', `
+ state=fresh();state.unlocks=['torpedo','target','overload','barrage'];state.mode='playing';PY=BASE_PY;
+ spawn('cruiser',500);state.enemies[0].y=200;
+ const p=state.player;p.ultimateCharge=80;
+ const key={code:'KeyG',preventDefault(){}};
+ handleKeyDown(key);state.time=0.34;updateUltimate(0.34);
+ const winding=state.shots.length===0&&!torpedo()&&!specialWeapon('target');
+ let timing=true;
+ for(const [i,x] of [410,520,630].entries()){
+  p.x=x;
+  const started=0.35+0.8*i;
+  for(let beam=0;beam<5;beam++){
+   state.time=started+beam*0.11;updateUltimate(0);
+   const ray=state.traces.at(-1),slope=(ray.endX-ray.x)/(ray.y-ray.endY);
+   timing=timing&&state.shots.length===(i+1)*11&&state.shots.at(-1).x===x&&
+    Math.abs(slope-Math.tan((beam-2)*0.21))<0.001;
+   if(i===2&&beam<4)timing=timing&&Boolean(state.ultimate);
+   state.time+=0.05;updateUltimate(0);
+   timing=timing&&state.traces.length===i*5+beam+1;
+  }
+ }
+ const count=kind=>state.shots.filter(s=>s.kind===kind).length;
+ winding&&timing&&!state.ultimate&&p.ultimateCharge===0&&p.torpedoAmmo===3&&!p.targetCooldown&&
+ count('torpedo')===3&&count('disruptor')===9&&count('phaser')===21&&state.traces.length===15
+`);
+check('Overload beams hit the nearest ship in their lane and respect the blockade forcefield', `
+ state=fresh();state.mode='playing';PY=BASE_PY;
+ for(const [x,y] of [[500,320],[500,200],[650,320]]){
+  spawn('gunship',x);state.enemies.at(-1).y=y;
+ }
+ state.player.x=500;
+ const [near,far,offLane]=state.enemies;
+ fireOverloadBeam(0);
+ const aimed=near.shield<near.maxShield&&far.shield===far.maxShield&&offLane.shield===offLane.maxShield;
+ state.hadEnemies=true;state.distance=200;state.gate=createBlockade(1,500);
+ const gate=state.gate;state.enemies=[far];far.y=200;
+ fireOverloadBeam(0);
+ aimed&&gate.hp===gate.maxHp&&gate.fieldHit?.x===500&&far.shield===far.maxShield
+`);
+check('new weapon keys and cooldowns appear only after selection', `state=fresh();hud();const locked=!document.getElementById('arsenal').textContent.includes('Q:');state.unlocks=['spread'];state.player.spreadCooldown=4.5;hud();locked&&document.getElementById('arsenal').textContent.includes('Q: Piercing spread / 4.5s')`);
+check('a photon direct hit splashes nearby active enemies once', `
+ state=fresh();state.mode='playing';
+ for(const x of [500,550,620,450])spawn('fighter',x);
+ const [target,near,far,pending]=state.enemies;
+ for(const e of state.enemies)e.y=200;
+ pending.arrival=10;
+ state.shots=[{x:500,y:200,vx:0,vy:0,r:8,damage:9,side:'player',kind:'torpedo',life:1}];
+ update(0);
+ Math.abs(target.hull+target.shield-(target.hp+target.maxShield-9))<0.001&&near.shield<near.maxShield&&far.shield===far.maxShield&&pending.shield===pending.maxShield&&state.traces.some(t=>t.kind==='photonBlast')
+`);
+check('early fighters dive in formation and medium ships fire distinct charged weapons', `
+ state=fresh('medium');
+ const wave=encounters[0].waves[4];
+ for(const [type,x] of wave.ships)spawn(type,x);
+ state.time=2.1;for(const e of state.enemies)movePatrolShip(e,1);
+ const [first,second]=state.enemies;
+ const dive=wave.opening===10&&state.enemies.every(e=>e.type==='fighter'&&e.y>100)&&Math.abs(second.x-first.x-(second.base-first.base))<0.001;
+ spawn('gunship',350);spawn('corvette',650);
+ for(const e of state.enemies.slice(-2)){e.y=210;enemyVolley(e);updateChargedVolley(e,2);}
+ const [left,right,front,center,back]=state.shots;
+ dive&&state.shots.length===5&&left.x<right.x&&left.kind==='railBolt'&&right.kind==='railBolt'&&
+ [front,center,back].every(s=>s.source==='corvette'&&s.kind==='plasma'&&s.damage>first.damage&&Math.hypot(s.vx,s.vy)<Math.hypot(left.vx,left.vy))
+`);
+check('breach shockwave clears hostile projectiles', `state=fresh();state.gate={at:400,hp:10,maxHp:10,sector:1};state.shots=[{side:'enemy',life:2},{side:'player',life:2}];hitGate(10,400,gateY());state.shots[0].life===0&&state.shots[1].life===2`);
+check('retreat is bounded and does not reverse campaign distance', `state=fresh();state.mode='playing';state.distance=100;keys.add('KeyS');update(3);keys.clear();const retreat=PY===H-130&&state.distance===100;PY=BASE_PY;retreat`);
+check('forward movement can close distance to current enemies', `state=fresh();state.mode='playing';keys.add('KeyW');update(0.5);keys.clear();const closer=PY<BASE_PY&&PY>=360;PY=BASE_PY;closer`);
+check('cube fires slow plasma in addition to its laser fan', `state=fresh();spawn('cube',500);enemyVolley(state.enemies[0]);state.beams.length===3&&state.shots.length===2&&state.shots.every(s=>s.kind==='borgPlasma'&&Math.hypot(s.vx,s.vy)<110)`);
+check('cube destruction cuts off escorts and reinforcements while its sector ambush remains scheduled', `
+ state=fresh('hard');state.mode='playing';state.hadEnemies=true;state.next=6;
+ spawn('cube',400);spawn('sphere',200);spawn('sphere',600);state.enemies[2].arrival=10;
+ state.enemies[0].hull=0;state.horde={at:7,groups:ambushGroups(3,6).filter(group=>group.length===1).slice(0,4),nextGroup:0,wavesLeft:1,done:false};update(0);
+ const escorts=state.respawnsSuppressed&&state.enemies.length===1&&state.enemies[0].type==='sphere'&&state.horde.at===7;
+ state.time=7;update(0);update(0);
+ escorts&&state.enemies.filter(enemy=>enemy.ambusher).length===4&&
+ state.enemies.some(enemy=>enemy.ambusher&&enemy.arrival>state.time)&&reinforcementCountdown()===null&&state.kills===1
+`);
+check('reinforcement cutoff resets for the next sector', `state=fresh('hard');state.mode='playing';state.respawnsSuppressed=true;state.next=1;state.distance=encounters[1].at;update(0);!state.respawnsSuppressed&&reinforcementCountdown()===difficultyRules().reinforceAfter`);
+check('target-lock beam hits closest visible enemy instantly', `state=fresh();state.unlocks=['target','barrage'];state.mode='playing';spawn('scout',400);spawn('cube',700);state.enemies[0].y=300;state.enemies[1].y=180;const target=state.enemies[0],before=target.hull+target.shield;const fired=specialWeapon('target');fired&&target.hull+target.shield<before&&state.player.targetCooldown===4&&!specialWeapon('target')`);
+check('target-lock does not waste cooldown without a target', `state=fresh();state.mode='playing';!specialWeapon('target')&&!state.player.targetCooldown`);
+check('rapid overlapping hits cannot delete the player at once', `state=fresh('q');damage(state.player,30);damage(state.player,30);const first=state.player.shield===70;state.time=0.17;damage(state.player,30);first&&state.player.shield===40`);
+check('all four modes cap simultaneous hostile projectiles', `let safe=true;for(const mode of['easy','medium','hard','q']){state=fresh(mode);spawn('raider',400);const cap=difficultyRules().projectileCap;for(let i=0;i<100;i++)enemyVolley(state.enemies[0]);safe=safe&&state.shots.length<=cap;}safe`);
+check('refit service supports survivability and baseline damage growth', `state=fresh();state.unlocks=['torpedo','target','overload','barrage'];state.next=4;state.player.hull=50;state.player.shield=20;offerUpgrades();state.offers[1]='torpedo';chooseUpgrade(1);state.player.hull===65&&state.player.shield===40&&state.player.phaserDamage===5.5`);
+check('blockade durability grows every sector and across all four modes', `
+ let valid=true;const modes=['easy','medium','hard','q'];
+ for(let sector=1;sector<=24;sector++){let last=0;for(const mode of modes){state=fresh(mode);const rules=blockadeRules(sector),gate=createBlockade(sector,500);valid=valid&&gate.hp===gate.maxHp&&gate.hp===rules.maxHp&&gate.hp>last&&gate.hp>blockadeRules(sector-1).maxHp;last=gate.hp;}}
+ state=fresh();valid&&createBlockade(1,500).hp===823&&createBlockade(24,500).hp===1644
+`);
+check('locked blockade freezes both weapons even for queued enemies', `
+ state=fresh('hard');state.hadEnemies=true;spawn('scout',400);state.enemies[0].arrival=100;state.gate=createBlockade(1,500);
+ const gate=state.gate,fire=gate.fire,heavy=gate.secondaryFire;hitGate(99999,400,gateY());updateBlockade(20);
+ gate.hp===gate.maxHp&&gate.fire===fire&&gate.secondaryFire===heavy&&!gate.active&&!gate.heavyCharge&&state.shots.length===0
+`);
+check('blockades keep an opening reaction window after the field drops', `
+ let valid=true;for(const mode of['easy','medium','hard','q']){state=fresh(mode);state.gate=createBlockade(1,500);const rules=blockadeRules();updateBlockade(rules.firstVolley-0.01);valid=valid&&state.shots.length===0;updateBlockade(0.02);valid=valid&&state.shots.length===rules.fan.length*(mode==='q'?1:2)&&state.gate.volleys===1;}valid
+`);
+check('later turret pressure scales and each port aims downrange', `
+ let valid=true,lastCount=0,lastInterval=10;for(const mode of['easy','medium','hard','q']){state=fresh(mode);state.gate=createBlockade(2,500);state.gate.fire=0;updateBlockade(0);valid=valid&&state.shots.length>lastCount&&state.gate.fire<lastInterval&&state.shots.every(s=>s.vy>0&&s.source==='blockade');lastCount=state.shots.length;lastInterval=state.gate.fire;}valid
+`);
+check('heavy plasma unlocks only on later Medium and all Hard and Q gates', `
+ let valid=true;for(const[mode,sector,heavy]of[['easy',24,false],['medium',5,false],['medium',6,true],['hard',1,true],['q',1,true]]){state=fresh(mode);state.gate=createBlockade(sector,500);state.gate.fire=999;state.gate.secondaryFire=0;updateBlockade(0);valid=valid&&!!state.gate.heavyCharge===heavy&&state.shots.length===0;}valid
+`);
+check('siege plasma charges before firing and locks its aim', `
+ state=fresh('hard');state.gate=createBlockade(1,500);state.gate.fire=999;state.gate.secondaryFire=0;updateBlockade(0);
+ const charge=state.gate.heavyCharge,angle=Math.atan2(charge.aimY-gateY()-58,charge.aimX-W/2);state.player.x=850;updateBlockade(charge.duration-0.01);const warning=state.shots.length===0&&state.gate.heavyCharge.remaining>0;updateBlockade(0.02);
+ warning&&!state.gate.heavyCharge&&state.shots.length===3&&state.shots.every(s=>s.kind==='siegePlasma')&&Math.abs(Math.atan2(state.shots[1].vy,state.shots[1].vx)-angle)<0.0001
+`);
+check('full turret volleys wait for room instead of exceeding caps', `
+ state=fresh('q');state.gate=createBlockade(2,500);state.gate.fire=0;const cap=difficultyRules().projectileCap,count=blockadeRules().fan.length*2;
+ state.shots=Array.from({length:cap-count+1},()=>({side:'enemy',life:5}));updateBlockade(0);const deferred=state.gate.volleys===0&&state.shots.length===cap-count+1;
+ state.shots.pop();updateBlockade(0.21);deferred&&state.gate.volleys===1&&state.shots.length===cap
+`);
+check('charged siege plasma waits safely at the projectile cap', `
+ state=fresh('q');state.gate=createBlockade(1,500);state.gate.fire=999;state.gate.heavyCharge={remaining:0,duration:1,aimX:400,aimY:PY};
+ const cap=difficultyRules().projectileCap;state.shots=Array.from({length:cap},()=>({side:'enemy',life:5}));updateBlockade(0.1);const waiting=state.shots.length===cap&&state.gate.heavyCharge?.remaining===0;
+ state.shots=[];updateBlockade(0);waiting&&!state.gate.heavyCharge&&state.shots.length===5
+`);
+check('pause freezes both blockade attack clocks and the charge', `
+ state=fresh('hard');state.mode='paused';state.gate=createBlockade(1,500);state.gate.heavyCharge={remaining:0.5,duration:1,aimX:400,aimY:PY};const fire=state.gate.fire,secondary=state.gate.secondaryFire;update(20);
+ state.gate.fire===fire&&state.gate.secondaryFire===secondary&&state.gate.heavyCharge.remaining===0.5
+`);
+check('blockade stand-off prevents point-blank firing ports', `
+ state=fresh();state.mode='playing';state.gate=createBlockade(1,300);keys.add('KeyW');for(let i=0;i<120;i++)update(1/60);keys.clear();PY>=gateY()+179.99
+`);
+check('siege plasma is dangerous when stationary but dodgeable after warning', `
+ const shields=[];for(const dodge of[false,true]){state=fresh('hard');state.mode='playing';state.distance=500;state.player.x=W/2;PY=BASE_PY;state.gate=createBlockade(1,1000);state.gate.fire=999;state.gate.secondaryFire=0;update(0);for(let frame=0;frame<270;frame++){keys.clear();if(dodge&&frame<72)keys.add('KeyD');update(1/60);}keys.clear();shields.push(state.player.shield);}shields[0]<100&&shields[1]===100
+`);
+check('breaching cancels a charged attack and shows shield recovery', `
+ state=fresh('hard');state.gate=createBlockade(1,500);state.gate.heavyCharge={remaining:0.1,duration:1,aimX:400,aimY:PY};hitGate(99999,400,gateY());updateBlockade(10);
+ state.gate===null&&state.shots.length===0&&state.pickups.length===1&&state.pickups[0].x===W/2
+`);
+check('HUD exposes remaining barrier hull and siege warning', `
+ state=fresh('hard');state.gate=createBlockade(1,500);state.gate.hp/=2;state.gate.heavyCharge={remaining:0.6,duration:1,aimX:400,aimY:PY};hud();ui.threat.textContent.includes('Blockade hull 50%')&&ui.threat.textContent.includes('Siege plasma in 0.6s')
+`);
+check('all 24 sectors are long journeys with plentiful distributed patrols', `
+ encounters.length===24&&encounters.every((e,i)=>e.end-e.at===8000&&e.at===500+i*8000&&e.waves.length===(i===0?6:i<5?7:8)&&e.waves.reduce((n,w)=>n+w.ships.length,0)>=19&&e.waves.every((w,j)=>w.final===(j===e.waves.length-1)&&(j===0||w.at>e.waves[j-1].at)))
+`);
+check('all 24 sectors have larger patrols with the same ships, lanes and arrival times in each mode', `
+ let valid=true;
+ for(const [index,sector]of encounters.entries())for(const [waveIndex,wave]of sector.waves.entries()){
+  if(wave.gentle)continue;
+  const sizes=wave.final?[7,8,9,10]:index<5?[5,6,7,10,11]:[7,8,10,12];
+  valid=valid&&sizes.includes(wave.ships.length)&&wave.ships.length<=ENEMY_POPULATION_CAP;
+  if(!wave.final&&Object.values(MINIBOSSES).some(m=>m.sector===index+1&&m.wave===waveIndex+1))continue;
+  const hazards=wave.final?0:hazardsForWave(index+1,waveIndex+1).length;
+  for(const mode of ['easy','medium','hard','q']){
+   state=fresh(mode);state.mode='playing';state.distance=wave.at;state.next=index+1;
+   state.journey={index,nextWave:waveIndex,inCombat:false};updateJourney();
+   if(index===3&&wave.final)update(BAJORK_ENTRANCE_TIME);
+   const all=state.enemies.map(e=>[e.type,e.base,e.arrival]),ships=all.slice(0,all.length-hazards);
+   const expected=wave.ships.map(([type,x],slot)=>[type,x,slot<wave.opening?0:1.5+(slot-wave.opening)*0.8]);
+   if(index===3&&wave.final){
+    const flagship=expected.splice(expected.findIndex(([type])=>type==='bajork'),1)[0];
+    expected.forEach((ship,index)=>{ship[2]=ship[2]+0.38+index*0.17;});
+    expected.unshift(flagship);
+   }
+   const opening=ships.slice(0,expected.length),backup=ships.slice(expected.length);
+  const previous=wave.final?expected.length:Math.min(20,expected.length+Math.ceil(expected.length*(aggressiveMode()?1:0.5)));
+  const total=wave.final?previous:previous+Math.round(previous*0.1);
+  valid=valid&&JSON.stringify(opening)===JSON.stringify(expected)&&ships.length===total&&
+   ships.length<=ENEMY_POPULATION_CAP&&backup.every(([type,,arrival])=>(type==='fighter'||type==='scout')&&arrival>=3);
+  }
+ }
+ valid
+`);
+check('heavier ships receive another shield doubling before both layers are applied', `
+ state=fresh('medium');
+ for(const type of ['fighter','turret','cruiser'])spawn(type,500,1);
+ const [fighter,turret,cruiser]=state.enemies;
+ const early=state.enemies.map(e=>e.hull).join(',')==='15,117.5,262.5'&&
+  Math.abs(fighter.maxShield-12*1.5625*0.45)<1e-6&&Math.abs(turret.maxShield-94*1.5625*0.45)<1e-6&&
+  Math.abs(cruiser.maxShield-210*1.5625*0.45*4)<1e-6;
+ state=fresh('q');spawn('cube',500,12);
+ const cube=state.enemies[0],rank=11*0.25;
+ early&&Math.abs(cube.hull-300*1.195*1.25*1.3*(1+rank*0.15)*0.8)<0.001&&
+ Math.abs(cube.shield-300*1.195*1.5625*0.45*1.3*4*(1+rank*0.18))<0.001&&
+ Math.abs(cube.secondaryShield-300*1.195*1.5625*0.45*1.3*4*(1+rank*0.18)*0.85)<0.001
+`);
+check('the nine new ship types join shared patrols and the Borg remain the toughest tier', `
+ const all=encounters.flatMap(e=>e.waves).flatMap(w=>w.ships.map(([type])=>type));
+ const early=encounters.slice(0,5).map(e=>e.waves.flatMap(w=>w.ships).filter(([type])=>Object.hasOwn(ELITE_SHIPS,type)).length);
+ const latePair=encounters.slice(7).some(e=>e.waves.some(w=>w.ships.filter(([type])=>Object.hasOwn(VETERAN_SHIPS,type)).length===2));
+ let strongest=true;
+ for(const mode of ['easy','medium','hard','q']){
+  state=fresh(mode);
+  for(const type of [...eliteTypes,...veteranTypes,'cube'])spawn(type,500,12);
+  const effective=e=>e.hp/(1-(e.armor??0))+e.maxShield+e.maxSecondaryShield;
+  strongest=strongest&&state.enemies.slice(0,-1).every(e=>effective(e)<effective(state.enemies.at(-1)));
+ }
+ early.join(',')==='0,1,1,1,1'&&latePair&&[...eliteTypes,...veteranTypes].every(type=>all.includes(type))&&strongest
+`);
+check('elite plating acts on hull and Borg resistance resets when weapons change', `
+ state=fresh();spawn('adapter',500,8);const e=state.enemies[0],before=e.shield;
+ for(let i=0;i<3;i++)damage(e,10,500,100,'disruptor');
+ const adapted=Math.abs(before-e.shield-27.4)<1e-6&&e.adaptation.hits===3;
+ const after=e.shield;damage(e,10,500,100,'torpedo');
+ const reset=Math.abs(after-e.shield-10)<1e-6&&e.adaptation.hits===1;
+ e.shield=0;e.secondaryShield=0;const hull=e.hull;damage(e,100,500,100,'phaser');
+ adapted&&reset&&Math.abs(hull-e.hull-81)<1e-6
+`);
+check('elite attacks split, curve and restore shields while respecting the projectile cap', `
+ state=fresh();spawn('mortar',500);spawn('specter',750);spawn('warden',310);spawn('cutlass',330);
+ for(const e of state.enemies)e.y=170;
+ const [mortar,specter,warden,ally]=state.enemies;ally.shield=0;
+ enemyVolley(mortar);updateChargedVolley(mortar,2);
+ const shell=state.shots[0];state.time=shell.splitAt;
+ state.shots.push(...Array.from({length:difficultyRules().projectileCap-1},()=>({side:'enemy',life:1})));
+ const blocked=!splitMortar(shell)&&shell.life>0;
+ state.shots=[shell];const split=splitMortar(shell)&&shell.life===0&&state.shots.length===5;
+ enemyVolley(specter);updateChargedVolley(specter,2);
+ const curve=state.shots.at(-1),before=curve.vx;steerEnemyShot(curve,0.25);
+ enemyVolley(warden);updateChargedVolley(warden,2);
+ blocked&&split&&curve.vx!==before&&ally.shield>0&&state.traces.some(t=>t.kind==='shieldLink')
+`);
+check('ten-fighter squadrons and eight-fighter mixed wings recur across the campaign', `
+ const counts=encounter=>encounter.waves.filter(wave=>wave.ships.filter(([type])=>type==='fighter').length===8);
+ const solo=encounters[0].waves.find(wave=>wave.ships.length===10&&wave.ships.every(([type])=>type==='fighter'));
+ const mixed=counts(encounters[1]).find(wave=>wave.ships.length===11);
+ const later=counts(encounters[16]).some(wave=>wave.ships.some(([type])=>type==='corvette'));
+ solo?.opening===10&&mixed?.opening===9&&mixed.ships.some(([type])=>type==='gunship')&&
+ mixed.ships.some(([type])=>type==='corvette')&&later&&
+ ['lancer','cruiser','bomber'].every((type,i)=>encounters[i+1].waves.slice(0,-1).some(wave=>wave.ships.some(([ship])=>ship===type)))
+`);
+check('empty travel gaps stay short when holding forward', `
+ encounters.every(e=>e.waves.every((w,i)=>i===0||(w.at-e.waves[i-1].at)/650<=2.4))
+`);
+check('clearing an early patrol does not finish the sector or heal hull', `
+ state=fresh();state.mode='playing';state.distance=500;update(0);state.player.shield=50;state.player.hull=70;state.enemies.forEach(e=>e.hull=0);update(0);
+ state.hadEnemies&&state.journey.nextWave===1&&!state.gate&&state.mode==='playing'&&state.player.hull===70&&state.player.shield===50&&nextPatrol().at>state.distance
+`);
+check('waiting between patrols cannot advance the journey automatically', `
+ state=fresh();state.mode='playing';state.distance=500;update(0);state.enemies.forEach(e=>e.hull=0);update(0);update(20);
+ state.distance===500&&state.enemies.length===0&&state.journey.nextWave===1&&!state.gate
+`);
+check('holding forward cruises into the next group without skipping patrols', `
+ state=fresh();state.mode='playing';state.distance=500;update(0);state.enemies.forEach(e=>e.hull=0);update(0);keys.add('KeyW');update(3);keys.clear();
+ state.journey.nextWave===2&&state.distance===encounters[0].waves[1].at&&state.enemies.length===patrolDeployment(encounters[0].waves[1]).length&&!state.gate&&state.next===1
+`);
+check('forward travel cannot skip an uncleared patrol even with a large step', `
+ state=fresh();state.mode='playing';state.distance=500;update(0);keys.add('KeyW');update(20);keys.clear();
+ state.distance===encounters[0].at&&state.journey.nextWave===1&&state.enemies.some(e=>e.hull>0)&&!state.gate&&state.next===1
+`);
+check('blockade stays absent throughout all earlier patrol encounters', `
+ let valid=true;for(const mode of['easy','medium','hard','q']){state=fresh(mode);state.mode='playing';state.distance=500;update(0);while(nextPatrol()&&!nextPatrol().final){valid=valid&&!state.gate;state.enemies.forEach(e=>e.hull=0);update(0);state.distance=nextPatrol().at;state.time=state.quietUntil;update(0);}valid=valid&&!state.gate&&state.journey.nextWave===5;}valid
+`);
+check('end barrier is anchored in world space instead of following the player', `
+ state=fresh();state.mode='playing';state.distance=500;update(0);reachFinalDefenders();const at=state.gate.at,y=gateY();keys.add('KeyW');update(0.1);
+ const held=gateY()===y&&gateLocked();
+ state.enemies=[];state.hadEnemies=false;state.journey.inCombat=false;
+ update(0.1);keys.clear();
+ held&&state.gate.at===at&&gateY()>y&&!gateLocked()
+`);
+check('Borg command cubes remain in final defender groups only', `
+ encounters.every((e,i)=>e.waves.slice(0,-1).every(w=>w.ships.every(([type])=>type!=='cube'))&&e.waves.at(-1).ships.some(([type])=>type==='cube')===((i+1)%6===0))
+`);
+check('the sector progress meter and patrol readout track the journey', `
+ state=fresh();state.mode='playing';state.distance=500;update(0);state.enemies.forEach(e=>e.hull=0);update(0);state.time=state.quietUntil;state.distance=2500;update(0);hud();
+ ui.sectorProgress.value===25&&ui.sectorDistance.textContent==='25%'&&ui.threat.textContent.includes('Patrol 2/6')&&ui.threat.textContent.includes('Sector route 25%')
+`);
+check('pause freezes travel and the next patrol trigger', `
+ state=fresh();state.mode='playing';state.distance=500;update(0);state.enemies.forEach(e=>e.hull=0);update(0);state.mode='paused';keys.add('KeyW');update(10);keys.clear();
+ state.distance===500&&state.journey.nextWave===1&&!state.gate&&state.enemies.length===0
+`);
+check('continue after a mid-journey death restarts the first patrol', `
+ state=fresh();state.mode='playing';state.distance=500;state.unlocks=['spread'];update(0);state.enemies.forEach(e=>e.hull=0);update(0);state.time=state.quietUntil;state.distance=nextPatrol().at;update(0);const progressed=state.journey.nextWave===2;state.player.hull=0;update(0);update(1.4);
+ const original=enableAudio;enableAudio=()=>{};continueSector();enableAudio=original;update(0.6);
+ progressed&&state.next===1&&state.distance===500&&state.journey.nextWave===1&&!state.gate&&weaponUnlocked('spread')&&state.player.hull===100
+`);
+check('the final blockade approaches from outside the visible arena', `
+ state=fresh();state.mode='playing';state.distance=500;update(0);reachFinalDefenders();gateY()+125<0&&state.gate.at-state.distance===850
+`);
+check('final defenders stay in front of the forcefield and can be shot', `
+ state=fresh();state.mode='playing';state.hadEnemies=true;state.gate=createBlockade(1,500);PY=820;state.distance=425;spawn('cube',400);update(0);const enemy=state.enemies[0],before=enemy.hull+enemy.shield+enemy.secondaryShield,gateHp=state.gate.hp;updateDisruptor(true);update(0.1);
+ enemy.y>gateY()+enemy.r&&enemy.hull+enemy.shield+enemy.secondaryShield<before&&state.gate.hp===gateHp&&PY>=gateY()+300
+`);
+check('off-screen barrier preserves its opening warning until approached', `
+ state=fresh('hard');state.gate=createBlockade(1,850);const fire=state.gate.fire;updateBlockade(10);const waiting=!state.gate.active&&state.gate.fire===fire&&state.shots.length===0;state.distance=350;updateBlockade(fire-0.01);waiting&&state.gate.active&&state.shots.length===0
+`);
+check('manual save survives a fresh run and restores the sector entry loadout', `
+ const storage=new Map();
+ window.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
+ state=fresh('hard');state.mode='playing';state.next=4;state.distance=encounters[4].at;
+ state.kills=22;state.upgrades=['unlockSpread'];state.unlocks=['spread'];state.player.phaserDamage=5.5;
+ update(0);state.kills=25;state.player.hull=40;
+ pause();ui.save.onclick();
+ const saved=!ui.save.hidden&&ui.saveStatus.textContent.includes('Sector 5 checkpoint saved');
+ state=fresh();
+ const original=enableAudio;enableAudio=()=>{};ui.load.onclick();enableAudio=original;
+ saved&&state.mode==='playing'&&state.next===4&&state.distance===encounters[4].at&&
+ state.difficulty==='hard'&&state.kills===22&&state.player.hull===100&&state.player.phaserDamage===5.5&&
+ state.unlocks[0]==='spread'&&state.enemies.length===0
+`);
+check('saving between sectors includes the newly installed refit', `
+ state=fresh('medium');state.mode='playing';state.next=4;state.kills=30;
+ offerUpgrades();chooseUpgrade(0);pause();ui.save.onclick();
+ const saved=readSavedPatrol();
+ saved.index===4&&saved.kills===30&&saved.upgrades[0]===state.upgrades[0]&&saved.player.phaserDamage===5.5
+`);
+check('save and resume retain the salvage module and dismissed story cards', `
+ const storage=new Map();
+ window.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
+ state=fresh('medium');state.mode='playing';state.next=2;state.story={seen:new Set(['entry-1','entry-2'])};
+ offerUpgrades();const offered=state.offers[2]==='salvageBlast';chooseUpgrade(2);pause();savePatrol();
+ const save=readSavedPatrol();state=fresh();
+ const original=enableAudio;enableAudio=()=>{};restoreCheckpoint(save,0);enableAudio=original;
+ offered&&state.player.photonSplashBonus===8&&state.upgrades.includes('salvageBlast')&&state.story.seen.has('entry-2')&&!showStory('entry-2')
+`);
+check('the Bajork checkpoint restores Wayfarer’s arrival with fleet damage preserved', `
+ const wave=encounters[3].waves.at(-1),storage=new Map();
+ window.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
+ state=fresh('hard');state.mode='playing';state.story={seen:new Set()};state.next=4;
+ state.journey={index:3,nextWave:encounters[3].waves.length-1};state.distance=wave.at;
+ updateJourney();update(BAJORK_ENTRANCE_TIME);dismissStory();
+ const flagship=state.enemies[0],destroyed=state.enemies[1];
+ damage(flagship,120);destroyed.hull=0;
+ const savedShield=flagship.shield;
+ state.player.hull=20;state.time=4;updateWayfarer();
+ update(WAYFARER_WARP_TIME);dismissStory();
+ pause();savePatrol();const saved=readSavedPatrol();
+ const stored=saved?.distance===wave.at&&saved.bajork.fleet.length===wave.ships.length-1;
+ state.playtest='bajork';showDefeat();
+ const original=enableAudio;enableAudio=()=>{};
+ const continued=continueSector()&&state.playtest==='bajork'&&wayfarerBarrier()?.until===state.time+10;
+ state=fresh();restoreCheckpoint(saved,0);enableAudio=original;
+ const loaded=state.enemies.find(e=>e.type==='bajork');
+ stored&&continued&&state.mode==='playing'&&state.next===4&&state.distance===wave.at&&
+ state.wayfarer.delivered&&!state.bajorkIntro&&wayfarerBarrier()?.until===10&&state.player.shield===100&&
+ loaded.shield===savedShield&&!state.enemies.some(e=>e.bajorkSlot===destroyed.bajorkSlot)
+`);
+check('Davis signs off after the fleet is cleared and before the Sector 4 refit', `
+ state=fresh();state.mode='playing';state.story={seen:new Set()};state.next=4;state.hadEnemies=true;
+ const route=encounters[3];state.distance=route.waves.at(-1).at;
+ state.gate=createBlockade(4,route.end);state.gate.fleetLaneUntil=10;
+ state.wayfarer={launchedAt:0,delivered:true,y:WAYFARER_FORMATION_Y,barrier:{until:10}};
+ state.journey={index:3,nextWave:route.waves.length,inCombat:true};state.time=20;
+ update(0);const farewell=state.mode==='story'&&state.story.current==='davis-exit'&&
+  ui.message.textContent.includes('back to our survey')&&state.pendingRefit;
+ dismissStory();update(WAYFARER_DEPARTURE_TIME/2);
+ const departing=state.mode==='departure'&&state.wayfarer.y<WAYFARER_FORMATION_Y;
+ update(WAYFARER_DEPARTURE_TIME/2);update(0);
+ farewell&&departing&&state.wayfarer===null&&state.mode==='upgrade'&&state.story.seen.has('davis-exit')
+`);
+check('starting any boss cancels ambushes while regular blockade ambushes stay scheduled', `
+ let valid=true;
+ for(const sector of [1,4,8,12,16,24]){
+  const route=encounters[sector-1],wave=route.waves.at(-1);
+  state=fresh('q');state.mode='playing';state.next=sector;state.distance=wave.at;
+  state.journey={index:sector-1,nextWave:route.waves.length-1};
+  const ambush=state.horde=planAmbush();ambush.at=state.time;
+  updateJourney();
+  valid=valid&&(sector===1?state.horde===ambush:state.horde===null);
+ }
+ valid
+`);
+check('older checkpoints without story or salvage fields still load', `
+ const player=Object.fromEntries(SAVED_STATS.map(stat=>[stat,fresh().player[stat]]));
+ const legacy={version:1,index:8,kills:99,upgrades:['unlockSpread','unlockQuantum'],unlocks:['spread','quantum'],difficulty:'hard',supply:19000,player};
+ window.localStorage={getItem:()=>JSON.stringify(legacy)};
+ const saved=readSavedPatrol();
+ saved?.player.photonSplashBonus===0&&saved.storySeen.length===0&&saved.unlocks.join(',')==='spread,quantum'&&saved.distance===encounters[8].at
+`);
+check('unavailable storage and malformed saves leave the game usable', `
+ window.localStorage={getItem:()=>'{broken',setItem:()=>{throw Error('unavailable');}};
+ const invalid=readSavedPatrol()===null;
+ state=fresh();ui.load.onclick();
+ const briefing=state.mode==='briefing'&&ui.load.hidden;
+ state.mode='playing';pause();ui.save.onclick();
+ invalid&&briefing&&state.mode==='paused'&&ui.saveStatus.textContent.includes('could not save')
+`);
+check('all flight arrows and Space consume repeated keydowns while flying', `
+ state=fresh();state.mode='playing';
+ ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].every(code=>{
+  let prevented=false;
+  handleKeyDown({code,repeat:true,preventDefault(){prevented=true;}});
+  return prevented&&keys.has(code);
+ })
+`);
+check('flight keys leave native controls and briefing navigation available', `
+ const slider=new HTMLElement();
+ slider.closest=()=>slider;
+ let prevented=0;
+ state=fresh();
+ const event={code:'ArrowDown',repeat:true,preventDefault(){prevented++;}};
+ handleKeyDown(event);
+ state.mode='playing';
+ handleKeyDown({...event,target:slider});
+ prevented===0&&!keys.has('ArrowDown')
+`);
+check('P pauses and resumes, while Escape is reserved for fullscreen exit', `
+ state=fresh();state.mode='playing';document.fullscreenElement=ui.gameShell;
+ const event={code:'KeyP',preventDefault(){}};
+ handleKeyDown(event);
+ const paused=state.mode==='paused';
+ handleKeyDown({...event,repeat:true});
+ handleKeyDown({...event,code:'Escape'});
+ const stillPaused=state.mode==='paused';
+ handleKeyDown(event);
+ delete document.fullscreenElement;
+ paused&&stillPaused&&state.mode==='playing'
+`);
+check('target-lock fires once per tap and its HUD bar recharges with game time', `
+ state=fresh();state.unlocks=['target','barrage'];state.mode='playing';spawn('cube',400);const target=state.enemies[0];target.y=250;
+ const press={code:'KeyR',preventDefault(){}};
+ handleKeyDown(press);hud();
+ const singleShot=state.traces.length===1&&ui.targetCharge.value===0&&ui.targetChargeText.textContent==='4.0s';
+ pause();update(3);
+ const paused=ui.targetCharge.value===0;
+ pause();
+ update(2);
+ const half=ui.targetCharge.value===2&&ui.targetChargeText.textContent==='2.0s';
+ update(2);handleKeyDown({...press,repeat:true});update(0);
+ const ready=ui.targetCharge.value===4&&ui.targetChargeText.textContent==='READY'&&state.traces.length===0;
+ handleKeyDown(press);
+ singleShot&&paused&&half&&ready&&state.traces.length===1&&state.player.targetCooldown===4
+`);
+check('Phaser Array locks in distance order and follows moving targets', `
+ state=fresh();state.mode='playing';state.unlocks=['target'];
+ for(const distance of [400,100,300,200]){
+  spawn('scout',state.player.x);
+  state.enemies.at(-1).y=PY-distance;
+ }
+ const [far,first,third,second]=state.enemies;
+ const health=enemy=>enemy.hull+enemy.shield;
+ const initial=state.enemies.map(health);
+ handleKeyDown({code:'KeyR',preventDefault(){}});
+ second.x+=85;
+ state.time+=ARRAY_SHOT_GAP;
+ updateTargetPhaser();
+ state.time+=ARRAY_SHOT_GAP;
+ updateTargetPhaser();
+ state.traces.length===3&&state.traces[0].lockTarget===first&&
+ state.traces[1].endX===second.x&&state.traces[2].lockTarget===third&&
+ health(far)===initial[0]&&[first,third,second].every((enemy,i)=>health(enemy)<initial[i+1])
+`);
+check('target-lock skips arriving and offscreen enemies', `
+ state=fresh();state.unlocks=['target'];state.mode='playing';spawn('scout',400);spawn('scout',400);
+ state.enemies[0].y=H+1;state.enemies[1].y=300;state.enemies[1].arrival=2;
+ !specialWeapon('target')&&!state.player.targetCooldown
+`);
+check('target-lock can strike a visible exposed blockade after defenders are gone', `
+ state=fresh();state.unlocks=['target','barrage'];state.mode='playing';state.gate=createBlockade(1,500);state.distance=350;state.hadEnemies=true;
+ spawn('scout',400);state.enemies[0].y=-80;
+ const initial=state.gate.hp;
+ const blocked=!specialWeapon('target')&&state.gate.hp===initial;
+ state.enemies=[];
+ const fired=specialWeapon('target');
+ blocked&&fired&&state.gate.hp===initial-58&&state.traces[0].endY===gateY()
+`);
+check('blockade damage phases the locked field then starts collapse on exposure', `
+ state=fresh('hard');state.mode='playing';state.hadEnemies=true;state.gate=createBlockade(1,500);
+ spawn('scout',400);state.enemies[0].arrival=3;
+ const gate=state.gate;hitGate(60,400,gateY());update(0);
+ const locked=gate.fieldHit.x===400&&gate.hp===gate.maxHp&&gate.fieldDroppedAt===undefined;
+ state.enemies[0].hull=0;update(0);const collapsed=gate.fieldDroppedAt===state.time;
+ update(0.2);locked&&collapsed&&gate.fieldDroppedAt<state.time
+`);
+check('blockade armor softens light hits and caps protection against heavy hits', `
+ state=fresh();state.gate=createBlockade(1,500);const gate=state.gate;
+ hitGate(10,500,gateY());const light=Math.abs(gate.maxHp-gate.hp-9.2)<0.001;
+ const before=gate.hp;hitGate(65,500,gateY());hud();
+ light&&before-gate.hp===63&&ui.threat.textContent.includes('Armor reduces light hits')
+`);
+check('blockade turrets enter overdrive at 40 percent hull', `
+ state=fresh('hard');state.gate=createBlockade(1,500);const gate=state.gate,rules=blockadeRules();
+ hitGate(gate.maxHp*0.59,400,gateY());const normal=!gate.overdrive;
+ hitGate(gate.maxHp*0.02,400,gateY());gate.fire=0;updateBlockade(0);
+ hud();normal&&gate.overdrive&&gate.fire===rules.interval*0.8&&
+ state.shots.length===rules.fan.length*2&&ui.threat.textContent.includes('Turrets in overdrive')
+`);
+check('Veil patrols grow in size and vary their arrivals on Easy and Medium', `
+ let varied=true;
+ for(const mode of ['easy','medium']){
+  state=fresh(mode);
+  for(const encounter of encounters.slice(0,4)){
+   const routePatrols=encounter.waves.slice(0,-1);
+   varied=varied&&routePatrols.filter(wave=>!wave.gentle).every(wave=>[5,6,10,11].includes(wave.ships.length))&&
+    routePatrols.some(wave=>wave.opening<wave.ships.length)&&
+    routePatrols.some(wave=>wave.ships.some(([type])=>type==='skirmisher'));
+  }
+ }
+ varied
+`);
+check('Skirmisher phaser fan telegraphs and keeps its aim when the player moves', `
+ state=fresh('medium');spawn('skirmisher',200);const ship=state.enemies[0];ship.y=210;
+ state.player.x=460;enemyVolley(ship);const fan=ship.volleyCharge;
+ state.player.x=800;updateChargedVolley(ship,0.5);const waiting=state.shots.length===0;
+ updateChargedVolley(ship,0.25);
+ const center=state.shots[2],side=state.shots[0];
+ waiting&&!ship.volleyCharge&&state.shots.length===5&&state.shots.every(s=>s.kind==='phaser'&&s.side==='enemy')&&
+ Math.hypot(center.vx,center.vy)>Math.hypot(side.vx,side.vy)&&
+ Math.abs(Math.atan2(center.vy,center.vx)-Math.atan2(PY-ship.y-24,460-ship.x))<0.001
+`);
+check('Skirmisher waits for room to fire a full fan, and destruction cancels it', `
+ state=fresh('easy');state.mode='playing';spawn('skirmisher',200);const ship=state.enemies[0];
+ const cap=difficultyRules().projectileCap;
+ state.shots=Array.from({length:cap-4},()=>({side:'enemy',life:2,x:100,y:100,vx:0,vy:0,r:3}));
+ enemyVolley(ship);updateChargedVolley(ship,1);const deferred=ship.volleyCharge?.remaining===0&&state.shots.length===cap-4;
+ ship.hull=0;state.shots=[];update(0);deferred&&state.shots.length===0&&state.enemies.length===0
+`);
+check('Hard coordinates two shooters and Q can follow with a third while Easy and Medium fire independently', `
+ let valid=true;
+ for(const [mode,count]of [['easy',0],['medium',0],['hard',2],['q',3]]){
+  state=fresh(mode);state.journey={index:0,nextWave:1,inCombat:true};state.time=5;state.nextCrossfireAt=4;state.attackBudget=2;
+  for(const x of [190,500,810]){spawn('scout',x);const e=state.enemies.at(-1);e.arrival=0;e.y=200;e.fire=0;}
+  updateCrossfire();
+  const orders=state.crossfire.map(e=>({...e.crossfire}));
+  valid=valid&&orders.length===count&&state.shots.length===0;
+  if(!count)continue;
+  state.player.x=930;
+  for(const [i,order]of orders.entries()){
+   state.time=order.at;state.attackBudget=1;updateCrossfire();const shot=state.shots.at(-1);
+   valid=valid&&state.shots.length===i+1&&shot.source==='crossfire'&&
+    Math.abs(Math.atan2(shot.vy,shot.vx)-Math.atan2(order.y-shot.y,order.x-shot.x))<0.001;
+  }
+  valid=valid&&state.crossfire.length===0;
+ }
+ valid
+`);
+check('crossfire waits at the projectile cap and a destroyed gunner cancels its shot', `
+ state=fresh('hard');state.mode='playing';state.journey={index:0,nextWave:1,inCombat:true};state.nextCrossfireAt=0;state.attackBudget=2;
+ for(const x of [190,810]){spawn('raider',x);const e=state.enemies.at(-1);e.y=200;e.fire=0;}
+ updateCrossfire();const [first,second]=state.crossfire;
+ const cap=difficultyRules().projectileCap;
+ state.shots=Array.from({length:cap-1},()=>({side:'enemy',life:2}));
+ state.time=first.crossfire.at;updateCrossfire();const blocked=state.shots.length===cap-1&&state.crossfire.includes(first);
+ first.hull=0;state.shots.pop();state.time=second.crossfire.at;updateCrossfire();
+ blocked&&state.crossfire.length===0&&state.shots.length===cap&&state.shots.slice(-2).every(shot=>shot.source==='crossfire'&&shot.x===second.x)
+`);
+check('three rapid E taps queue a full volley and the magazine reloads one round at a time', `
+ state=fresh();state.unlocks=['torpedo','target','overload','barrage'];state.mode='playing';
+ const event={code:'KeyE',preventDefault(){}};
+ for(let i=0;i<4;i++){handleKeyDown(event);keys.clear();}
+ const queued=state.player.torpedoQueued===2&&state.shots.length===1;
+ update(TORPEDO_FIRE_DELAY);const second=state.player.torpedoQueued===1&&state.shots.length===2&&state.player.torpedoAmmo===1;
+ update(TORPEDO_FIRE_DELAY);
+ const spent=!state.player.torpedoQueued&&state.shots.length===3&&state.player.torpedoAmmo===0&&ui.torpedoText.textContent==='0/3 · 2.6s';
+ handleKeyDown(event);keys.clear();
+ const empty=!state.player.torpedoQueued&&state.shots.length===3;
+ update(state.player.torpedoRecharge);const firstReload=state.player.torpedoAmmo===1&&ui.torpedoText.textContent==='1/3 · 3.0s';
+ update(3);const secondReload=state.player.torpedoAmmo===2&&ui.torpedoText.textContent==='2/3 · 3.0s';
+ update(3);queued&&second&&spent&&empty&&firstReload&&secondReload&&state.player.torpedoAmmo===3&&ui.torpedo.value===3&&ui.torpedoText.textContent==='3/3'
+`);
+check('Auto follows browser frame timing up to 120 FPS and standard caps at 60', `
+ const originalDraw=draw,originalUpdate=update,originalMode=frameRateMode;
+ function countFrames(mode,rate){
+  frameRateMode=mode;previousFrame=null;lastDisplayTick=null;
+  state=fresh();state.mode='playing';
+  let frames=0,elapsed=0;
+  draw=()=>{frames++;};
+  update=dt=>{elapsed+=dt;};
+  for(let index=0;index<=rate;index++)frame(index*1000/rate);
+  return {frames,elapsed,label:ui.frameRateText.textContent};
+ }
+ try{
+  const capped=countFrames('standard',120);
+  const normal=countFrames('auto',60);
+  const fast=countFrames('auto',120);
+  const faster=countFrames('auto',144);
+  capped.frames===61&&normal.frames===61&&fast.frames===121&&faster.frames<=121&&faster.frames>=119&&
+   fast.label==='Browser timing ~120 Hz'&&Math.abs(fast.elapsed-1)<1e-9;
+ }finally{draw=originalDraw;update=originalUpdate;frameRateMode=originalMode;}
+`);
+check('a Space tap commits five disruptor bolts without queuing another burst', `
+ state=fresh();state.mode='playing';const tap={code:'Space',preventDefault(){}};
+ handleKeyDown(tap);keys.clear();
+ const first=state.shots.length===1;
+ update(DISRUPTOR_SHOT_SPACING/2);
+ const separated=state.shots.length===1;
+ update(4*DISRUPTOR_SHOT_SPACING);
+ const finished=state.shots.length===5&&state.shots.every(shot=>shot.kind==='disruptor'&&shot.vx===0&&shot.damage===9);
+ update(DISRUPTOR_CYCLE);
+ first&&separated&&finished&&!state.disruptorBurst&&state.player.disruptorReadyAt===DISRUPTOR_CYCLE
+`);
+check('held Space repeats at the fixed cadence and leaves the R phaser ready', `
+ state=fresh();state.unlocks=['target','barrage'];state.mode='playing';keys.add('Space');
+ const originalTone=tone;let launches=0;
+ tone=kind=>{if(kind==='playerDisruptor')launches++;};
+ try{
+  update(0);update((DISRUPTOR_BURST_SIZE-1)*DISRUPTOR_SHOT_SPACING);
+  const five=launches===5&&ui.targetChargeText.textContent==='READY';
+  update(DISRUPTOR_RECOVERY-0.001);const waiting=launches===5;
+  update(0.001);
+  const repeated=launches===6&&state.player.disruptorReadyAt===2*DISRUPTOR_CYCLE;
+  spawn('scout',400);state.enemies[0].y=200;
+  handleKeyDown({code:'KeyR',preventDefault(){}});
+  five&&waiting&&repeated&&state.traces.length===1&&state.player.targetCooldown===TARGET_RECHARGE&&state.disruptorBurst.remaining===4
+ }finally{tone=originalTone;}
+`);
+check('disruptor HUD tracks firing, the short cooldown, and readiness', `
+ state=fresh();state.mode='playing';hud();
+ const ready=ui.disruptorChargeText.textContent==='READY'&&ui.disruptorCharge.value===DISRUPTOR_RECOVERY;
+ updateDisruptor(true);hud();
+ const firing=ui.disruptorChargeText.textContent==='FIRING'&&ui.disruptorCharge.value===0;
+ update((DISRUPTOR_BURST_SIZE-1)*DISRUPTOR_SHOT_SPACING);
+ const cooling=ui.disruptorChargeText.textContent==='0.42s'&&ui.disruptorCharge.value<1e-8;
+ update(DISRUPTOR_RECOVERY/2);
+ const half=Math.abs(ui.disruptorCharge.value-DISRUPTOR_RECOVERY/2)<1e-8;
+ update(DISRUPTOR_RECOVERY/2);
+ ready&&firing&&cooling&&half&&ui.disruptorChargeText.textContent==='READY'
+`);
+check('turrets first appear in sector 9 and later pairs occupy opposite sides within patrol limits', `
+ const routeTurrets=encounters.map(({waves})=>waves.map(wave=>wave.ships.filter(([type])=>type==='turret')));
+ routeTurrets.slice(0,8).every(waves=>waves.every(turrets=>turrets.length===0))&&
+ routeTurrets[8][2].length===1&&encounters.every(({waves})=>waves.at(-1).ships.every(([type])=>type!=='turret'))&&
+ routeTurrets.slice(16).some(waves=>waves.some(turrets=>turrets.length===2&&Math.abs(turrets[0][1]-turrets[1][1])>W/2))&&
+ encounters.every(({waves})=>waves.every(wave=>wave.ships.length<=ENEMY_POPULATION_CAP))
+`);
+check('turrets settle in place, telegraph a heavy shot, and lock onto the original aim', `
+ state=fresh('medium');state.mode='playing';spawn('turret',180,9);const e=state.enemies[0];
+ update(1.9);const settled=e.x===180&&e.y===170;
+ state.player.x=430;update(0.4);
+ const charging=e.volleyCharge&&state.shots.length===0;
+ state.player.x=850;keys.add('KeyW');update(1.2);keys.clear();
+ const shell=state.shots[0];
+ settled&&charging&&e.x===180&&e.y===170&&state.shots.length===3&&shell.source==='turret'&&
+ Math.abs(Math.atan2(shell.vy,shell.vx)-Math.atan2(BASE_PY-201,430-180))<0.001
+`);
+check('paired turret windups are staggered and a destroyed turret cannot finish charging', `
+ state=fresh('hard');state.mode='playing';spawn('turret',180,18);spawn('turret',820,18);
+ update(2.3);const left=state.enemies[0],right=state.enemies[1],staggered=left.volleyCharge&&!right.volleyCharge;
+ left.hull=0;update(1.3);
+ staggered&&state.shots.every(shot=>shot.source!=='turret')&&state.enemies.length===1&&!!right.volleyCharge
+`);
+check('blockade turret and siege hits use the 25 percent damage reduction', `
+ state=fresh('hard');state.gate=createBlockade(6,500);state.gate.fire=0;
+ state.gate.heavyCharge={duration:1,remaining:0,aimX:400,aimY:PY};
+ const rules=blockadeRules(),mode=difficultyRules();
+ updateBlockade(0);
+ const bolts=state.shots.filter(shot=>shot.source==='blockade'&&shot.kind==='disruptor');
+ const plasma=state.shots.filter(shot=>shot.kind==='siegePlasma');
+ bolts.length===rules.fan.length*2&&plasma.length===rules.heavyFan.length&&
+ bolts.every(shot=>shot.damage===rules.damage*mode.damage*0.75)&&
+ plasma.every(shot=>shot.damage===rules.heavyDamage*mode.damage*0.75)
+`);
+check('the first Q blockade alternates full single-port volleys and keeps the overdrive gap', `
+ state=fresh('q');state.gate=createBlockade(1,500);const gate=state.gate,rules=blockadeRules();
+ gate.secondaryFire=999;
+ const left=gate.nextPort===210&&gate.fire===1;
+ updateBlockade(1);
+ const first=state.shots.length===7&&state.shots.every(shot=>shot.x===210*W/800)&&gate.nextPort===590&&gate.lastVolleyPort===210;
+ state.shots=[];hitGate(gate.maxHp*0.7,W/2,gateY());
+ updateBlockade(rules.interval-0.01);const gap=state.shots.length===0;
+ updateBlockade(0.02);
+ left&&first&&gap&&state.shots.length===7&&state.shots.every(shot=>shot.x===590*W/800)&&gate.nextPort===210&&gate.lastVolleyPort===590&&gate.overdrive&&gate.fire===1
+`);
+check('a capped first Q volley waits without switching the warning port', `
+ state=fresh('q');state.gate=createBlockade(1,500);state.gate.fire=0;
+ const cap=difficultyRules().projectileCap;
+ state.shots=Array.from({length:cap-6},()=>({side:'enemy',life:5}));updateBlockade(0);
+ const deferred=state.gate.nextPort===210&&state.gate.volleys===0;
+ state.shots.pop();updateBlockade(0.21);
+ deferred&&state.shots.length===cap&&state.gate.volleys===1&&state.gate.nextPort===590
+`);
+check('distress calls stop when the patrol dies and an ambush still arrives on schedule', `
+ state=fresh('medium');state.mode='playing';state.next=1;state.distance=encounters[1].at;update(0);
+ const ambush=state.horde,deadline=ambush.at,call=state.sectorStarted+difficultyRules().reinforceAfter;
+ state.time=call-5;update(0);
+ const distress=ui.threat.textContent.includes('Enemies are calling for reinforcements')&&
+  ui.threat.textContent.includes('Destroy them before the distress call goes out (5s).');
+ state.enemies.forEach(e=>e.hull=0);update(0);
+ state.time=deadline-2;update(0);
+ const clear=state.enemies.length===0&&ambush.at===deadline&&ambushWarning()===ambush&&
+  reinforcementCountdown()===null&&!ui.threat.textContent.includes('distress call')&&ui.threat.textContent.includes('Ambush in 2s');
+ state.time=deadline;update(0);
+ const present=state.enemies.some(e=>e.ambusher&&e.type==='gunship');
+ state.time+=60;update(0);
+ distress&&clear&&present&&state.journey.nextWave===1&&state.reinforcements===0&&reinforcementCountdown()===null
+`);
+check('an ambush deploys two intact fighter squadrons, all original escorts, and one heavy leader', `
+ state=fresh('q');state.mode='playing';state.next=12;
+ const ambush=state.horde=planAmbush();ambush.wavesLeft=1;
+ const seen=[];
+ for(let i=0;i<ENEMY_POPULATION_CAP;i++)spawn('scout',400);
+ state.time=ambush.at;updateHorde();const held=Boolean(ambushWarning())&&ambush.nextGroup===0;
+ state.enemies.pop();state.time=ambush.at;updateHorde();
+ const began=!ambushWarning()&&ambush.nextGroup===1&&state.enemies.at(-1).type==='cruiser';
+ seen.push(state.enemies.at(-1));state.enemies=[];
+ state.time=ambush.at;updateHorde();
+ const firstCount=state.enemies.length,first=state.enemies.filter(e=>e.type==='fighter');
+ seen.push(...state.enemies);state.enemies=[];
+ state.time=ambush.at;updateHorde();
+ const second=state.enemies.filter(e=>e.type==='fighter');seen.push(...state.enemies);
+ held&&began&&firstCount<=ENEMY_POPULATION_CAP&&state.enemies.length<=ENEMY_POPULATION_CAP&&
+ first.length===8&&second.length===8&&new Set(first.map(e=>e.arrival)).size===1&&new Set(second.map(e=>e.arrival)).size===1&&
+ seen.length===36&&seen.every(e=>e.ambusher)&&seen.filter(e=>e.type==='cruiser').length===1&&
+ seen.filter(e=>e.type==='raider'||e.type==='swarm').length===19&&ambush.done
+`);
+check('ambush siren follows the five-second alert and stops on pause and arrival', `
+ state=fresh();state.mode='playing';state.next=1;state.horde=planAmbush();state.horde.at=9;
+ const calls=[],previous=soundstage,wasSoundOn=soundOn; soundOn=true;soundstage={setAmbushSiren(value){calls.push(value);}};
+ state.time=3.99;syncAmbushSiren();
+ state.time=4;syncAmbushSiren();
+ state.mode='paused';syncAmbushSiren();
+ state.mode='playing';syncAmbushSiren();
+ state.time=9;updateHorde();syncAmbushSiren();
+ soundstage=previous;soundOn=wasSoundOn;
+ calls.join(',')==='false,true,false,true,false'&&state.enemies.filter(e=>e.type==='gunship').length===1
+`);
+check('starting another patrol keeps the existing ambush schedule', `
+ state=fresh('medium');state.mode='playing';state.next=1;state.distance=encounters[1].at;update(0);
+ const ambush=state.horde,deadline=ambush.at;
+ state.enemies.forEach(e=>e.hull=0);update(0);
+ state.distance=nextPatrol().at;state.time=state.quietUntil;update(0);
+ state.journey.nextWave===2&&state.horde===ambush&&state.horde.at===deadline&&reinforcementCountdown()!==null
+`);
+check('an exposed blockade stays open during an ambush and breaching cancels later waves', `
+ state=fresh('medium');state.mode='playing';state.distance=encounters[0].at;update(0);
+ reachFinalDefenders();state.enemies.forEach(e=>e.hull=0);update(0);
+ const gate=state.gate;state.horde={at:state.time,groups:ambushGroups(3,1).filter(group=>group.length===1).slice(0,4),nextGroup:0,wavesLeft:2,done:false};update(0);
+ const clearField=!gateLocked()&&state.enemies.length===4&&gate.fieldDroppedAt!==undefined;
+ const deadline=state.horde.at;hitGate(99999,W/2,gateY());
+ state.time=deadline;update(0);
+ clearField&&state.gate===null&&state.horde===null&&state.enemies.length===4
+`);
+
+check('forward phaser is independent of the array and shares primary cooldown', `
+ state=fresh();state.mode='playing';state.rebuild={stage:3};
+ const tap=code=>handleKeyDown({code,preventDefault(){}});
+ tap('KeyT');
+ const locked=!forwardPhaserSelected();
+ state.rebuild.stage=4;
+ tap('KeyT');
+ for(const x of [400,500,400])spawn('scout',x);
+ const [near,aside,far]=state.enemies;
+ near.y=PY-220;aside.y=PY-100;far.y=PY-400;
+ const hp=e=>e.hull+e.shield;
+ const before=state.enemies.map(hp);
+ tap('Space');
+ state.time=FORWARD_CHARGE;updatePrimary(false);
+ const single=state.traces.length===1&&hp(near)<before[0]&&hp(aside)===before[1]&&hp(far)===before[2];
+ tap('KeyT');tap('Space');
+ const cooling=!state.shots.length;
+ state.time=FORWARD_CYCLE;
+ updatePrimary(true);
+ locked&&single&&cooling&&state.shots.length===1&&!weaponUnlocked('target')&&!state.player.targetCooldown
+`);
+
+check('forward phaser ramps equally at 30, 60 and 120 FPS and counts as one adaptation hit', `
+ [30,60,120].every(fps=>{
+  state=fresh();state.mode='playing';state.player.forwardPhaser=true;
+  spawn('cube',400);
+  const ship=state.enemies[0];ship.y=250;ship.sector=12;ship.shield=200;
+  updatePrimary(true);
+  for(let frame=1;frame<=fps*0.7;frame++){
+   state.time=frame/fps;updatePrimary(false);
+   if(state.time<FORWARD_CHARGE&&(ship.shield!==200||state.traces?.length))return false;
+   if(state.time===FORWARD_CHARGE&&(ship.shield!==196||state.traces[0].y!==PY-FORWARD_BOW))return false;
+  }
+  return ship.shield===160&&ship.adaptation.hits===1&&!state.forwardBeam;
+ })
+`);
+check('forward beam follows drift, loses a sharp turn and restarts at base damage', `
+ state=fresh();state.mode='playing';state.player.forwardPhaser=true;
+ spawn('scout',400);const ship=state.enemies[0];ship.y=PY-435;ship.shield=100;
+ updatePrimary(true);
+ state.time=FORWARD_CHARGE;updatePrimary(false);
+ ship.x+=12;state.time=FORWARD_CHARGE+0.1;updatePrimary(false);
+ const follows=state.forwardBeam.angle>0&&ship.shield===91;
+ ship.x+=250;state.time=FORWARD_CHARGE+0.2;updatePrimary(false);
+ const miss=ship.shield===91&&state.forwardBeam.angle<=FORWARD_TURN_RATE*0.2;
+ ship.x=400;state.time=FORWARD_CHARGE+0.3;updatePrimary(false);
+ follows&&miss&&ship.shield===87
+`);
+
+check('Engineering selects the forward phaser once and respects a subsequent switch', `
+ state=fresh();state.mode='playing';state.time=REBUILD_BURST_AT;
+ state.rebuild={stage:3,t0:0,fight4:0};updateRebuild();hud();
+ const selected=forwardPhaserSelected()&&ui.primaryLabel.textContent==='Forward phaser';
+ if(state.mode==='story')dismissStory();
+ switchPrimary();state.time=REBUILD_SHIELDS_AT;updateRebuild();
+ selected&&!forwardPhaserSelected()&&state.rebuild.stage===5
+`);
+check('patrol runs commit to a target, space volleys and break off after shooting', `
+ state=fresh();state.mode='playing';state.player.x=400;
+ for(const x of [210,790]){spawn('raider',x);const e=state.enemies.at(-1);e.y=200;e.fire=0.5;}
+ update(0);const [a,b]=state.enemies;state.player.x=600;
+ const locked=a.attackAim?.x===400;
+ for(let i=0;i<14;i++)update(0.05);
+ const first=state.shots[1],onlyOne=state.shots.length===3&&a.breakUntil>state.time;
+ const fixed=first&&Math.abs(first.x+first.vx*(PY-first.y+20)/first.vy-400)<1;
+ for(let i=0;i<10;i++)update(0.05);
+ locked&&onlyOne&&fixed&&b.passes===1&&a.y<200
+`);
+check('depleting the last shield interrupts a winding-up bomber once', `
+ state=fresh();state.mode='playing';spawn('bomber',500);const e=state.enemies[0];
+ e.y=180;e.fire=0.5;update(0);const armed=!!e.attackAim;
+ damage(e,e.shield);const until=e.breakUntil;state.time+=0.1;damage(e,1);
+ armed&&!e.attackAim&&e.fire>=1.35&&until>state.time&&e.breakUntil===until
+`);
+check('scout wings continuously sweep and change shape while keeping their lanes', `
+ state=fresh();for(const x of [700,300,500])spawn('scout',x);
+ const row=()=>state.enemies.map(e=>scoutPosition(e.wing)).sort((a,b)=>a.x-b.x);
+ assignScoutWing(state.enemies,1,1);const tight=row();state.time=4;const spread=row();
+ const wider=spread[2].x-spread[0].x>tight[2].x-tight[0].x;
+ assignScoutWing(state.enemies,2,3);const wedge=row();
+ state.time+=4;const diagonal=row();state.time+=4;const pincer=row();
+ state.time-=0.001;const before=row();
+ wider&&wedge[1].y>wedge[0].y&&wedge[1].y>wedge[2].y&&
+ diagonal[0].y<diagonal[1].y&&diagonal[1].y<diagonal[2].y&&
+ pincer[0].y>pincer[1].y&&pincer[2].y>pincer[1].y&&
+ pincer.every((p,i)=>Math.hypot(p.x-before[i].x,p.y-before[i].y)<1)
+`);
+
+check('a scout keeps moving while its aim is committed', `
+ state=fresh();state.mode='playing';spawn('scout',300);const e=state.enemies[0];
+ e.y=200;e.fire=0;update(0);const aim=e.attackAim,x=e.x;
+ update(0.2);
+ !!aim&&e.attackAim===aim&&Math.abs(e.x-x)>5&&!state.shots.length
+`);
+
+check('a Lancer finishes its fan before reloading and regular salvos wait', `
+ state=fresh();state.mode='playing';spawn('lancer',350);const e=state.enemies[0];
+ e.y=175;enemyVolley(e);e.fire=0.8;
+ for(const b of state.beams)b.age=b.charge;
+ update(0.01);
+ e.fire===e.interval&&state.salvoReadyAt>state.time+0.59
+`);
+
+check('opening retrofit runs in live combat and gives one restoration cue', `
+ state=fresh();state.mode='playing';state.story={seen:new Set()};startRebuild();
+ state.journey={index:0,nextWave:1,inCombat:true};state.next=1;spawn('scout',500);
+ const original=tone,events=[];tone=k=>events.push(k);
+ let valid=true;
+ try{
+  for(const [time,label,stage] of [[0,'OFFLINE',0],[6.99,'OFFLINE',0],[7,'Disruptor',1],[14.99,'Disruptor',1],[15,'Disruptor',2],[16,'Disruptor',2]]){
+   state.time=time;updateRebuild();hud();
+   valid=valid&&state.mode==='playing'&&state.rebuild.stage===stage&&ui.primaryLabel.textContent===label&&retrofitVisible()&&!ui.status.textContent.includes('Recharge');
+  }
+  state.time=21;valid=valid&&!retrofitVisible()&&state.comms.until<state.time;
+ }finally{tone=original}
+ valid&&events.filter(k=>k==='primaryOnline').length===1
+`);
+check('first picket loss breaks the wing and interrupts its crossfire only once', `
+ state=fresh('hard');state.mode='playing';state.next=1;state.journey={index:0,nextWave:1,inCombat:true};
+ for(const x of [300,500,700])spawn('scout',x);
+ assignScoutWing(state.enemies,1,1);
+ const [left,lead,right]=state.enemies;const interval=left.interval;
+ left.crossfire={at:10};state.crossfire=[left];right.attackAim={at:10,start:0};lead.hull=0;update(0);
+ const scatter=state.enemies.length===2&&!state.crossfire.length&&!left.crossfire&&!right.attackAim&&left.wing.flank===-1&&right.wing.flank===1&&left.fire>=2.5;
+ right.hull=0;update(0);
+ scatter&&left.interval===interval*1.25
+`);
+
+check('scout wingmates take turns diving and return to formation', `
+ state=fresh();
+ for(const x of [300,500,700])spawn('scout',x);
+ assignScoutWing(state.enemies,2,2);
+ let firstDive=0,secondDive=0,returned=false,overlap=false;
+ for(let i=0;i<570;i++){
+  state.time=i/60;
+  for(const e of state.enemies)moveScout(e,1/60,-Infinity);
+  const [first,second]=state.enemies.map(e=>e.y-scoutPosition(e.wing).y);
+  if(state.time>=4&&state.time<6)firstDive=Math.max(firstDive,first);
+  if(state.time>=6.4&&state.time<8.6)secondDive=Math.max(secondDive,second);
+  if(state.time>6.4&&state.time<8.6&&Math.abs(first)<20)returned=true;
+  if(first>60&&second>60)overlap=true;
+ }
+ firstDive>65&&secondDive>65&&returned&&!overlap
+`);
+
+check('damaged ships stop for a quick repair before the Bajork encounter', `
+ state=fresh();state.mode='playing';state.next=4;state.story={seen:new Set()};
+ const waves=encounters[3].waves,final=waves.at(-1);
+ state.distance=waves.at(-2).at;state.journey={index:3,nextWave:waves.length-1,inCombat:true};
+ state.player.x=W/2;state.player.hull=15;state.player.shield=0;update(0);
+ const station=safeStation();
+ if(!station?.beforeBajork)false;
+ else{
+  keys.add('KeyW');
+  for(let i=0;i<360;i++)update(1/60,false);
+  const held=state.mode==='playing'&&!state.gate&&state.distance<final.at&&withinDockRange(station);
+  const docked=requestDock();
+  update(DOCK_APPROACH_TIME+4+DOCK_EXIT_TIME+0.01,false);
+  const repaired=station.used&&state.player.hull===100&&state.player.shield===100;
+  keys.add('KeyW');
+  for(let i=0;i<120&&state.mode==='playing';i++)update(1/60,false);
+  keys.clear();
+  held&&docked&&repaired&&state.mode==='cutscene'&&state.bajorkIntro.flagship.hull>0&&!state.station
+ }
+`);

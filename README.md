@@ -1,0 +1,140 @@
+# Starship Patrol
+
+## Current Playtest
+
+The mission now names the civilian convoy you are freeing, its next antagonist, and the number of routes opened. Bajork introduces himself during sector 1; named boss identities and exposed-emitter windows remain visible. Each fourth blockade opens a convoy route and triggers a cosmetic friendly-ship flyby, not an escort mission. Old sector-checkpoint saves still work.
+
+Player weapons keep fixed TNG-era-inspired family colors: orange-red phasers (including R, Q, V and the fictional X lance), red-orange photon torpedoes, blue-white quantum torpedoes, and green disruptors. The existing mixed loadout is a gameplay choice, not a claim that the Enterprise canonically carries disruptors. Enemy shots keep their ship-specific colors and silhouettes across difficulties. Damage affects brightness, size and beam width. Dashed violet Lancer and green Borg targeting lines appear before their beams fire.
+
+Gunships and cruisers supplement their heavier main weapons with weaker twin-pulse batteries. Snapshotted aim, recovery gaps, shared attack credits and projectile caps keep these attacks readable. Selected cruisers and Borg heavy ships also slowly recharge their outer shields after a break from taking damage. Breaking that layer disables its passive generator for the rest of the fight; inner shields and hull do not regenerate. A moving cyan shimmer and small rising chevrons indicate recovery. See BALANCE.md for exact thresholds.
+
+Combat now locks route distance while preserving local W/S/A/D movement. Clearing the patrol and any already-deploying ambush reveals a persistent AREA SECURED / HOLD W TO ADVANCE banner. Fresh ambushes wait during traversal, retaining their remaining clock and planned ships for the next engagement. Enemy counts are unchanged. Blockades stop near the top of the arena instead of scrolling down into the player's flight area; exposed boss arenas allow broader forward/backward maneuvering without advancing the camera.
+
+Run `node preview-server.cjs` and open `http://127.0.0.1:8765/` on this PC. The server binds only to the local machine, serves only game assets, and disables caching so refreshing loads current edits. This is not a public sharing link.
+
+Regular patrols now deploy about 50% more ships on Easy/Medium and up to twice as many on Hard/Q, with a 20-ship cap including queued arrivals. Original formations, final defenders, bosses, and weapon attack budgets are unchanged. Added escorts are lighter fighters/scouts and arrive in staggered groups.
+
+Amber diamond HULL pods restore 15 structural integrity, or 20 from a command cube. Eligible heavy/veteran/elite ships have a 12% drop chance; cubes guarantee a pod if capacity remains. At most two repair pods drop per sector. No passive hull regeneration, capacity increases, or resurrection. Existing blue/mint shield pods are unchanged. Hull damage still disqualifies the clean-fight bonus even if repaired.
+
+## Windows Installer
+
+The Windows x64 sharing build is `dist/windows/Starship-Patrol-Setup-1.0.0-x64.exe`.
+Send that single file, not the development folder. It installs desktop and Start menu shortcuts and runs offline. The installer is unsigned, so Windows may show a publisher/reputation warning. No browser or development tools are required on the recipient's PC.
+
+Desktop saves are separate from browser saves. Use the pause menu's Save sector checkpoint before quitting. The sharing build excludes the personal-use Suno MP3s and uses synthesized fallback music. See `DESKTOP_README.txt`.
+
+To rebuild: install the pinned dependencies using pnpm, run `node node_modules/electron/install.js` if dependency scripts were disabled, then `node node_modules/electron-builder/cli.js --win nsis --x64`. `node desktop/check.cjs` checks the packaged app using Playwright, with separate smoke-test save storage. The browser version remains unchanged.
+
+Open index.html in a desktop browser with the JavaScript files and assets folder beside it. No developer tools, account, or network connection is needed to play. The logical arena is 1000 x 950, giving a wider view and smaller apparent ship scale.
+
+## Controls
+
+| Control | Action |
+| --- | --- |
+| W / Up | Close on enemies and advance along the route |
+| S / Down | Back away within the current arena |
+| A D / Left Right | Strafe |
+| Hold Space | Fire the selected primary weapon |
+| T | Switch between disruptor bursts and a single straight-ahead phaser once full bursts come online |
+| E | Photon torpedoes, restored in sector 1, 8 seconds into patrol 5. Tap twice or hold to fire both loaded rounds. |
+| R during combat | Lock the three nearest visible enemies, then fire once at each in succession, 0.24s apart. No repeats; invalidated targets are skipped. With no eligible enemies, hit an exposed blockade once. The HUD shows the 4-second recharge. |
+| Q | Piercing spread, online from sector 8 |
+| F | Quantum torpedo, online from sector 12 |
+| V | Phaser fan, online from sector 6. Tap for three wide phaser sweeps. |
+| G | Weapons Overload, online from sector 10, when charged |
+| X | Heavy lance, online from sector 15 |
+| P / Esc | Pause or resume. In fullscreen, Esc exits fullscreen. |
+| R after defeat | Restart the entire mission |
+| 1 / 2 / 3 | Choose a refit |
+
+Use **Fullscreen** in the top toolbar to expand the game and pilot console to fill the display. **P** and the toolbar pause button work in either view. Leaving fullscreen during a patrol pauses the game. The Frame rate setting in Mission Settings defaults to a 60 FPS cap. Auto follows the browser’s frame timing up to 120 FPS. The setting is saved in this browser.
+
+Your ship can maneuver up/down in a bounded band, not fly backward through the whole campaign. Sector distance never decreases. Blockades prevent forward bypass.
+
+## The opening: something from nothing
+
+The USS Reckoning emerges from three seconds of fading nebula interference with shields and every weapon offline, and engineering rebuilds the ship during sector 1. The telemetry panel reads "Shields OFFLINE" until shields come up, then "PARTIALLY OPERABLE" until they are full.
+
+1. A Drazhi picket hails the dark ship, then the first patrol arrives: three scouts. The scouts fan out, deal 25% damage on this patrol and scatter after the first loss. The second patrol is two scouts and one Raider. A hail card from Patrol Commander Fez Gazar plays just before it arrives, and the Raider carries his name tag. The third wave onward is unchanged.
+2. Seven seconds into that fight, engineering announces a disruptor module salvaged from an enemy wreck.
+3. At 15 seconds it is integrated but weak: one bolt every 0.45 seconds instead of a burst.
+4. When the second patrol is cleared, the crew splices wreck plating onto the hull and restores 40 hull.
+5. A quarter of the way through sector 1, shields come up, capped at 25% of capacity. Regeneration and shield pickups cannot push them higher until they are fully restored.
+6. Three seconds into patrol 3, the first heavy wave, engineering reports that the enemy has noticed the ship and is sending more units. The disruptor becomes a two-bolt burst. Shields stay capped at 25%.
+7. In the first harder fight (patrol 4), the forward phaser is selected and full disruptor bursts return after 10 seconds and full shields after 25. Photon torpedoes come back 8 seconds into the next patrol, so each recovery gets its own moment.
+
+The opening retrofit runs during combat. A live meter tracks progress and the primary panel turns green when the disruptor comes online. Later repairs still have Engineering cards. If you retry sector 1 after a defeat, the sequence restarts and the cards become short comms messages. The constants are the `REBUILD_*` values near the top of game.js.
+
+## Campaign and weapons
+
+The Enterprise F must reopen six civilian evacuation routes through the Halcyon Veil. Bajork commands the first four quarantine gates and holds Convoy One; later commanders and the Borg controller hold the remaining routes. The objective and progress counter stay visible, and the console retains the latest transmission. Story briefings pause combat and resume with **Continue** or **Skip**. Dismissed cards are remembered through sector retries and saves. Regular blockades open with a short, illustrated warden transmission that changes by sector and plays during combat. Sector 2 offers a right-hand route past the wreck field and a breakable shortcut with a shield cache.
+
+Major encounters are Captain Bajork in sector 4, Warden Sable in 8, the Borg Uplink in 12, Admiral Venn in 16, and the Halcyon Core in 24. The Executioner enters alone. Bajork delivers his hail, then his frigates and remaining fleet arrive after Continue or Skip. The Executioner cycles through railgun, disruptor, and siege-plasma volleys. Sustained fire breaks its shields and then wears down the armored hull. The Enterprise begins the battle in the lower third of the field. At 25% shields or below, the Wayfarer warps in during a short cutscene. After Captain Davis’s hail closes, the Wayfarer restores shields and projects a ten-second forcefield along the defensive line. Ships and fire stay on their own sides until the field drops. The Wayfarer then supports the Enterprise with twin targeted phasers and a pair of light forward guns. Incoming hits leave visible scorching on the Wayfarer while it stays operational. The Wayfarer’s arrival also creates a checkpoint that preserves damage to Bajork’s fleet. The Wayfarer stays through the fight and warps out after Davis signs off, before the Sector 4 refit. Named boss fights disable random ambushes. The main menu’s **Playtest shortcuts** can start either the encounter or Sector 4 start, using the selected difficulty without modifying a campaign save. Later bosses also telegraph their attacks and expose a counterattack window.
+
+Each region uses a cached deep-space background with its own color grading and a separate drifting planet.
+
+24 long sectors across six regions. The Veil (sectors 1–4) introduces ten-fighter squadrons and gunships in sector 1, then plasma corvettes in sector 2. Fighters sweep and dive together. Gunships stop to fire paired cannon bolts, while corvettes drift through their patrol lanes and launch slower plasma fans. Patrols mix these ships with the existing screens, flanks, columns, and pincers. Each sector is an 8,000-unit journey with 6 patrol encounters in sector 1, 7 in sectors 2–5, and 8 from sector 6 onward. Starting in sector 2, mixed wings pair eight light fighters with medium gunships and corvettes. Lancers join regular patrols in sector 2, cruisers in sector 3, and bombers in sector 4. Later sectors alternate fighter wings with other regional formations. Regular patrols add one escort early or two from sector 6, and blockade defenders bring an extra light ship. Planned formations use the same ships, positions, and arrival order on every difficulty. Clear a group and hold W to cruise to the next, with short travel gaps rather than long empty corridors. Releasing W stops route progress. A sector journey meter and on-screen patrol counter show local progress separately from the whole mission.
+
+The blockade is not present at sector entry. Only the final patrol reveals it ahead at the route's fixed endpoint; it approaches from off-screen as you advance rather than following your ship. Its defenders stay in front of the phasing forcefield. The field ripples when hit and collapses once the last defender is destroyed. Turrets open fire once their ports enter view. Blockade hulls start at 504 on Easy, 823 on Medium, 1,180 on Hard, and 1,554 on Q, and grow each sector. Armor absorbs 8% of incoming damage, capped at 2 damage per hit, so heavier shots lose less of their punch. Blockade turrets enter overdrive at 40% hull. Turret bolts and siege plasma deal 25% less damage than in the previous blockade tuning pass. The first Q blockade fires seven bolts from one port at a time and lights the next port before firing. Hard/Q and Medium from sector 6 add heavier siege-plasma bursts with a visible charge warning and locked aim. Breaching clears hostile projectiles, drops a shield pod, and completes the sector.
+
+Every second blockade breach grants a choice. Sectors 2, 6, 10, 14, 18, and 22 offer armor shims, stronger photon warheads, or a wider photon blast. Every fourth sector offers three full refit choices with routine service. Clearing an intermediate patrol or even the final defenders does not award the refit early. Pick one; bonuses persist for this run. Unlocked weapons and their cooldowns appear below Flight Controls.
+
+Weapons come online automatically on a fixed schedule. Engineering announces each one with a card, and it appears in Flight Controls once it works.
+
+| Online from | Key | Effect | Cooldown |
+| --- | --- | --- | --- |
+| Sector 1 (patrol 5) | E | Photon torpedoes, three-round magazine | 3s reload per round |
+| Sector 2 (patrol 2) | R | Phaser Array automatically locks onto the three nearest enemies | 4s |
+| Sector 6 | V | Phaser fan, three wide sweeps | 10s |
+| Sector 8 | Q | Seven piercing phaser pulses | 5s |
+| Sector 10 | G | Weapons Overload, charged at unlock | 80s charge |
+| Sector 12 | F | 150-damage quantum torpedo, plus photon-tuning bonuses | 8s |
+| Sector 15 | X | Heavy beam that pierces aligned enemies | 10s |
+
+The forward phaser charges along the saucer rim for 0.1 seconds, fires straight ahead and follows the first ship struck within an 8° arc either side of center, turning at up to 24° per second. Maintain contact for six increasing pulses (4, 5, 6, 7, 8, 10 base damage). Breaking contact resets the ramp. The beam lasts 0.6 seconds and cycles every 0.8 seconds.
+
+The primary disruptor fires five quick bolts per burst once fully calibrated. Tap Space for one burst or hold Space to start a burst every 0.72 seconds. The bolts are spaced 0.075 seconds apart. The HUD shows the 0.42-second recovery after the last bolt. R fires independently. V sweeps 11 instant beams from left to right three times over 0.66 seconds. It keeps the previous firing lanes and total damage budget. The HUD tracks the current sweep and the 10-second recharge after the last beam.
+
+Weapons Overload charges in 80 seconds of active combat. G commits three combined salvos 0.8 seconds apart after a short windup. Each salvo fires a photon torpedo, a phaser fan, disruptors, and five instant phaser beams that sweep left to right, one at a time. You can keep moving while it fires. Regular weapons pause until the last beam, and Overload uses its own charge.
+
+The photon launcher holds three rounds with 0.2 seconds between shots. Direct hits on ships also damage nearby enemies, with damage falling off out to 105 playfield units. Rounds reload one at a time, taking 3 seconds each at base. The HUD shows rounds loaded and time to the next round.
+
+A clean enemy fight with no hull damage awards up to 15 shields. Hull has no passive regeneration.
+
+## Threats
+
+The first stronger escorts appear in sector 2. Later patrols can field a pair. Cutlasses fire tight twin bolts, Bucklers put extra pressure on shields, Javelins launch accelerating rail shots, and Vipers fire briefly steering plasma.
+
+Elites appear one at a time in a few early patrols and recur later. Pikes fire staggered-speed rail fans, Mortars split a heavy shell into four bolts, Warden Tenders restore a nearby ally’s outer shield, Specters bend paired plasma shots back across your lane, and Borg Adapters briefly resist repeated hits from the same weapon family. Elite armor reduces hull damage after shields drop. Borg cubes remain the toughest hulls. Later cubes adapt to repeated fire and Borg milestones include an Adapter escort.
+
+Turrets debut in sector 9 and stay at fixed positions while charging heavy disruptor rounds. Skirmishers sweep the field with a five-shot phaser fan. Lancers and cubes telegraph sequential beam fans.
+
+Cubes are larger than cruisers and also launch paired slow plasma projectiles. Their fired beams always stay green; plasma projectiles follow the enemy strength scale. Destroying a command cube cuts off its reinforcements and queued escorts. Already active escorts must still be cleared. The cutoff resets in the next sector.
+
+Your ship displays its shield count and hull bar just above the sprite. Blue primary shields drain first, then violet secondary shields, then hull. Eligible enemy kills drop shield pickups at 90% on Easy, 75% on Medium, 60% on Hard, and 45% on Q. Hull packs drop at 6% from eligible ships and 50% from Borg cubes. Cruisers, bombers, elite ships, and Borg cubes have double shield capacity in every layer they carry. Cubes always have both layers. Cruisers gain secondary shields from sector 12/8/4/2 on Easy/Medium/Hard/Q; bombers from 18/14/10/8.
+
+Difficulty choices: Easy, Medium, Hard, and **Q Thinks This Is Funny**. Easy ships have lighter hulls and shields. On Hard and Q, ships on opposite sides can telegraph a crossfire and fire in succession. Q can add a third follow-up shot. Reinforcement and ambush formations grow by campaign act, with earlier and more frequent waves on higher modes. Surviving patrol ships call for reinforcements. Destroy the patrol before the distress call goes out to stop its backup. Ambushes run on their own sector timer and can arrive between cleared patrols or during an exposed blockade. A flashing red border and a siren warn you five seconds before the attack. Each ambush brings a heavy lead ship, its regular escorts, and two eight-fighter squadrons. Ships enter in groups as space opens, keeping each fighter squadron together. Breaching the blockade ends future ambushes for that sector. The 22-ship population cap includes queued arrivals. Patrol backups, final defenders, reinforcements, and ambush escorts bring roughly 10% more ships, rounded to whole arrivals. Hostile projectile caps are 26/40/54/64, and all coordinated shots share the normal attack budget. See BALANCE.md for tuning details.
+
+Every selected refit now includes routine service: repair 15 hull, restore 20 shields, and boost disruptor and phaser damage. This supports baseline progression when your chosen reward is a new weapon rather than a stat upgrade.
+
+## Defeat and audio
+
+Ship destruction plays a 1.4-second explosion before Mission Failed. Continue restores the current sector's entry checkpoint, full hull/shields, and prior upgrades/unlocks; it rolls back current-sector gains and resets enemies/gate. Restart Mission starts over. To keep a run after closing the tab, press P and select **Save sector checkpoint**. On the briefing screen, select **Load patrol**. Loading starts the saved sector with full hull and shields, the saved difficulty, and the refits, unlocks, and kill count recorded at sector entry. Saving between sectors records the upcoming sector. The browser stores one slot for this copy of the game. Saving again replaces that slot.
+
+Sound is the master mute; Music and Engine have separate toggles. Music has an independent 0-100% slider. Two downloaded Suno orchestral recordings play A -> B -> A; they pause with gameplay. See MUSIC_NOTICE.md for personal/non-commercial restrictions. Missing recordings fall back to local synthesis.
+
+Phaser bolts use a sharp onset and descending spring chirps. Beams use a sustained, pitched buzz. Disruptors sound lower and rougher, with a chopped tail. The game synthesizes these effects locally and reuses the generated waveforms during combat. The imported CC0 weapon-sample trial was reverted after playtesting; no third-party weapon recordings remain in the game. See SOUND_DESIGN.md for the current design and references.
+
+## Checks and packaging
+
+From the project folder, run `node check.cjs`, `node browser-check.cjs`, or `node balance-audit.cjs`. Browser checks need Playwright and Edge; normal gameplay does not. They test input, audio rendering, recorded playlist looping, generated assets, and mission flow. Balance still requires human playtests.
+
+`node playtest-bot.cjs` runs seeded scripted play probes across all modes. Add `hard q --continue` to test sector retries. This limited agent cannot represent all human strategies or prove final balance, especially on Q.
+
+`package-portable.ps1` creates a ZIP containing the runtime files and artwork. Suno recordings are omitted by default; `-IncludePersonalMusic` includes them for the owner's personal copy. Older ZIPs do not update automatically when source files change.
+
+Visual references: [TNG-era phasers](https://memory-alpha.fandom.com/wiki/Phaser), [photon/quantum torpedo appearances](https://en.wikipedia.org/wiki/Weapons_in_Star_Trek), and [licensed Klingon disruptor artwork, page 161](https://gaming.trekcore.com/starfleetcommand3/downloads/sfc3.pdf#page=161). Colors vary across series; these are the chosen era conventions. No images, sounds or other assets were copied from those references.
+
+Unofficial fan-inspired prototype with generated painted artwork.
+
+Repair stations appear in safe transit after sectors 2, 6, 10, 14, 18, and 22. Approach the docking bay and press **C** to fly inside and restore hull. Repairs take 10 seconds per full hull of damage, plus docking and departure. Each station can service the ship once. Hold W to fly past a station when you want to skip repairs.

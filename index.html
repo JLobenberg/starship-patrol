@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Starship Patrol</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;color:#e8eff8;font:15px 'Trebuchet MS',sans-serif}main{max-width:1180px;margin:auto;padding:25px}header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}.eyebrow{color:var(--gold);font-size:11px;letter-spacing:3px;text-transform:uppercase}h1{font:38px Georgia,serif;margin:8px 0}.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px}.viewport{position:relative;border:1px solid;overflow:hidden}canvas{display:block;width:100%;aspect-ratio:800/760;background:#080e1b}.overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:30px;text-align:center}.overlay[hidden]{display:none}.overlay h2{font:36px Georgia,serif;color:#edf4ff;margin:14px}.overlay p{line-height:1.7;max-width:380px;color:#b5c8dc}button{color:#122133;border:0;padding:12px 22px;border-radius:5px;font:700 14px 'Trebuchet MS',sans-serif;cursor:pointer}button:focus-visible{outline:3px solid white;outline-offset:3px}aside{display:grid;gap:15px;align-content:start}.panel{padding:20px;border:1px solid}h2{font-size:12px;letter-spacing:2px;color:var(--gold);margin:0 0 18px}.readout{display:flex;justify-content:space-between;font-size:12px;margin:15px 0 8px}progress{appearance:none;width:100%;height:9px;border:0;background:#28364a;border-radius:8px;overflow:hidden}progress::-webkit-progress-bar{background:#28364a}progress::-webkit-progress-value{background:var(--blue)}progress::-moz-progress-bar{background:var(--blue)}#hull::-webkit-progress-value{background:var(--gold)}#hull::-moz-progress-bar{background:var(--gold)}.small{font-size:12px;line-height:1.7;color:#acbfd4}#status{min-height:40px;color:var(--blue)}dl{display:grid;grid-template-columns:1fr auto;gap:13px;font-size:12px}dd{margin:0;color:#f3cf9b}footer{font-size:11px;color:#91a7bf;margin-top:16px}@media(max-width:780px){main{padding:12px}.layout{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}}@media(max-width:460px){aside{grid-template-columns:1fr}h1{font-size:30px}}
+.readout[hidden]{display:none}#shieldStatus{color:#f3c78c;letter-spacing:1px;font-size:11px}#shieldStatus.critical{color:#ff9494}#status.critical{color:#ff9494}progress.critical::-webkit-progress-value{background:#ff5555}progress.critical::-moz-progress-bar{background:#ff5555}
+.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;margin:12px 0}.choices[hidden]{display:none}.choices button{text-align:left;white-space:pre-line;font-weight:400;line-height:1.6;background:linear-gradient(150deg,#263f58,#112236);color:#e0eefb;border:1px solid #7bb5cf;padding:16px 12px;min-height:150px}.choices button:hover{background:#29455c;border-color:#f3bd75}.overlay.refit{overflow-y:auto}.overlay.refit h2{font-size:30px}.build{line-height:1.8}@media(max-width:540px){.choices{grid-template-columns:1fr}.choices button{min-height:85px;padding:10px}.overlay.refit{justify-content:flex-start;padding:14px}.overlay.refit p{margin:6px 0}.overlay.refit h2{font-size:24px;margin:8px 0}}
+select{width:100%;padding:10px;margin:8px 0;background:#102235;color:#e7f0f9;border:1px solid #7598b5;border-radius:5px}select:disabled{opacity:0.65}#threat{color:#f3c78c}
+body{background:radial-gradient(ellipse at 10% 0%,#27353d,transparent 55%),#070b10}.panel{background:linear-gradient(135deg,#19242bd9,#0c141cee);border-color:#364249;border-radius:5px}.viewport{border-color:#54616b;border-radius:6px;box-shadow:0 25px 100px #000a}button{background:linear-gradient(#dbc392,#ad9064)}:root{--gold:#d7c396;--blue:#a5d2e8}
+.overlay{isolation:isolate;background:radial-gradient(ellipse at 50% 15%,#1e414ff0,#060e19f7 70%);border:10px solid #0e1c28;box-shadow:inset 0 0 0 1px #64899b66,inset 0 0 60px #0009}.overlay:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#70c9df07 1px,transparent 1px),linear-gradient(90deg,#70c9df07 1px,transparent 1px);background-size:36px 36px}.overlay h2{text-shadow:0 0 20px #a2dcf144}.overlay>.eyebrow{padding:8px 18px;border-top:1px solid #78acc078;border-bottom:1px solid #78acc078}.overlay button{border:1px solid #9bc5d388;box-shadow:0 0 15px #0005}.choices button:hover{box-shadow:inset 0 0 24px #71bfd520,0 0 15px #73b3c522}.panel h2{border-left:3px solid #8cb6c7;padding-left:9px}#arsenal{color:#bce3ed}.overlay.refit{border-width:5px}@media(prefers-reduced-motion:no-preference){.overlay:not([hidden]){animation:consoleReveal .28s ease-out}@keyframes consoleReveal{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}}
+.viewport{align-self:start}
+header{gap:12px;flex-wrap:wrap}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+.view-status{margin:0}
+.view-status:empty{display:none}
+.overlay{justify-content:safe center;overflow-y:auto;overscroll-behavior:contain}
+.overlay>*{flex-shrink:0}
+canvas:focus-visible{outline:2px solid var(--blue);outline-offset:-3px}
+.console,.flight-hud,.console-details{display:grid;gap:12px;min-width:0;align-content:start}
+.panel{min-width:0}
+.flight-hud .panel{padding:14px}
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0;margin:0!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.flight-hud h2{margin-bottom:10px}
+.flight-hud .readout{gap:6px;margin:8px 0 4px}
+.flight-hud progress{display:block;height:7px}
+.flight-hud #status{min-height:0;margin:8px 0 0}
+.audio-controls{display:flex;flex-wrap:wrap;gap:6px}
+.audio-controls button{padding:8px 10px;font-size:12px}
+.volume-control{display:flex;align-items:center;gap:8px;margin-top:10px}
+.volume-control input{flex:1;min-width:0;accent-color:var(--gold)}
+.fullscreen-help{margin:8px 0 0}
+.mission-goal{color:#d5e8e2;font:18px Georgia,serif;margin:0 0 5px}.mission-target{color:#d9ad83;margin:0 0 8px;font-size:11px;line-height:1.5}.mission-progress{color:#98c7bd;font-size:11px;margin:7px 0}.comms-speaker{color:#9ddad4;font-size:11px;letter-spacing:1px}.comms-copy{margin:8px 0 0}
+:root{--gold:#ffbc76;--blue:#73daff;--line:#254457}
+body{background:radial-gradient(ellipse at top,#102432,#030910 72%);font-family:Arial,sans-serif}
+main,main:is(:fullscreen,.desktop-fullscreen){max-width:1660px;margin:auto;padding:12px 16px;background:#050b12;--side:clamp(210px,19vw,290px)}
+header{margin:0 0 12px;min-height:42px;border-bottom:1px solid var(--line);padding-bottom:10px}
+header>div:first-child{display:flex;align-items:center;gap:15px;flex-direction:row-reverse}
+header .eyebrow{font:11px monospace;letter-spacing:2px;color:var(--blue);border-left:1px solid var(--line);padding-left:15px}
+h1{font:bold 20px Arial;letter-spacing:2px;text-transform:uppercase;margin:0}
+.toolbar button,.audio-controls button,#playtestMenu button,select{background:#10202d;border:1px solid #335369;color:#cceaff;border-radius:4px;padding:8px 12px;font-size:12px}
+button:hover{filter:brightness(1.22)}
+.layout{display:grid;grid-template-columns:var(--side) minmax(0,calc((100dvh - 86px)*20/19)) var(--side);justify-content:center;gap:12px;align-items:start}
+.viewport{grid-column:2;grid-row:1;box-shadow:0 0 0 3px #0e1c27;border-color:#426279;border-radius:8px}
+.flight-hud{grid-column:1;grid-row:1}
+.console{grid-column:3;grid-row:1}
+.console,.flight-hud{display:grid;grid-template-columns:1fr;gap:10px;max-height:calc(100dvh - 82px);overflow:auto;scrollbar-width:thin;scrollbar-color:#335469 transparent}
+.console-details{gap:10px}
+.panel,.flight-hud .panel{padding:14px;background:linear-gradient(120deg,#102231,#09141f 75%);border:1px solid var(--line);border-radius:9px;--accent:var(--blue)}
+.panel h2,.flight-hud h2{font:700 11px Arial;letter-spacing:1.7px;text-transform:uppercase;display:flex;align-items:center;gap:8px;color:var(--accent);padding:0;border:0;margin:0 0 12px}
+.panel h2:before,.panel h2:after{content:'';background:var(--accent);height:5px;width:15px;border-radius:0 5px 5px 0}
+.panel h2:after{flex:1;opacity:.35;height:2px}
+.panel.weapons,.panel.route{--accent:var(--gold)}
+.panel.specials,.console-details .panel:first-child{--accent:#baafff}
+.ship-scan{position:relative;height:clamp(66px,12vh,128px);display:grid;place-items:center;background:radial-gradient(ellipse,#22587755,transparent 72%);overflow:hidden}
+.shield-rings{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:var(--blue)}
+.shield-rings.critical{color:#ff846b}
+.shield-rings span{position:absolute;width:var(--diameter);aspect-ratio:1;border-radius:50%;border:1.5px solid currentColor;box-shadow:0 0 5px #56cfff40,inset 0 0 5px #56cfff30;opacity:0.08;transition:opacity 120ms linear}
+.shield-rings span:nth-child(1){--diameter:34%}
+.shield-rings span:nth-child(2){--diameter:54%}
+.shield-rings span:nth-child(3){--diameter:74%}
+.shield-rings span:nth-child(4){--diameter:94%}
+#integrityScreen{height:clamp(64px,11.8vh,126px);width:auto;aspect-ratio:1/2;background:transparent;filter:drop-shadow(0 0 6px #52bbef50)}
+.ship-name{text-align:center;text-transform:uppercase;font:bold 12px Arial;letter-spacing:1.6px;margin:6px 0 10px;color:#d6f3ff}
+
+.panel .readout{font-size:13px;margin:11px 0 5px;align-items:center}
+.readout span:last-child,kbd{font:12px ui-monospace,monospace;color:#d9f7ff}
+kbd{margin-left:auto;border:1px solid #587285;border-radius:4px;padding:2px 5px;order:1;letter-spacing:0}
+.panel progress{display:block;height:6px;border-radius:2px;background:#203749}
+progress::-webkit-progress-bar{background:#203749}
+progress::-webkit-progress-value{background:var(--accent)}
+#shield,#hull{height:10px;mask:repeating-linear-gradient(90deg,black 0 calc(5% - 2px),transparent calc(5% - 2px) 5%)}
+#primaryLabel{display:flex;align-items:center;gap:10px;font-size:clamp(17px,1.5vw,23px);color:#fff}
+#primaryLabel:before{content:'';width:27px;height:6px;background:repeating-linear-gradient(90deg,#78f3bd 0 6px,transparent 6px 10px);filter:drop-shadow(0 0 5px #36df9280)}
+#primaryLabel.offline{color:#ffbc76}
+#primaryLabel.offline:before,#primaryLabel.offline ~ .readout,#primaryLabel.offline ~ progress,
+#primaryLabel.offline ~ .fire-key,#primaryLabel.integrating ~ .fire-key{display:none}
+#primaryLabel.integrating:before{opacity:0.4}
+#primaryLabel.beam:before{background:#fff5cb;height:3px;box-shadow:0 0 3px 1px #ffab4d,0 0 10px #ff6700}
+.weapons:has(.bolts){--accent:#78f3bd}
+#switchPrimary{width:100%;padding:9px 3px;margin-top:12px;color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);font-size:13px}
+.small,.mission-target,.mission-progress{font-size:12px;line-height:1.45}
+.mission-goal{font:bold 19px Arial;margin-bottom:6px}
+#threat{padding:9px 0;border-block:1px solid var(--line);color:#d2e4f4}
+#arsenal:empty{display:none}
+.comms-copy{color:#d9e8ef;font-size:13px}
+select{width:100%;margin:6px 0}
+label{font-size:12px}
+main:is(:fullscreen,.desktop-fullscreen){max-width:none;width:100%;height:100dvh;overflow:auto}
+main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
+@media(max-height:800px){.panel,.flight-hud .panel{padding:10px}.panel .readout{margin:7px 0 4px}.ship-scan{height:80px}#integrityScreen{height:78px}.panel h2{margin-bottom:8px}}
+@media(max-width:1080px) and (min-width:761px){
+ .layout{grid-template-columns:minmax(0,1fr) 228px;grid-template-rows:auto 1fr}
+ .viewport{grid-column:1;grid-row:1/3;position:sticky;top:8px}
+ .flight-hud,.console{grid-column:2;grid-row:auto;max-height:none}
+}
+@media(max-width:760px){
+ main,main:is(:fullscreen,.desktop-fullscreen){padding:8px}
+ .layout{grid-template-columns:1fr;gap:8px}
+ .viewport,.flight-hud,.console{grid-column:1;grid-row:auto;max-height:none}
+ .flight-hud,.console-details{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ header .eyebrow{display:none}.ship-scan{height:72px}#integrityScreen{height:70px}.ship-name{letter-spacing:1px;font-size:11px}
+ h1{font-size:15px}.toolbar button{padding:6px;font-size:11px}
+ .panel,.flight-hud .panel{padding:9px}.panel h2{letter-spacing:1px;font-size:10px}
+ .specials{grid-column:1/-1}.panel .readout{font-size:11px}
+}
+@media(max-width:500px){.console-details{grid-template-columns:1fr}#primaryLabel{font-size:15px}.panel h2:before{width:6px}}
+#storySkip{margin-top:10px;background:#132a37;color:#d1e6ef}.overlay.story p{max-width:475px;font-size:16px}.overlay.story>.small{display:none}
+#playtestMenu{margin-top:14px}#playtestMenu summary{color:var(--blue);cursor:pointer}#playtestMenu button{margin:8px 3px 0;padding:8px 12px;background:#172c3b;color:#dcecf5}
+#storyPortrait{width:clamp(96px,22vh,176px);height:auto;aspect-ratio:1;object-fit:cover;margin-top:12px;border:1px solid #78acc0;box-shadow:0 0 20px #71bfd526}
+.weapons .fire-key,#switchPrimary:not([hidden]){display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;line-height:1.3;text-align:left}
+.fire-key{margin:12px 0 0;color:#ebf7ff}
+.weapons kbd{order:0;margin:0;min-width:27px;padding:3px 7px;text-align:center;background:#091822;color:inherit;border-color:currentColor;font:bold 13px monospace}
+#switchPrimary{margin-top:8px;padding:8px}
+#switchPrimary:hover{background:#1a3343}
+#primaryMode,#disruptorChargeText{font-size:13px}
+#primaryMode{color:#d4e6f4}
+#disruptorChargeText{color:var(--accent)}
+@media(max-width:500px){.weapons .fire-key,#switchPrimary:not([hidden]){font-size:12px;gap:5px}.weapons kbd{padding:3px 4px}}
+#gameShell[data-boot] .panel{transition:opacity .32s,box-shadow .3s}
+#gameShell[data-boot="0"] .panel,
+#gameShell[data-boot="1"] .console .panel,
+#gameShell[data-boot="1"] .weapons,
+#gameShell[data-boot="2"] .weapons{opacity:.17}
+#gameShell.restored .weapons{border-color:#78f3bd;box-shadow:inset 0 0 30px #33ff9d25,0 0 18px #59ffaf28}
+#gameShell.restored #primaryLabel{color:#78f3bd}
+@media(prefers-reduced-motion:reduce){#gameShell[data-boot] .panel{transition:none}}
+#shieldStatus.shields-down{animation:shield-status-blink 1.1s steps(1,end) infinite}
+@keyframes shield-status-blink{50%{opacity:.18}}
+@media(prefers-reduced-motion:reduce){#shieldStatus.shields-down{animation:none}}
+</style></head><body><main id="gameShell">
+<header>
+  <div><div class="eyebrow">Halcyon Veil</div><h1>Starship Patrol</h1></div>
+  <div class="toolbar">
+    <button id="pause" type="button">Pause / resume</button>
+    <button id="fullscreen" type="button" aria-pressed="false">Fullscreen</button>
+  </div>
+  <p id="viewStatus" class="small view-status" role="status"></p>
+</header>
+<div class="layout"><section class="viewport"><canvas id="game" width="1000" height="950" tabindex="0" aria-label="Space combat playfield"></canvas><div class="overlay" id="overlay"><div class="eyebrow" id="label">Command briefing</div><img id="storyPortrait" width="512" height="512" alt="" hidden><h2 id="title">Take the conn.</h2><p id="message">Cross six deep-space regions and 24 hostile sectors. Reopen the Halcyon Veil evacuation corridor. Salvage a module or refit after every second blockade.</p><div class="choices" id="choices" hidden role="group" aria-label="Choose one sector upgrade"><button id="choice0"></button><button id="choice1"></button><button id="choice2"></button></div><button id="start">Begin patrol</button><button id="storySkip" hidden>Skip</button><button id="continue" hidden style="margin-top:12px">Continue from sector</button><button id="save" hidden style="margin-top:12px">Save sector checkpoint</button><button id="load" hidden style="margin-top:12px">Load patrol</button><details id="playtestMenu"><summary>Playtest shortcuts</summary><button type="button" id="testForward">Test forward phaser</button><button type="button" id="bajorkShortcut">Jump to Bajork’s fight</button><button type="button" data-playtest="sector4">Test from start of Sector 4</button><button type="button" data-playtest="magpie">Mini-boss: Magpie</button><button type="button" data-playtest="needle">Mini-boss: The Needle</button><button type="button" data-playtest="anvil">Mini-boss: Old Anvil</button><button type="button" data-playtest="asteroids">Asteroid field</button><button type="button" data-playtest="nebula">Nebula</button><button type="button" data-playtest="bajorkAlly">Bajork returns</button><button type="button" data-playtest="flock">Mini-boss: Hollow Flock</button><button type="button" data-playtest="rook">Mini-boss: Iron Rook</button><button type="button" data-playtest="echo">Mini-boss: The Echo</button><button type="button" data-playtest="sable">Boss: Sable (sector 20)</button><button type="button" data-playtest="core">Finale: Halcyon Core</button></details><p class="small" id="saveStatus" role="status" hidden></p><p class="small">Keyboard required. Hold Space to fire your primary weapon. Refits: click a card or press 1 / 2 / 3.</p></div></section>
+<aside class="flight-hud" aria-label="Ship and weapons">
+    <section class="panel systems">
+      <h2>Ship integrity</h2>
+      <div class="ship-scan" aria-hidden="true">
+        <div class="shield-rings"><span></span><span></span><span></span><span></span></div>
+        <canvas id="integrityScreen" width="200" height="400"></canvas>
+      </div>
+      <div class="ship-name">USS Reckoning</div>
+      <div class="readout"><span>Shields</span><span id="shieldText"></span></div>
+      <progress id="shield" max="100" value="100" aria-label="Shields"></progress>
+      <div class="readout" id="shieldStatusRow" hidden><span id="shieldStatus"></span></div>
+      <div class="readout"><span>Hull</span><span id="hullText"></span></div>
+      <progress id="hull" max="100" value="100" aria-label="Structural integrity"></progress>
+      <p class="small" id="status" role="status"></p>
+    </section>
+    <section class="panel weapons">
+      <h2>Primary weapon</h2>
+      <strong id="primaryLabel" class="offline" aria-live="polite">OFFLINE</strong>
+      <div class="readout"><span id="primaryMode"></span><span id="disruptorChargeText"></span></div>
+      <progress id="disruptorCharge" max="0.42" value="0.42" aria-label="Primary weapon cooldown" aria-describedby="disruptorChargeText"></progress>
+      <div class="fire-key"><kbd>Space</kbd> Hold to fire</div>
+      <button type="button" id="switchPrimary" hidden><kbd>T</kbd><span id="switchTarget">Switch to phaser</span></button>
+    </section>
+    <section class="panel specials" data-weapon="specials">
+      <h2>Secondary systems</h2>
+      <div class="readout" data-weapon="torpedo"><span>Photon torpedoes [E]</span><span id="torpedoText">3/3</span></div>
+      <progress data-weapon="torpedo" id="torpedo" max="3" value="3" aria-label="Photon torpedo magazine" aria-describedby="torpedoText"></progress>
+      <div class="readout" data-weapon="target"><span>Phaser Array [R]</span><span id="targetChargeText">READY</span></div>
+      <progress data-weapon="target" id="targetCharge" max="4" value="4" aria-label="Phaser Array recharge" aria-describedby="targetChargeText"></progress>
+      <div class="readout" data-weapon="barrage"><span>Phaser fan [V]</span><span id="barrageChargeText">READY</span></div>
+      <progress data-weapon="barrage" id="barrageCharge" max="10" value="10" aria-label="Phaser barrage recharge" aria-describedby="barrageChargeText"></progress>
+      <div class="readout" data-weapon="overload"><span>Weapons Overload [G]</span><span id="ultimateChargeText">0%</span></div>
+      <progress data-weapon="overload" id="ultimateCharge" max="80" value="0" aria-label="Weapons Overload charge" aria-describedby="ultimateChargeText"></progress>
+      <p class="small" id="arsenal"></p>
+
+    </section>
+</aside>
+<aside class="console" aria-label="Mission console">
+    <section class="panel route">
+      <h2>Patrol route</h2>
+      <p class="mission-goal" id="missionGoal">Rescue Convoy One</p>
+      <p class="mission-target" id="missionTarget">Target: Captain Bajork / Sector 4</p>
+      <p class="small" id="threat"></p>
+      <p class="mission-progress" id="missionProgress">0/6 civilian routes opened</p>
+      <div class="readout"><span>Sector</span><span id="sector">1 / 24</span></div>
+      <div class="readout"><span>Sector journey</span><span id="sectorDistance">0%</span></div>
+      <progress id="sectorProgress" max="100" value="0" aria-label="Current sector progress"></progress>
+      <div class="readout"><span>Entire mission</span><span id="distanceText">0%</span></div>
+      <progress id="distance" max="193100" value="0" aria-label="Mission progress"></progress>
+      <div class="readout"><span>Hostiles destroyed</span><span id="kills">0</span></div>
+    </section>
+  <div class="console-details">
+    <section class="panel" aria-label="Latest transmission">
+      <h2>COMM CHANNEL</h2>
+      <div id="commsSpeaker" class="comms-speaker">FLEET OPS</div>
+      <p id="commsMessage" class="small comms-copy">Six civilian convoys are trapped. Break the quarantine gates and open their escape routes.</p>
+    </section>
+    <section class="panel">
+      <h2>MISSION SETTINGS</h2>
+      <label for="difficulty">Difficulty</label>
+      <select id="difficulty">
+        <option value="easy">Easy / relaxed patrol</option>
+        <option value="medium" selected>Medium / standard patrol</option>
+        <option value="hard">Hard / timed reinforcements</option>
+        <option value="q">Q Thinks This Is Funny / extreme</option>
+      </select>
+
+      <label for="frameRate">Frame rate</label>
+      <select id="frameRate" aria-describedby="frameRateText">
+        <option value="standard" selected>60 FPS cap</option>
+        <option value="auto">Auto (up to 120 FPS)</option>
+      </select>
+      <p class="small" id="frameRateText" hidden>Measures browser timing during play.</p>
+    </section>
+    <section class="panel">
+      <h2>FLIGHT CONTROLS</h2>
+      <dl>
+        <dt>Close / advance</dt><dd>W / ↑</dd>
+        <dt>Back away</dt><dd>S / ↓</dd>
+        <dt>Strafe</dt><dd>A D / ← →</dd>
+        <dt>Fire primary</dt><dd>Hold Space</dd>
+        <dt data-weapon="primarySwitch">Switch primary</dt><dd data-weapon="primarySwitch">T</dd>
+        <dt data-weapon="torpedo">Photon torpedoes</dt><dd data-weapon="torpedo">E</dd>
+        <dt data-weapon="target">Phaser Array · 3 nearest</dt><dd data-weapon="target">R</dd>
+        <dt data-weapon="spread">Piercing spread</dt><dd data-weapon="spread">Q</dd><dt data-weapon="barrage">Phaser fan</dt><dd data-weapon="barrage">V</dd><dt data-weapon="quantum">Quantum torpedo</dt><dd data-weapon="quantum">F</dd><dt data-weapon="lance">Heavy phaser lance</dt><dd data-weapon="lance">X</dd>
+        <dt data-weapon="overload">Weapons Overload</dt><dd data-weapon="overload">G when charged</dd>
+        <dt>Dock at repair station</dt><dd>C</dd>
+        <dt>Pause / resume</dt><dd>P / Esc</dd>
+        <dt>Restart after defeat</dt><dd>R</dd>
+      </dl>
+      <p class="small fullscreen-help">In fullscreen, press P to pause or Esc to leave fullscreen.</p>
+    </section>
+    <section class="panel">
+      <h2>INSTALLED REFITS</h2>
+      <p class="small build" id="build">No refits installed. First refit: sector 4.</p>
+    </section>
+    <section class="panel">
+      <h2>AUDIO</h2>
+      <div class="audio-controls">
+        <button id="sound">Sound: ON</button>
+        <button id="music">Music: ON</button>
+        <button id="engine">Engine: ON</button>
+      </div>
+      <div class="small volume-control">
+        <label for="musicVolume">Music volume</label>
+        <input id="musicVolume" type="range" min="0" max="100" step="1" value="25">
+        <output id="musicLevel" for="musicVolume">25%</output>
+      </div>
+    </section>
+  </div>
+</aside></div>
+<footer>Unofficial fan-inspired prototype. Generated painted artwork and synthesized sound. Original Suno score: Beyond the Halcyon Veil (personal, non-commercial use).</footer></main><script src="graphics.js?v=bajork-combat-display-1"></script><script src="assets/phaser-array.js?v=texture-1"></script><script src="sound.js?v=dialogue-1"></script><script src="game.js?v=bajork-combat-display-1"></script></body></html>
