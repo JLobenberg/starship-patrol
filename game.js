@@ -675,8 +675,8 @@ function enableAudio(){
   soundOn=false;ui.sound.textContent='Sound unavailable';
   return;
  }
- // Only the local game folder may include the two optional recordings.
- if(!recordedMusic&&typeof location!=='undefined'&&location.protocol==='file:'&&typeof createRecordedPlaylist==='function'){
+ // Use the bundled recordings when present; the synthesized score is the fallback.
+ if(!recordedMusic&&typeof createRecordedPlaylist==='function'){
   recordedMusic=createRecordedPlaylist();
  }
 }
