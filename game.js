@@ -6,7 +6,7 @@ const weaponReadouts=document.querySelectorAll?.('[data-weapon]')??[];
 const W=1000,H=950,BASE_PY=595,SECTOR_LENGTH=8000,ROUTE=500+24*SECTOR_LENGTH+600,REFIT_INTERVAL=4,keys=new Set();
 let PY=BASE_PY;
 canvas.width=W;canvas.height=H;
-const SHIELD_DELAY=7,SHIELD_RATE=2,LOW_SHIELD=25,TARGET_RECHARGE=4;
+const SHIELD_DELAY=7,SHIELD_RATE=2,LOW_SHIELD=25,TARGET_RECHARGE=8;
 const BLOCKADE_ARENA_Y=35;
 const ULTIMATE_CHARGE_TIME=80,ULTIMATE_WINDUP=0.35,ULTIMATE_SALVO_GAP=0.8,ULTIMATE_SALVOS=3;
 const OVERLOAD_BEAM_ANGLES=[-0.42,-0.21,0,0.21,0.42],OVERLOAD_BEAM_INTERVAL=0.11;
@@ -685,7 +685,7 @@ function lowShields(){return shieldsOnline()&&state.player.shield/state.player.m
 function updateAlarm(){if(!lowShields()){state.alarmAt=0;return;}if(state.mode==='playing'&&state.time>=state.alarmAt){tone('alarm');state.alarmAt=state.time+1.6;}}
 const storyCards={
  'weapon-torpedo':['Photon torpedoes','Engineering / New weapon','“Captain, we have more weapon systems back online. Our photon torpedo launchers are now operational. Press E to fire. You have three in the tube and they reload one at a time, so save them for the tough ones or a tight cluster.”'],
- 'weapon-target':['Phaser Array','Engineering / New weapon','“Captain, the Phaser Array is online. Press R to lock onto the three enemies closest to your ship. The array tracks and hits each one in turn. Ready again in four seconds.”'],
+ 'weapon-target':['Phaser Array','Engineering / New weapon','“Captain, the Phaser Array is online. Press R to lock onto the three enemies closest to your ship. The array tracks and hits each one in turn. Ready again in eight seconds.”'],
  'weapon-barrage':['Phaser fan','Engineering / New weapon','“Captain, we have more weapon systems back online. Our phaser fan is now operational. Press V to sweep the whole field three times. Use it when they crowd you. It takes ten seconds to recharge.”'],
  'weapon-spread':['Piercing spread','Engineering / New weapon','“Captain, we have more weapon systems back online. Our piercing spread is now operational. Press Q for seven heavy pulses that pass through every ship in their path. Line them up.”'],
  'weapon-overload':['Weapons Overload','Engineering / New weapon','“Captain, we have more weapon systems back online. Our Weapons Overload is now operational. It is charged now. Press G to unleash everything at once. After that it recharges while you fight.”'],
@@ -1952,8 +1952,8 @@ ui.switchPrimary.addEventListener?.('click',()=>{
 function forwardPhaserSelected(){return rebuildStage()>=4&&state.player.forwardPhaser===true;}
 const FORWARD_CHARGE=0.1,FORWARD_BOW=58,FORWARD_DURATION=0.6,FORWARD_CYCLE=1.25;
 const FORWARD_ARC=8*Math.PI/180,FORWARD_TURN_RATE=24*Math.PI/180;
-// Six pulses per discharge. Scale the 40-point total with the player's refits.
-const FORWARD_PULSES=[4,5,6,7,8,10];
+// Six pulses per discharge. Scale the 80-point total with the player's refits.
+const FORWARD_PULSES=[8,10,12,14,16,20];
 function updateForwardBeam(){
  const beam=state.forwardBeam;
  if(!beam)return;
