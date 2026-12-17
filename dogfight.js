@@ -13,18 +13,20 @@ const dogfightMode = (() => {
  // Star Trek weapon systems. All of them can fire in any direction.
  // type: beam (instant), bolt (flies), buff (protects your own ship).
  const WEAPONS={
-  phasers:{name:'Phaser array',type:'beam',color:'#ff9b42',cooldown:1.1,damage:57,shield:1.3,hull:0.8,range:560},
-  heavyPhasers:{name:'Type XII phasers',type:'beam',color:'#ffad4d',cooldown:1.4,damage:84,shield:1.3,hull:0.8,range:620},
-  phaserStrip:{name:'Phaser strip',type:'beam',color:'#ff9b42',cooldown:1.3,damage:39,shield:1.4,hull:0.7,range:420},
-  lance:{name:'Phaser lance',type:'beam',color:'#ffd27a',cooldown:10,damage:260,shield:1,hull:1.2,range:950,width:16,pierce:true},
-  tractor:{name:'Tractor beam',type:'beam',color:'#7fc8ff',cooldown:8,damage:18,shield:1,hull:1,range:520,slow:4},
-  pulse:{name:'Pulse phasers',type:'bolt',color:'#ffa23c',cooldown:0.55,damage:9,shield:1.1,hull:1,speed:860,life:0.7,r:6,count:1,burst:4,twin:16,look:'glow',size:12},
-  photon:{name:'Photon torpedoes',type:'bolt',color:'#ff664b',cooldown:2.3,damage:45,shield:0.6,hull:1.6,speed:520,life:2.2,r:9,count:2,spread:0.09},
-  salvo:{name:'Photon salvo',type:'bolt',color:'#ff664b',cooldown:3,damage:40,shield:0.6,hull:1.6,speed:520,life:2.3,r:9,count:3,spread:0.11},
-  broadside:{name:'Torpedo broadside',type:'bolt',color:'#ff664b',cooldown:4.2,damage:36,shield:0.6,hull:1.6,speed:480,life:2.4,r:9,count:6,spread:0.13},
-  quantum:{name:'Quantum torpedo',type:'bolt',color:'#9cddff',cooldown:6,damage:150,shield:0.8,hull:1.5,speed:460,life:3.2,r:13,count:1},
-  transphasic:{name:'Transphasic torpedo',type:'bolt',color:'#c9a2ff',cooldown:9,damage:145,shield:1,hull:1.3,speed:430,life:3.2,r:13,count:1,bypass:0.6,look:'glow',size:30},
-  tricobalt:{name:'Tricobalt device',type:'bolt',color:'#ffd166',cooldown:10,damage:180,shield:1,hull:1.3,speed:300,life:3.6,r:16,count:1,splash:240,look:'glow',size:38},
+  // Every ship's main gun: hold Space or the right button.
+  cannon:{name:'Main gun',type:'bolt',color:'#ffc15e',cooldown:0.16,damage:9,shield:1.1,hull:1,speed:900,life:0.75,r:6,count:1,twin:14,look:'glow',size:9},
+  phasers:{name:'Phaser array',type:'beam',color:'#ff9b42',cooldown:0.55,damage:57,shield:1.3,hull:0.8,range:560},
+  heavyPhasers:{name:'Type XII phasers',type:'beam',color:'#ffad4d',cooldown:0.75,damage:84,shield:1.3,hull:0.8,range:620},
+  phaserStrip:{name:'Phaser strip',type:'beam',color:'#ff9b42',cooldown:0.6,damage:39,shield:1.4,hull:0.7,range:420},
+  lance:{name:'Phaser lance',type:'beam',color:'#ffd27a',cooldown:6,damage:260,shield:1,hull:1.2,range:950,width:16,pierce:true},
+  tractor:{name:'Tractor beam',type:'beam',color:'#7fc8ff',cooldown:5,damage:18,shield:1,hull:1,range:520,slow:4},
+  pulse:{name:'Pulse phasers',type:'bolt',color:'#ffa23c',cooldown:0.4,damage:9,shield:1.1,hull:1,speed:860,life:0.7,r:6,count:1,burst:4,twin:16,look:'glow',size:12},
+  photon:{name:'Photon torpedoes',type:'bolt',color:'#ff664b',cooldown:0.9,damage:45,shield:0.6,hull:1.6,speed:520,life:2.2,r:9,count:2,spread:0.09},
+  salvo:{name:'Photon salvo',type:'bolt',color:'#ff664b',cooldown:1.3,damage:40,shield:0.6,hull:1.6,speed:520,life:2.3,r:9,count:3,spread:0.11},
+  broadside:{name:'Torpedo broadside',type:'bolt',color:'#ff664b',cooldown:2,damage:36,shield:0.6,hull:1.6,speed:480,life:2.4,r:9,count:6,spread:0.13},
+  quantum:{name:'Quantum torpedo',type:'bolt',color:'#9cddff',cooldown:2.8,damage:150,shield:0.8,hull:1.5,speed:460,life:3.2,r:13,count:1},
+  transphasic:{name:'Transphasic torpedo',type:'bolt',color:'#c9a2ff',cooldown:4,damage:145,shield:1,hull:1.3,speed:430,life:3.2,r:13,count:1,bypass:0.6,look:'glow',size:30},
+  tricobalt:{name:'Tricobalt device',type:'bolt',color:'#ffd166',cooldown:4.5,damage:180,shield:1,hull:1.3,speed:300,life:3.6,r:16,count:1,splash:240,look:'glow',size:38},
   ablative:{name:'Ablative armor',type:'buff',color:'#c7d2dc',cooldown:18,seconds:5,cut:0.7},
   reinforce:{name:'Shield reinforcement',type:'buff',color:'#6cc8ff',cooldown:20,restore:0.3}
  };
@@ -68,7 +70,8 @@ const dogfightMode = (() => {
    apply:(run,part)=>{const p=state.player;p.hull=Math.min(p.maxHull,p.hull+p.maxHull*part);}}
  };
 
- const mouse={x:750,y:712,left:false};
+ const mouse={x:750,y:712,left:false,right:false};
+ const held=new Set();
  const sprites=new Map();
  const arrowArt=typeof Image==='function'?new Image():null;
  if(arrowArt)arrowArt.src='assets/player-flagship.png';
@@ -79,7 +82,7 @@ const dogfightMode = (() => {
   const gap=Math.atan2(Math.sin(to-from),Math.cos(to-from));
   return from+clamp(gap,-step,step);
  };
- const releaseControls=()=>{mouse.left=false;};
+ const releaseControls=()=>{mouse.left=false;mouse.right=false;held.clear();};
 
  // ---- Federation ship art, built from the painted originals ----
 
@@ -186,7 +189,7 @@ const dogfightMode = (() => {
   Object.assign(state.player,{hull:ship.hull,maxHull:ship.hull,shield:ship.shield,maxShield:ship.shield,lastHit:-10,impacts:[]});
   state.dogfight={
    ship:id,x:WORLD_W/2,y:WORLD_H*0.72,vx:0,vy:0,ax:0,ay:0,heading:-Math.PI/2,target:null,
-   weapon:'KeyQ',ready:{KeyQ:0,KeyW:0,KeyE:0,KeyR:0},
+   weapon:'KeyQ',ready:{KeyQ:0,KeyW:0,KeyE:0,KeyR:0,cannon:0},
    wave:0,cleared:0,score:0,best:bestScore(),nextWaveAt:1.2,foes:[],shots:[],beams:[],charges:[],blasts:[],loot:[],gear:{},
    mods:{phaser:1,torpedo:1,cool:1,armor:0,speed:1},destroyed:0,camX:0,camY:0
   };
@@ -406,7 +409,8 @@ const dogfightMode = (() => {
 
  function launchBolts(run,id,weapon){
   const angle=aimAngle(run),origin=emitter(run,angle);
-  const boost=id==='pulse'?run.mods.phaser:run.mods.torpedo;
+  const rapid=id==='pulse'||id==='cannon';
+  const boost=rapid?run.mods.phaser:run.mods.torpedo;
   const side=Math.round(state.time/weapon.cooldown)%2?1:-1,shift=(weapon.twin??0)*side;
   // A burst is a short string of bolts, one behind the other, from alternating emitters.
   // Otherwise the shots fan out side by side.
@@ -421,10 +425,10 @@ const dogfightMode = (() => {
     vx:Math.cos(heading)*weapon.speed,vy:Math.sin(heading)*weapon.speed,
     damage:weapon.damage*boost,shield:weapon.shield,hull:weapon.hull,
     life:weapon.life,r:weapon.r,bypass:weapon.bypass,splash:weapon.splash,
-    look:weapon.look,size:weapon.size,color:weapon.color
+    look:weapon.look,size:weapon.size,color:weapon.color,rapid
    });
   }
-  tone(id==='pulse'?'playerDisruptor':['quantum','transphasic','tricobalt'].includes(id)?'quantum':'torpedo');
+  tone(rapid?'playerDisruptor':['quantum','transphasic','tricobalt'].includes(id)?'quantum':'torpedo');
  }
 
  function fire(run){
@@ -435,6 +439,19 @@ const dogfightMode = (() => {
   else if(weapon.type==='bolt')launchBolts(run,id,weapon);
   // The array lights before a beam fires; the lance takes longer to build.
   else run.charges.push({id,start:state.time,until:state.time+(weapon.pierce?0.45:0.14)});
+ }
+
+ // Holding a key keeps that weapon firing as soon as it is ready. Defences
+ // are left to a fresh press so they are not wasted.
+ function autoFire(run){
+  KEYS.forEach((code,i)=>{
+   if(!held.has(code)||WEAPONS[SHIPS[run.ship].guns[i]].type==='buff')return;
+   run.weapon=code;fire(run);
+  });
+  if((held.has('Space')||mouse.right)&&state.time>=run.ready.cannon){
+   run.ready.cannon=state.time+WEAPONS.cannon.cooldown*run.mods.cool;
+   launchBolts(run,'cannon',WEAPONS.cannon);
+  }
  }
 
  function strike(target,amount,shieldRate,hullRate){
@@ -568,7 +585,7 @@ const dogfightMode = (() => {
      hitFoe(run,foe,s.damage,s,s.x,s.y);
      for(const other of near)hitFoe(run,other,s.damage*0.5,s,other.x,other.y);
      if(s.splash)run.blasts.push({x:s.x,y:s.y,age:0});
-     if(s.size!==12)tone('torpedoImpact');
+     if(!s.rapid)tone('torpedoImpact');
     }
    }
    if(state.mode!=='playing')break;
@@ -607,6 +624,7 @@ const dogfightMode = (() => {
   state.time+=dt;
   flyPlayer(run,dt);
   followCamera(run);
+  autoFire(run);
   collectLoot(run,dt);
   for(const charge of run.charges)if(state.time>=charge.until){charge.done=true;discharge(run,charge);}
   run.charges=run.charges.filter(charge=>!charge.done);
@@ -816,6 +834,8 @@ const dogfightMode = (() => {
   ctx.textAlign='left';ctx.font='12px monospace';
   Object.entries(run.gear).forEach(([kind,level],i)=>{ctx.fillStyle=LOOT[kind].color;ctx.fillText(`${LOOT[kind].name} x${level}`,24,98+i*17);});
   paintStatusBars();
+  ctx.textAlign='center';ctx.fillStyle='#9db6c4';ctx.font='bold 11px monospace';
+  ctx.fillText('HOLD SPACE OR RIGHT CLICK: MAIN GUN',W/2,H-110);
   ctx.restore();
  }
 
@@ -843,17 +863,19 @@ const dogfightMode = (() => {
   missionUI.missionProgress.textContent=`Score ${run.score.toLocaleString()} · Best ${Math.max(run.best,run.score).toLocaleString()}`;
   missionUI.commsSpeaker.textContent='HELM';
   missionUI.commsMessage.textContent='Clear the wave to patch hull and shields. Every fifth wave brings a Borg cube.';
-  ui.build.textContent=SHIPS[run.ship].guns.map((id,i)=>`${KEYS[i].slice(-1)} ${WEAPONS[id].name}`).join(' · ');
+  ui.build.textContent='Space Main gun · '+SHIPS[run.ship].guns.map((id,i)=>`${KEYS[i].slice(-1)} ${WEAPONS[id].name}`).join(' · ');
   ui.threat.textContent=`${run.foes.length} hostiles`;
  }
 
  // ---- Controls ----
 
- // Each press of Q, W, E or R fires that weapon at the mouse pointer.
+ // Press or hold Q, W, E or R to fire at the pointer; hold Space for the main gun.
  function key(event){
-  if(!KEYS.includes(event.code))return;
+  if(event.code!=='Space'&&!KEYS.includes(event.code))return;
   event.preventDefault();
   if(event.repeat)return;
+  held.add(event.code);
+  if(event.code==='Space')return;
   state.dogfight.weapon=event.code;
   fire(state.dogfight);
  }
@@ -874,12 +896,15 @@ const dogfightMode = (() => {
    // Act at once: a quick click can be released before the next frame.
    const run=state.dogfight;
    if(event.button===0){mouse.left=true;run.target={x:run.camX+mouse.x,y:run.camY+mouse.y};}
+   if(event.button===2)mouse.right=true;
   });
   canvas.addEventListener('contextmenu',event=>{if(state.dogfight)event.preventDefault();});
   window.addEventListener('mousemove',track);
   window.addEventListener('mouseup',event=>{
    if(event.button===0)mouse.left=false;
+   if(event.button===2)mouse.right=false;
   });
+  window.addEventListener('keyup',event=>held.delete(event.code));
   window.addEventListener('blur',releaseControls);
 
  }

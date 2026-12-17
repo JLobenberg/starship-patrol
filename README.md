@@ -146,7 +146,8 @@ Repair stations appear in safe transit after sectors 2, 6, 10, 14, 18, and 22. A
 Pick **Battle Arena** in the game-mode selector, then choose one of five Federation ships. It is Arcade flown in all directions: the same waves, enemy hit points and scoring in a large open arena, with a Borg cube every fifth wave.
 
 - Left click: fly to that point, speeding up and braking. Hold to keep flying toward the cursor.
-- Point with the mouse and press Q, W, E or R: each press fires that weapon at the pointer, in any direction.
+- Hold Space or the right mouse button: main gun, at the pointer, in any direction.
+- Press or hold Q, W, E or R to fire that weapon. Held attack weapons fire again as soon as they recharge.
 - Phasers strip shields and torpedoes break hulls. Armor reduces hull damage. As in Arcade, shields recharge seven seconds after the last hit.
 
 | Ship | Class | Q | W | E | R |
