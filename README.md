@@ -37,7 +37,7 @@ Open index.html in a desktop browser with the JavaScript files and assets folder
 | Hold Space | Fire the selected primary weapon |
 | T | Switch between disruptor bursts and a single straight-ahead phaser once full bursts come online |
 | E | Photon torpedoes, restored in sector 1, 8 seconds into patrol 5. Tap twice or hold to fire both loaded rounds. |
-| R during combat | Lock the three nearest visible enemies, then fire once at each in succession, 0.24s apart. No repeats; invalidated targets are skipped. With no eligible enemies, hit an exposed blockade once. The HUD shows the 4-second recharge. |
+| R during combat | Lock the three nearest visible enemies, then fire once at each in succession, 0.24s apart. No repeats; invalidated targets are skipped. With no eligible enemies, hit an exposed blockade once. The HUD shows the 8-second recharge. |
 | Q | Piercing spread, online from sector 8 |
 | F | Quantum torpedo, online from sector 12 |
 | V | Phaser fan, online from sector 6. Tap for three wide phaser sweeps. |
@@ -84,14 +84,14 @@ Weapons come online automatically on a fixed schedule. Engineering announces eac
 | Online from | Key | Effect | Cooldown |
 | --- | --- | --- | --- |
 | Sector 1 (patrol 5) | E | Photon torpedoes, three-round magazine | 3s reload per round |
-| Sector 2 (patrol 2) | R | Phaser Array automatically locks onto the three nearest enemies | 4s |
+| Sector 2 (patrol 2) | R | Phaser Array automatically locks onto the three nearest enemies | 8s |
 | Sector 6 | V | Phaser fan, three wide sweeps | 10s |
 | Sector 8 | Q | Seven piercing phaser pulses | 5s |
 | Sector 10 | G | Weapons Overload, charged at unlock | 80s charge |
 | Sector 12 | F | 150-damage quantum torpedo, plus photon-tuning bonuses | 8s |
 | Sector 15 | X | Heavy beam that pierces aligned enemies | 10s |
 
-The forward phaser charges along the saucer rim for 0.1 seconds, fires straight ahead and follows the first ship struck within an 8° arc either side of center, turning at up to 24° per second. Maintain contact for six increasing pulses (4, 5, 6, 7, 8, 10 base damage). Breaking contact resets the ramp. The beam lasts 0.6 seconds and cycles every 0.8 seconds.
+The forward phaser charges along the saucer rim for 0.1 seconds, fires straight ahead and follows the first ship struck within an 8° arc either side of center, turning at up to 24° per second. Maintain contact for six increasing pulses (8, 10, 12, 14, 16, 20 base damage). Breaking contact resets the ramp. The beam lasts 0.6 seconds and cycles every 1.25 seconds.
 
 The primary disruptor fires five quick bolts per burst once fully calibrated. Tap Space for one burst or hold Space to start a burst every 0.72 seconds. The bolts are spaced 0.075 seconds apart. The HUD shows the 0.42-second recovery after the last bolt. R fires independently. V sweeps 11 instant beams from left to right three times over 0.66 seconds. It keeps the previous firing lanes and total damage budget. The HUD tracks the current sweep and the 10-second recharge after the last beam.
 
