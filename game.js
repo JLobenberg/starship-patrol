@@ -2468,6 +2468,17 @@ function moveScout(e,dt,guard){
  const descent=aerobatics&&e.y>=65?205:e.speed;
  e.y=Math.max(guard,e.y+Math.max(-200*dt,Math.min(descent*dt,dy)));
 }
+// A looping wander added to each patrol ship's flight line, so none of them parks.
+// It eases in after arrival. Large ships roam less.
+function roam(e,at=state.time){
+ const age=at-e.arrival,ease=e.speed>0?Math.max(0,Math.min(1,(age-0.8)/1.6)):0;
+ // Fighters share one path so their formation holds.
+ const phase=e.type==='fighter'?0:(e.base*0.013+e.r*0.07)%(Math.PI*2),large=e.r>50;
+ return {
+  x:ease*(large?90:165)*(0.75*Math.sin(age*1.15+phase)+0.25*Math.sin(age*2.6+phase*3)),
+  y:ease*(large?35:80)*Math.sin(age*1.7+phase*2)
+ };
+}
 function moveAttackRun(e,dt,advance,forward){
  const role=patrolRoles[e.type],now=state.time;
  const side=e.base<W/2?1:-1,pass=e.passes||0;
@@ -2477,14 +2488,17 @@ function moveAttackRun(e,dt,advance,forward){
  if(e.type==='cruiser'){
   // A wide, slow pass continues as the guns charge and fire.
   const lane=Math.max(160,Math.min(W-160,e.base));
-  const targetX=lane+94*Math.sin((now-e.arrival)*0.41);
-  e.x+=Math.max(-42*dt,Math.min(42*dt,(targetX-e.x)*(1-Math.exp(-4*dt))));
-  e.y=Math.max(guard,e.y+Math.max(-35*dt,Math.min((e.speed+(forward?45:0))*dt,role.line-e.y)));
+  const targetX=lane+150*Math.sin((now-e.arrival)*0.6);
+  e.x+=Math.max(-80*dt,Math.min(80*dt,(targetX-e.x)*(1-Math.exp(-4*dt))));
+  e.y=Math.max(guard,e.y+Math.max(-35*dt,Math.min((e.speed+(forward?45:0))*dt,role.line+roam(e).y-e.y)));
   return;
  }
  const hold=e.attackAim||e.crossfire||e.secondaryCharge||
   (e.type==='lancer'&&state.beams.some(b=>b.owner===e&&!b.fired));
- if(hold){e.y=Math.max(guard,e.y);return;}
+ if(hold){
+  if(e.attackAim)e.x+=(roam(e).x-roam(e,now-dt).x)*0.6;
+  e.y=Math.max(guard,e.y);return;
+ }
  let x=e.base,y=role.line;
  switch(e.type){
   case 'fighter':
@@ -2506,7 +2520,8 @@ function moveAttackRun(e,dt,advance,forward){
    break;
  }
  if(retreat&&e.type!=='lancer')y=Math.min(y,e.fallbackY);
- const step=role.speed*dt;
+ const wander=roam(e);x+=wander.x;y+=wander.y;
+ const step=Math.max(role.speed,150)*dt;
  e.x+=Math.max(-step,Math.min(step,x-e.x));
  const runSpeed=pass?Math.max(e.speed,role.speed):e.speed;
  const climb=(runSpeed+(forward?45:0))*dt+(state.gate?advance:0);
@@ -2552,6 +2567,8 @@ function movePatrolShip(e,dt){
   e.x=e.base+side*132*Math.sin(phase);
   targetY=245-70*Math.cos(phase);
  }
+ const wander=roam(e);
+ e.x+=(wander.x-roam(e,state.time-dt).x)*(e.volleyCharge?0.4:1);targetY+=wander.y;
  if(state.gate)targetY=Math.max(targetY,gateY()+e.r+55);
  e.y+=Math.max(-e.speed*dt,Math.min(e.speed*dt,targetY-e.y));
 }
@@ -2707,15 +2724,20 @@ function update(dt,syncHud=true){
    movePatrolShip(e,dt);
   }else{
    const guardLine=state.gate?gateY()+e.r+55:-Infinity,cruiseY=e.type==='cube'?150:e.type==='swarm'||e.type==='sphere'?155+(Math.floor(e.base)%4)*40:230;
+   const wander=e.type==='bajork'||Object.hasOwn(MINIBOSSES,e.type)?{x:0,y:0}:roam(e),lineY=cruiseY+wander.y;
    // Final defenders stay on the player's side of the anchored forcefield.
-   e.y=Math.max(guardLine,Math.min(Math.max(cruiseY,guardLine),e.y+(e.speed+(forward?45:0))*dt+(state.gate?advance:0)));
+   e.y=Math.max(guardLine,Math.min(Math.max(lineY,guardLine),e.y+(e.speed+(forward?45:0))*dt+(state.gate?advance:0)));
    if(e.type==='swarm'||e.type==='sphere')e.x=e.base+Math.sin(state.time*(e.type==='swarm'?2.2:1.35)+e.base)*(e.type==='swarm'?155:105);
    else if(e.type==='skirmisher'){
     const edge=e.base<W/2?0.12*W:0.88*W;
     const sweep=(1-Math.cos((state.time-e.arrival)*0.9))/2;
     e.x=edge+(W-2*edge)*sweep;
    }
-   else if(!e.volleyCharge||!e.weave)e.x=e.base+Math.sin(e.weave?(state.time-e.arrival)*0.85:state.time*0.35+e.base)*(e.weave??28);
+   else if(!e.volleyCharge||!e.weave){
+    const target=e.base+Math.sin(e.weave?(state.time-e.arrival)*0.85:state.time*0.35+e.base)*(e.weave??28)+wander.x;
+    // Ease across, so resuming after a volley never jumps.
+    e.x+=Math.max(-260*dt,Math.min(260*dt,target-e.x));
+   }
   }
   if(Object.hasOwn(MINIBOSSES,e.type))updateMiniBoss(e,dt);
   if(barrier)e.y=Math.min(e.y,barrier.y-e.r-6);
