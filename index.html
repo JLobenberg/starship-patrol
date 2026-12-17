@@ -126,6 +126,7 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
 #shieldStatus.shields-down{animation:shield-status-blink 1.1s steps(1,end) infinite}
 @keyframes shield-status-blink{50%{opacity:.18}}
 @media(prefers-reduced-motion:reduce){#shieldStatus.shields-down{animation:none}}
+#soundtrackStatus:empty{display:none}
 </style></head><body><main id="gameShell">
 <header>
   <div><div class="eyebrow">Halcyon Veil</div><h1>Starship Patrol</h1></div>
@@ -238,7 +239,10 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
         <button id="sound">Sound: ON</button>
         <button id="music">Music: ON</button>
         <button id="engine">Engine: ON</button>
+        <button type="button" id="loadSoundtrack">Load local soundtrack</button>
+        <input type="file" id="soundtrackFiles" accept="audio/*,.mp3,.wav,.m4a,.ogg" multiple hidden>
       </div>
+      <p class="small" id="soundtrackStatus" role="status"></p>
       <div class="small volume-control">
         <label for="musicVolume">Music volume</label>
         <input id="musicVolume" type="range" min="0" max="100" step="1" value="25">
@@ -247,4 +251,4 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
     </section>
   </div>
 </aside></div>
-<footer>Unofficial fan-inspired prototype. Generated painted artwork and synthesized sound. Original Suno score: Beyond the Halcyon Veil (personal, non-commercial use).</footer></main><script src="graphics.js?v=bajork-combat-display-1"></script><script src="assets/phaser-array.js?v=texture-1"></script><script src="sound.js?v=dialogue-1"></script><script src="game.js?v=bajork-combat-display-1"></script></body></html>
+<footer>Unofficial fan-inspired prototype. Generated painted artwork and synthesized sound. Original Suno score: Beyond the Halcyon Veil (personal, non-commercial use).</footer></main><script src="graphics.js?v=bajork-combat-display-1"></script><script src="assets/phaser-array.js?v=texture-1"></script><script src="sound.js?v=web-audio-1"></script><script src="game.js?v=web-audio-1"></script></body></html>

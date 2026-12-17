@@ -1,14 +1,14 @@
 'use strict';
 const GENERATED_TRACKS=['assets/halcyon-veil-a.mp3','assets/halcyon-veil-b.mp3'];
-function createRecordedPlaylist(){
+function createRecordedPlaylist(tracks=GENERATED_TRACKS){
  const player=new Audio();player.preload='auto';player.volume=0.25;
  const playlist={player,index:0,requested:false,failed:false,errors:0,
   update(enabled,critical,volume=0.25){if(!enabled){this.pause();return;}player.volume+=((critical?volume*0.48:volume)-player.volume)*0.08;if(!this.requested&&!this.failed){this.requested=true;player.play().catch(()=>{this.requested=false;});}},
   pause(){player.pause();this.requested=false;}
  };
- player.src=GENERATED_TRACKS[0];
- player.addEventListener('ended',()=>{playlist.index=(playlist.index+1)%GENERATED_TRACKS.length;player.src=GENERATED_TRACKS[playlist.index];if(playlist.requested)player.play().catch(()=>{playlist.requested=false;});});
- player.addEventListener('error',()=>{if(++playlist.errors>=GENERATED_TRACKS.length){playlist.failed=true;playlist.pause();return;}playlist.index=(playlist.index+1)%GENERATED_TRACKS.length;player.src=GENERATED_TRACKS[playlist.index];});
+ player.src=tracks[0];
+ player.addEventListener('ended',()=>{playlist.index=(playlist.index+1)%tracks.length;player.src=tracks[playlist.index];if(playlist.requested)player.play().catch(()=>{playlist.requested=false;});});
+ player.addEventListener('error',()=>{if(++playlist.errors>=tracks.length){playlist.failed=true;playlist.pause();return;}playlist.index=(playlist.index+1)%tracks.length;player.src=tracks[playlist.index];});
  return playlist;
 }
 function createSoundstage(a){
@@ -352,23 +352,21 @@ const dialogueClips=new Set([
 ]);
 
 function createDialoguePlayer(){
- let clip=null;
+ const clip=new Audio();
+ clip.volume=0.82;
+ let active=false;
  return {
   play(id){
    if(!dialogueClips.has(id))return;
-   this.stop();
-   clip=new Audio('assets/dialogue/'+id+'.wav');
-   clip.volume=0.82;
+   clip.pause();
+   clip.src='assets/dialogue/'+id+'.wav';
+   active=true;
    clip.play().catch(()=>{});
   },
-  stop(){
-   if(!clip)return;
-   clip.pause();
-   clip=null;
-  },
-  pause(){clip?.pause();},
+  stop(){active=false;clip.pause();},
+  pause(){clip.pause();},
   resume(){
-   if(clip&&!clip.ended)clip.play().catch(()=>{});
+   if(active&&!clip.ended)clip.play().catch(()=>{});
   }
  };
 }

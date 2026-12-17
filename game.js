@@ -664,7 +664,22 @@ const upgrades={
 };
 function fresh(difficulty='medium'){return{mode:'briefing',difficulty:Object.hasOwn(difficulties,difficulty)?difficulty:'medium',distance:0,time:0,player:{x:400,shield:100,maxShield:100,hull:100,maxHull:100,recharge:SHIELD_RATE,phaserDamage:5,torpedoDamage:65,photonSplashBonus:0,torpedoReload:3,damageFactor:1,lastHit:-10,disruptorReadyAt:0,disruptorFlash:0,torpedoAmmo:TORPEDO_CAPACITY,torpedoRecharge:0,torpedoDelay:0,torpedoQueued:0,ultimateCharge:0,flash:0,impacts:[]},enemies:[],shots:[],pickups:[],particles:[],kills:0,next:0,supply:1400,quietUntil:0,hadEnemies:false,alarmAt:0,musicStep:0,musicNext:0,offers:[],upgrades:[],sectorStarted:0,reinforcements:0,beams:[],gate:null,journey:null,pendingRefit:false,disruptorBurst:null,horde:null,crossfire:[],nextCrossfireAt:Infinity,impactSoundAt:0};}
 state=fresh();
-function enableAudio(){try{audio??=new(window.AudioContext||window.webkitAudioContext)();if(!soundstage&&typeof createSoundstage==='function')soundstage=createSoundstage(audio);if(!recordedMusic&&typeof createRecordedPlaylist==='function')recordedMusic=createRecordedPlaylist();soundstage?.setMusicVolume(musicVolume);soundstage?.setMuted(!soundOn);audio.resume().catch(()=>{});}catch{soundOn=false;ui.sound.textContent='Sound unavailable';}}
+function enableAudio(){
+ try{
+  audio??=new(window.AudioContext||window.webkitAudioContext)();
+  if(!soundstage&&typeof createSoundstage==='function')soundstage=createSoundstage(audio);
+  soundstage?.setMusicVolume(musicVolume);
+  soundstage?.setMuted(!soundOn);
+  audio.resume().catch(()=>{});
+ }catch{
+  soundOn=false;ui.sound.textContent='Sound unavailable';
+  return;
+ }
+ // Only the local game folder may include the two optional recordings.
+ if(!recordedMusic&&typeof location!=='undefined'&&location.protocol==='file:'&&typeof createRecordedPlaylist==='function'){
+  recordedMusic=createRecordedPlaylist();
+ }
+}
 function tone(kind){if(!audio||!soundOn)return;if(soundstage)soundstage.play(kind);}
 function lowShields(){return shieldsOnline()&&state.player.shield/state.player.maxShield*100<LOW_SHIELD&&state.player.hull>0;}
 function updateAlarm(){if(!lowShields()){state.alarmAt=0;return;}if(state.mode==='playing'&&state.time>=state.alarmAt){tone('alarm');state.alarmAt=state.time+1.6;}}
@@ -1080,7 +1095,7 @@ function chooseUpgrade(index){
  canvas.focus({preventScroll:true});updateAlarm();hud();tone('refitInstall');requestGameFrame();if(state.next===4)showStory('chapter-1');return true;
 }
 for(let i=0;i<3;i++)ui[`choice${i}`].onclick=()=>chooseUpgrade(i);
-function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();stopMusic();keys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest)||(!state.journey&&!state.gate&&!encounters[state.next]);if(!ui.save.hidden)showSaveStatus(state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}else if(state.mode==='paused'){state.mode='playing';if(soundOn)dialoguePlayer?.resume();ui.overlay.hidden=true;canvas.focus({preventScroll:true});requestGameFrame();}}
+function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();stopMusic();keys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest)||(!state.journey&&!state.gate&&!encounters[state.next]);if(!ui.save.hidden)showSaveStatus(state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});requestGameFrame();}}
 ui.storySkip.onclick=dismissStory;
 ui.start.onclick=()=>{if(state.mode==='story'){dismissStory();return;}if(state.mode==='upgrade')return;state.mode==='paused'?pause():start();ui.start.blur();};
 ui.pause.onclick=()=>{pause();ui.pause.blur();};
@@ -1116,6 +1131,30 @@ if(window.patrolDesktop){
 }
 ui.sound.onclick=()=>{soundOn=!soundOn;if(soundOn)enableAudio();else{dialoguePlayer?.stop();stopMusic();}soundstage?.setMuted(!soundOn);syncAmbushSiren();ui.sound.textContent=`Sound: ${soundOn?'ON':'OFF'}`;ui.sound.blur();};
 ui.music.onclick=()=>{musicOn=!musicOn;if(musicOn)enableAudio();else stopMusic();ui.music.textContent=`Music: ${musicOn?'ON':'OFF'}`;ui.music.blur();};
+let localSoundtrackUrls=[];
+const soundtrackInput=document.getElementById('soundtrackFiles');
+document.getElementById('loadSoundtrack').onclick=()=>soundtrackInput.click();
+soundtrackInput.onchange=()=>{
+ const tracks=Array.from(soundtrackInput.files);
+ if(!tracks.length)return;
+ soundtrackInput.value='';
+ stopMusic();
+ for(const url of localSoundtrackUrls)URL.revokeObjectURL(url);
+ localSoundtrackUrls=tracks.map(file=>URL.createObjectURL(file));
+ recordedMusic=createRecordedPlaylist(localSoundtrackUrls);
+ enableAudio();
+ if(soundOn&&musicOn&&(state.mode==='playing'||popupOpen())){
+  recordedMusic.update(true,state.mode==='playing'&&lowShields(),musicVolume*(popupOpen()?POPUP_MUSIC_LEVEL:1));
+ }
+ recordSoundtrackStatus();
+};
+function recordSoundtrackStatus(){
+ const status=document.getElementById('soundtrackStatus');
+ status.textContent='Local soundtrack loaded for this session.';
+ recordedMusic.player.addEventListener('error',()=>{
+  if(recordedMusic.failed)status.textContent='Local tracks could not play. Using the built-in score.';
+ });
+}
 ui.musicVolume.oninput=()=>{musicVolume=Math.max(0,Math.min(1,Number(ui.musicVolume.value)/100));ui.musicLevel.textContent=`${Math.round(musicVolume*100)}%`;if(recordedMusic)recordedMusic.player.volume=musicVolume*(lowShields()?0.48:1);soundstage?.setMusicVolume(musicVolume);};
 ui.engine.onclick=()=>{engineOn=!engineOn;if(!engineOn)soundstage?.setAmbience(false);ui.engine.textContent=`Engine: ${engineOn?'ON':'OFF'}`;ui.engine.blur();};
 const flightKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space','KeyE','KeyR','KeyQ','KeyF','KeyV','KeyX','KeyG','KeyC','KeyT']);
