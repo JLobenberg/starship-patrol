@@ -833,10 +833,20 @@ function launchObsidianArmada(){
  }
 }
 function start(){
+ if(document.getElementById('gameMode').value==='dogfight'&&typeof dogfightMode!=='undefined'){dogfightMode.menu();return;}
  if(document.getElementById('gameMode').value==='arcade'&&typeof arcadeMode!=='undefined'){arcadeMode.start();return;}
  dialoguePlayer?.stop();stopMusic();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';transmit('mission-start','FLEET OPS','Hold W or ↑ to clear the nebula. Convoy One is counting on us.');keys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
-function overlay(label,title,message,button){ui.overlay.hidden=false;ui.overlay.className='overlay';ui.label.textContent=label;ui.title.textContent=title;ui.message.textContent=message;ui.start.textContent=button;ui.start.hidden=false;ui.storySkip.hidden=true;ui.continue.hidden=true;ui.choices.hidden=true;ui.save.hidden=true;ui.load.hidden=true;ui.saveStatus.hidden=true;const bajorkShortcut=state.playtest==='bajork';
+// The how-to panel follows the selected mode and shows only before a game starts.
+function showHowToPlay(){
+ const panel=document.getElementById('howToPlay');
+ if(!panel)return;
+ panel.hidden=state.mode!=='briefing';
+ const mode=document.getElementById('gameMode').value||'campaign';
+ for(const section of panel.querySelectorAll?.('[data-how]')??[])section.hidden=section.dataset.how!==mode;
+}
+function overlay(label,title,message,button){if(typeof dogfightMode!=='undefined')dogfightMode.closePicker();ui.overlay.hidden=false;ui.overlay.className='overlay';ui.label.textContent=label;ui.title.textContent=title;ui.message.textContent=message;ui.start.textContent=button;ui.start.hidden=false;ui.storySkip.hidden=true;ui.continue.hidden=true;ui.choices.hidden=true;ui.save.hidden=true;ui.load.hidden=true;ui.saveStatus.hidden=true;const bajorkShortcut=state.playtest==='bajork';
  document.getElementById('gameModeField').hidden=!['briefing','lost','won'].includes(state.mode);
+ showHowToPlay();
  document.getElementById('playtestMenu').hidden=bajorkShortcut||!(['briefing','lost','won'].includes(state.mode)||(state.mode==='paused'&&state.playtest));}
 const PLAYTEST_SCENARIOS={
  forward:{sector:2,wave:2,modules:[]},
@@ -992,7 +1002,7 @@ function showSaveStatus(message){
  ui.saveStatus.hidden=false;
 }
 function savePatrol(){
- if(state.mode!=='paused'||state.playtest||state.arcade)return;
+ if(state.mode!=='paused'||state.playtest||state.arcade||state.dogfight)return;
  const checkpoint=state.journey||state.gate?(state.midSectorCheckpoint??state.checkpoint):encounters[state.next]&&sectorCheckpoint(state.next);
  if(!checkpoint)return;
  const player=Object.fromEntries(SAVED_STATS.map(stat=>[stat,checkpoint.player[stat]]));
@@ -1146,12 +1156,15 @@ function restoreCheckpoint(checkpoint,time){
 ui.continue.onclick=continueSector;
 ui.save.onclick=savePatrol;
 ui.load.onclick=loadPatrol;
-const savedPatrol=readSavedPatrol();
-if(savedPatrol){
- ui.load.textContent=savedPatrol.midpoint?`Load patrol / Sector ${savedPatrol.index+1} halfway`:
-  savedPatrol.bajork?'Load patrol / Wayfarer arrival':`Load patrol / Sector ${savedPatrol.index+1}`;
- ui.load.hidden=false;
+let savedPatrol=readSavedPatrol();
+function showSavedPatrolButton(){
+ if(savedPatrol){
+  ui.load.textContent=savedPatrol.midpoint?`Load patrol / Sector ${savedPatrol.index+1} halfway`:
+   savedPatrol.bajork?'Load patrol / Wayfarer arrival':`Load patrol / Sector ${savedPatrol.index+1}`;
+  ui.load.hidden=false;
+ }
 }
+showSavedPatrolButton();
 function offerUpgrades(){
  state.mode='upgrade';keys.clear();state.ultimate=null;state.forwardBeam=null;state.disruptorBurst=null;state.player.torpedoQueued=0;state.shots=[];soundstage?.setAmbience(false);
  state.moduleRefit=state.next%REFIT_INTERVAL===2;
@@ -1173,7 +1186,7 @@ function chooseUpgrade(index){
  canvas.focus({preventScroll:true});updateAlarm();hud();tone('refitInstall');requestGameFrame();if(state.next===4)showStory('chapter-1');return true;
 }
 for(let i=0;i<3;i++)ui[`choice${i}`].onclick=()=>chooseUpgrade(i);
-function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();stopMusic();keys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest||state.arcade)||(!state.journey&&!state.gate&&!encounters[state.next]);if(!ui.save.hidden)showSaveStatus((state.journey||state.gate)&&state.midSectorCheckpoint?'Save resumes at the sector halfway point with a repaired ship.':state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});requestGameFrame();}}
+function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();stopMusic();keys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest||state.arcade||state.dogfight)||(!state.journey&&!state.gate&&!encounters[state.next]);if(!ui.save.hidden)showSaveStatus((state.journey||state.gate)&&state.midSectorCheckpoint?'Save resumes at the sector halfway point with a repaired ship.':state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});requestGameFrame();}}
 ui.storySkip.onclick=dismissStory;
 ui.start.onclick=()=>{if(state.mode==='story'){dismissStory();return;}if(state.mode==='upgrade')return;state.mode==='paused'?pause():start();ui.start.blur();};
 ui.pause.onclick=()=>{pause();ui.pause.blur();};
@@ -1238,6 +1251,8 @@ ui.engine.onclick=()=>{engineOn=!engineOn;if(!engineOn)soundstage?.setAmbience(f
 const flightKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space','KeyE','KeyR','KeyQ','KeyF','KeyV','KeyX','KeyG','KeyC','KeyT']);
 const specialKeys={KeyR:'target',KeyQ:'spread',KeyF:'quantum',KeyV:'barrage',KeyX:'lance'};
 function handleKeyDown(e){
+ // The confirmation box handles its own keys, Escape included.
+ if(ui.quitDialog?.open===true)return;
  if(e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return;
  if(state.mode==='briefing'&&e.shiftKey&&e.code==='KeyD'&&!e.repeat){
   e.preventDefault();startObsidianEncounter();return;
@@ -1264,6 +1279,7 @@ function handleKeyDown(e){
   start();
   return;
  }
+ if(state.dogfight){if(state.mode==='playing')dogfightMode.key(e);return;}
  if(state.mode!=='playing'||!flightKeys.has(e.code))return;
  e.preventDefault();
  if(state.station?.docking)return;
@@ -2606,6 +2622,8 @@ function stationPrompt(station){
  return withinDockRange(station)?'PRESS C TO RESTORE HULL AND SHIELDS':'DOCK AT NEARBY STATION AHEAD';
 }
 function update(dt,syncHud=true){
+ if(ui.quitDialog?.open===true)return;
+ if(state.dogfight){dogfightMode.update(dt,syncHud);return;}
  if(state.mode==='cutscene'){updateBajorkEntrance(dt);return;}
  if(state.mode==='rescue'){updateWayfarerWarp(dt);return;}
  if(state.mode==='departure'){updateWayfarerDeparture(dt);return;}
@@ -2817,11 +2835,16 @@ function update(dt,syncHud=true){
 }
 const gameModeSelector=document.getElementById('gameMode');
 gameModeSelector.onchange=()=>{
- const arcade=gameModeSelector.value==='arcade';
- ui.start.textContent=arcade?'Start arcade':'Begin patrol';
- ui.load.hidden=arcade||state.mode!=='briefing'||!savedPatrol;
+ const arcade=gameModeSelector.value==='arcade',dogfight=gameModeSelector.value==='dogfight';
+ if(typeof dogfightMode!=='undefined')dogfightMode.closePicker();
+ showHowToPlay();
+ ui.start.hidden=false;
+ ui.start.textContent=dogfight?'Choose ship':arcade?'Start arcade':'Begin patrol';
+ ui.load.hidden=arcade||dogfight||state.mode!=='briefing'||!savedPatrol;
  if(state.mode!=='briefing')return;
- ui.message.textContent=arcade
+ ui.message.textContent=dogfight
+  ?'Pick a Federation ship and duel enemy vessels in open space. Fly with the mouse, fire Q, W, E and R weapons, and manage heavy shields.'
+  :arcade
   ?'Survive escalating waves with the full arsenal. Clear waves to earn points and recover hull and shields.'
   :'Cross six deep-space regions and 24 hostile sectors. Reopen the Halcyon Veil evacuation corridor. Salvage a module or refit after every second blockade.';
 };
@@ -2838,6 +2861,9 @@ function updateShieldRings(player){
  }
 }
 function hud(){const p=state.player;
+ if(ui.gameShell.dataset)ui.gameShell.dataset.mode=state.dogfight?'dogfight':'';
+ const shipName=document.querySelector?.('.ship-name');if(shipName&&!state.dogfight)shipName.textContent='USS Reckoning';
+ if(state.dogfight){ui.gameShell.dataset&&(ui.gameShell.dataset.boot='3');dogfightMode.hud();return;}
  document.getElementById('campaignRouteReadouts').hidden=Boolean(state.arcade);
  const boot=leavingVeil()&&state.mode==='playing'?Math.min(3,Math.floor(state.time/0.68)):3;
  if(ui.gameShell.dataset&&ui.gameShell.dataset.boot!==String(boot))ui.gameShell.dataset.boot=String(boot);
@@ -2980,7 +3006,7 @@ function paintPlayerMeters(player,y){
  ctx.fillText(`${Math.ceil(player.shield)}/${player.maxShield}`,player.x,y-13);
  ctx.restore();
 }
-function draw(){
+function draw(){if(state.dogfight){dogfightMode.draw();return;}
  if(typeof paintIntegrity==='function')paintIntegrity(state.player,state.time);
  if(typeof paintSpace!=='function'||!paintSpace(ctx,state.view??state.distance,state.next)){
   ctx.fillStyle='#080e1d';
@@ -3223,3 +3249,39 @@ if(typeof shipAtlas!=='undefined'){
  }
 }
 requestGameFrame();
+
+// Quit to the main menu, after asking.
+const mainMenu={label:ui.label.textContent,title:ui.title.textContent,message:ui.message.textContent,button:ui.start.textContent};
+ui.quitDialog=document.getElementById('quitDialog');
+ui.menuButton=document.getElementById('menuButton');
+let resumeAfterDialog=false;
+function quitToMenu(){
+ dialoguePlayer?.stop();stopMusic();keys.clear();
+ if(typeof dogfightMode!=='undefined')dogfightMode.releaseControls();
+ PY=BASE_PY;previousFrame=null;
+ state=fresh(ui.difficulty.value);
+ syncAmbushSiren();
+ const portrait=document.getElementById('storyPortrait');
+ if(portrait)portrait.hidden=true;
+ overlay(mainMenu.label,mainMenu.title,mainMenu.message,mainMenu.button);
+ savedPatrol=readSavedPatrol();showSavedPatrolButton();
+ document.getElementById('gameMode').onchange?.();
+ hud();requestGameFrame();
+}
+function askToQuit(){
+ ui.menuButton.blur?.();
+ // Nothing to lose on the menu itself, including the Dogfight ship picker.
+ if(state.mode==='briefing'){quitToMenu();return;}
+ resumeAfterDialog=state.mode==='playing';
+ if(resumeAfterDialog)pause();
+ ui.quitDialog.returnValue='';
+ ui.quitDialog.showModal?.();
+}
+function quitAnswered(){
+ if(ui.quitDialog.returnValue==='quit')quitToMenu();
+ else if(resumeAfterDialog&&state.mode==='paused')pause();
+ else requestGameFrame();
+ resumeAfterDialog=false;
+}
+if(ui.menuButton)ui.menuButton.onclick=askToQuit;
+ui.quitDialog?.addEventListener?.('close',quitAnswered);
