@@ -17,6 +17,7 @@ const sandbox = {
   requestAnimationFrame() {},
 };
 vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(`${__dirname}/arcade.js`, 'utf8'), sandbox);
 vm.runInContext(fs.readFileSync(`${__dirname}/game.js`, 'utf8'), sandbox);
 vm.runInContext(`function reachFinalDefenders(){
  while(nextPatrol()){
@@ -32,6 +33,26 @@ function check(name, code) {
   try {assert.equal(vm.runInContext(`{ ${code} }`, sandbox), true, name);console.log(`PASS ${name}`);}
   catch(error){console.error(`FAIL ${name}: ${error.message}`);process.exitCode=1;}
 }
+check('Arcade clears waves, scores points and saves its best separately from Campaign', `
+ const storage=new Map([[SAVE_KEY,'campaign checkpoint']]);
+ const prior=window.localStorage;
+ try{
+  window.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
+  document.getElementById('gameMode').value='arcade';ui.difficulty.value='medium';start();
+  const opened=state.arcade.wave===1&&state.enemies.length===5&&!state.journey&&
+   WEAPON_SCHEDULE.every(([id])=>weaponUnlocked(id));
+  state.player.hull=50;state.player.shield=40;
+  for(const enemy of state.enemies)enemy.hull=0;
+  update(0);
+  const repaired=state.player.hull===58&&state.player.shield===58&&state.arcade.score===1000;
+  pause();savePatrol();const checkpointPreserved=storage.get(SAVE_KEY)==='campaign checkpoint'&&ui.save.hidden;
+  const pausedAt=state.time;update(5);const frozen=state.time===pausedAt;
+  pause();update(3);const next=state.arcade.wave===2&&state.enemies.length>0;
+  state.player.hull=0;update(0);update(1.4);
+  opened&&repaired&&checkpointPreserved&&frozen&&next&&state.mode==='lost'&&
+   storage.get('starship-patrol.arcade-best.medium')==='1000'
+ }finally{window.localStorage=prior;document.getElementById('gameMode').value='campaign';}
+`);
 check('shields absorb hits and overflow reaches hull', `state=fresh(); damage(state.player,125); state.player.shield===0 && state.player.hull===75`);
 check('shields wait seven seconds, then recover at two per second', `state=fresh();state.mode='playing';damage(state.player,50);update(6.9);const before=state.player.shield;update(0.2);before===50 && Math.abs(state.player.shield-50.2)<0.001`);
 check('a new hit restarts the recharge delay', `state=fresh();state.mode='playing';damage(state.player,20);update(6);damage(state.player,10);update(2);state.player.shield===70`);

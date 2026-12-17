@@ -2,6 +2,8 @@
 
 ## Current Playtest
 
+Choose **Campaign** or **Arcade** on the opening screen. Arcade starts with the full arsenal and runs through increasingly dense waves, with a Borg assault every fifth wave. Clearing a wave earns bonus points and gives the ship a short repair break. High scores are saved on the current browser by difficulty.
+
 The mission now names the civilian convoy you are freeing, its next antagonist, and the number of routes opened. Bajork introduces himself during sector 1; named boss identities and exposed-emitter windows remain visible. Each fourth blockade opens a convoy route and triggers a cosmetic friendly-ship flyby, not an escort mission. Old sector-checkpoint saves still work.
 
 Player weapons keep fixed TNG-era-inspired family colors: orange-red phasers (including R, Q, V and the fictional X lance), red-orange photon torpedoes, blue-white quantum torpedoes, and green disruptors. The existing mixed loadout is a gameplay choice, not a claim that the Enterprise canonically carries disruptors. Enemy shots keep their ship-specific colors and silhouettes across difficulties. Damage affects brightness, size and beam width. Dashed violet Lancer and green Borg targeting lines appear before their beams fire.
