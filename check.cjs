@@ -837,7 +837,10 @@ check('the Bajork checkpoint restores Wayfarer’s arrival with fleet damage pre
  const savedShield=flagship.shield;
  state.player.hull=20;state.time=4;updateWayfarer();
  update(WAYFARER_WARP_TIME);dismissStory();
- pause();savePatrol();const saved=readSavedPatrol();
+ const oldCheckpoint=state.checkpoint;
+ const player=Object.fromEntries(SAVED_STATS.map(stat=>[stat,oldCheckpoint.player[stat]]));
+ storage.set(SAVE_KEY,JSON.stringify({...oldCheckpoint,version:1,player}));
+ const saved=readSavedPatrol();
  const stored=saved?.distance===wave.at&&saved.bajork.fleet.length===wave.ships.length-1;
  state.playtest='bajork';showDefeat();
  const original=enableAudio;enableAudio=()=>{};
@@ -847,6 +850,33 @@ check('the Bajork checkpoint restores Wayfarer’s arrival with fleet damage pre
  stored&&continued&&state.mode==='playing'&&state.next===4&&state.distance===wave.at&&
  state.wayfarer.delivered&&!state.bajorkIntro&&wayfarerBarrier()?.until===10&&state.player.shield===100&&
  loaded.shield===savedShield&&!state.enemies.some(e=>e.bajorkSlot===destroyed.bajorkSlot)
+`);
+check('Campaign saves switch from sector entrance to the exact halfway checkpoint', `
+ const storage=new Map(),prior=window.localStorage;
+ try{
+  window.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
+  const index=1,route=encounters[index],halfway=halfwayDistance(route);
+  state=fresh('medium');state.mode='playing';state.story={seen:new Set()};state.next=index;state.kills=4;
+  captureCheckpoint();
+  state.journey={index,nextWave:route.waves.filter(wave=>wave.at<halfway).length,inCombat:false,wreck:createWreckfield()};
+  state.next=index+1;state.distance=halfway-1;state.kills=12;updateJourney();pause();savePatrol();
+  const before=readSavedPatrol();
+  pause();state.distance=halfway;state.journey.wreck.hp=0;updateJourney();
+  state.distance=halfway+1000;state.kills=30;pause();savePatrol();
+  const after=readSavedPatrol();
+  state=fresh();loadPatrol();
+  const restored=state.mode==='playing'&&state.next===2&&state.distance===halfway&&state.kills===12&&
+   !state.journey.inCombat&&state.journey.wreck.hp===0&&nextPatrol().at>=halfway;
+  before.distance===route.at&&before.kills===4&&!before.midpoint&&after.distance===halfway&&after.kills===12&&restored
+ }finally{window.localStorage=prior;}
+`);
+check('Sector 1 halfway resume keeps the ship rebuild and its relative timer', `
+ state=fresh('medium');state.mode='playing';state.next=1;state.time=35;
+ state.journey={index:0,nextWave:3,inCombat:false};state.distance=halfwayDistance(encounters[0]);
+ state.rebuild={stage:3,t0:4,fight3:34,patched:true,twin:false};
+ captureSectorMidpoint();const save=state.midSectorCheckpoint;
+ restoreCheckpoint(save,0);
+ state.rebuild.stage===3&&state.rebuild.t0===-31&&state.rebuild.fight3===-1&&state.player.shield===25&&state.next===1
 `);
 check('Davis signs off after the fleet is cleared and before the Sector 4 refit', `
  state=fresh();state.mode='playing';state.story={seen:new Set()};state.next=4;state.hadEnemies=true;

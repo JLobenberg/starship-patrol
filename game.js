@@ -903,7 +903,41 @@ document.getElementById('playtestMenu').onclick=event=>{
 function sectorCheckpoint(index){
  return {index,distance:encounters[index].at,player:{...state.player,impacts:[]},kills:state.kills,supply:state.supply,upgrades:[...state.upgrades],unlocks:[...(state.unlocks||[])],difficulty:state.difficulty};
 }
-function captureCheckpoint(){state.respawnsSuppressed=false;state.repairDrops=0;state.sectorHullDamaged=false;state.attackBudget=1;state.checkpoint=sectorCheckpoint(state.next);}
+function captureCheckpoint(){state.respawnsSuppressed=false;state.repairDrops=0;state.sectorHullDamaged=false;state.attackBudget=1;state.midSectorCheckpoint=null;state.checkpoint=sectorCheckpoint(state.next);}
+
+function halfwayDistance(route){return (route.at+route.end)/2;}
+const REBUILD_CLOCK_FIELDS=['t0','fight3','fight4','fight5'];
+function captureSectorMidpoint(){
+ if(state.playtest||state.midSectorCheckpoint||!state.journey)return;
+ const index=state.journey.index,distance=halfwayDistance(encounters[index]);
+ if(state.distance<distance)return;
+ const rebuild=state.rebuild?{...state.rebuild}:null;
+ if(rebuild){
+  for(const field of REBUILD_CLOCK_FIELDS)if(Number.isFinite(rebuild[field]))rebuild[field]-=state.time;
+ }
+ state.midSectorCheckpoint={...sectorCheckpoint(index),distance,
+  storySeen:[...(state.story?.seen??[])],
+  midpoint:{rebuild,wreckHull:state.journey.wreck?.hp??null}};
+}
+
+function restoreSectorMidpoint(checkpoint){
+ const {index,midpoint}=checkpoint,route=encounters[index];
+ state.next=index+1;
+ state.hadEnemies=true;
+ state.journey={index,nextWave:route.waves.filter(wave=>wave.at<checkpoint.distance).length,inCombat:false};
+ if(index===1){
+  const wreck=createWreckfield();
+  if(midpoint.wreckHull!==null)wreck.hp=Math.min(wreck.maxHp,midpoint.wreckHull);
+  state.journey.wreck=wreck;
+ }
+ if(midpoint.rebuild){
+  state.rebuild={...midpoint.rebuild};
+  for(const field of REBUILD_CLOCK_FIELDS)if(Number.isFinite(state.rebuild[field]))state.rebuild[field]+=state.time;
+  state.player.shield=shieldLimit();
+ }
+ state.horde=planAmbush();
+ state.midSectorCheckpoint=checkpoint;
+}
 
 const SAVE_KEY='starship-patrol.checkpoint';
 const SAVED_STATS=['x','maxHull','maxShield','recharge','phaserDamage','torpedoDamage','torpedoReload','damageFactor'];
@@ -920,6 +954,15 @@ function validBajorkCheckpoint(index,checkpoint){
  }
  return [...slots].some(slot=>formation[slot][0]==='bajork');
 }
+function validSectorMidpoint(index,midpoint){
+ if(midpoint===undefined)return true;
+ if(!midpoint||!(midpoint.wreckHull===null||(index===1&&Number.isFinite(midpoint.wreckHull)&&midpoint.wreckHull>=0)))return false;
+ const rebuild=midpoint.rebuild;
+ if(rebuild===null)return true;
+ return index===0&&rebuild&&Number.isInteger(rebuild.stage)&&rebuild.stage>=0&&rebuild.stage<=5&&
+  REBUILD_CLOCK_FIELDS.every(field=>(field==='t0'?rebuild[field]===null:rebuild[field]===undefined)||
+   (Number.isFinite(rebuild[field])&&rebuild[field]<=0));
+}
 function readSavedPatrol(){
  try{
   const save=JSON.parse(window.localStorage.getItem(SAVE_KEY));
@@ -929,7 +972,8 @@ function readSavedPatrol(){
      !save.upgrades.every(id=>Object.hasOwn(upgrades,id))||!Array.isArray(save.unlocks)||
      !save.unlocks.every(id=>['torpedo','target','overload','spread','quantum','barrage','lance'].includes(id))||
      !save.player||!SAVED_STATS.every(stat=>Number.isFinite(save.player[stat])&&save.player[stat]>0)||
-     !validBajorkCheckpoint(save.index,save.bajork))return null;
+     !validBajorkCheckpoint(save.index,save.bajork)||!validSectorMidpoint(save.index,save.midpoint)||
+     (save.bajork&&save.midpoint))return null;
   const player=fresh(save.difficulty).player;
   for(const stat of SAVED_STATS)player[stat]=save.player[stat];
   player.forwardPhaser=save.player.forwardPhaser===true;
@@ -939,7 +983,8 @@ function readSavedPatrol(){
   const charge=save.player.ultimateCharge;
   if(Number.isFinite(charge))player.ultimateCharge=Math.max(0,Math.min(ULTIMATE_CHARGE_TIME,charge));
   const route=encounters[save.index];
-  return {...save,storySeen,player,distance:save.bajork?route.waves.at(-1).at:route.at};
+  const distance=save.midpoint?halfwayDistance(route):save.bajork?route.waves.at(-1).at:route.at;
+  return {...save,storySeen,player,distance};
  }catch{return null;}
 }
 function showSaveStatus(message){
@@ -948,15 +993,17 @@ function showSaveStatus(message){
 }
 function savePatrol(){
  if(state.mode!=='paused'||state.playtest||state.arcade)return;
- const checkpoint=state.journey||state.gate?state.checkpoint:encounters[state.next]&&sectorCheckpoint(state.next);
+ const checkpoint=state.journey||state.gate?(state.midSectorCheckpoint??state.checkpoint):encounters[state.next]&&sectorCheckpoint(state.next);
  if(!checkpoint)return;
  const player=Object.fromEntries(SAVED_STATS.map(stat=>[stat,checkpoint.player[stat]]));
- player.forwardPhaser=state.player.forwardPhaser===true;
+ player.forwardPhaser=(checkpoint.midpoint?checkpoint.player:state.player).forwardPhaser===true;
  player.ultimateCharge=checkpoint.player.ultimateCharge;
  player.photonSplashBonus=checkpoint.player.photonSplashBonus;
  try{
-  window.localStorage.setItem(SAVE_KEY,JSON.stringify({...checkpoint,version:1,player,storySeen:[...(state.story?.seen??[])]}));
-  showSaveStatus(checkpoint.bajork?'Wayfarer arrival checkpoint saved.':`Sector ${checkpoint.index+1} checkpoint saved. Saving again replaces this checkpoint.`);
+  const storySeen=checkpoint.storySeen??[...(state.story?.seen??[])];
+  window.localStorage.setItem(SAVE_KEY,JSON.stringify({...checkpoint,version:1,player,storySeen}));
+  showSaveStatus(checkpoint.midpoint?`Sector ${checkpoint.index+1} halfway checkpoint saved.`:
+   checkpoint.bajork?'Wayfarer arrival checkpoint saved.':`Sector ${checkpoint.index+1} checkpoint saved. Saving again replaces this checkpoint.`);
  }catch{showSaveStatus('The browser could not save your checkpoint.');}
  ui.save.blur();
 }
@@ -1026,6 +1073,7 @@ function releaseBajorkFleet(){
 }
 function updateJourney(){
  grantWeapons();
+ captureSectorMidpoint();
  if(!state.journey&&!state.gate&&!state.pendingRefit&&state.enemies.length===0&&state.time>=state.quietUntil&&state.next<encounters.length&&state.distance>=encounters[state.next].at){
   state.station=null;captureCheckpoint();state.journey={index:state.next,nextWave:0,inCombat:false};state.next++;state.hadEnemies=true;
   state.horde=planAmbush();
@@ -1090,8 +1138,9 @@ function restoreCheckpoint(checkpoint,time){
  if(seen)state.story={seen:new Set(seen)};
  state.time=time;state.mode='playing';state.distance=checkpoint.distance;state.next=checkpoint.index;state.kills=checkpoint.kills;state.supply=checkpoint.supply;state.upgrades=[...checkpoint.upgrades];
  state.player={...checkpoint.player,hull:checkpoint.player.maxHull,shield:checkpoint.player.maxShield,disruptorReadyAt:0,disruptorFlash:0,torpedoAmmo:TORPEDO_CAPACITY,torpedoRecharge:0,torpedoDelay:0,torpedoQueued:0,targetCooldown:0,spreadCooldown:0,quantumCooldown:0,lanceCooldown:0,barrageCooldown:0,lastHit:time-7,flash:0,vx:0,impacts:[]};state.unlocks=[...(checkpoint.unlocks||[])];state.quietUntil=time+0.5;state.checkpoint=checkpoint;
- if(checkpoint.index===0&&!checkpoint.bajork)startRebuild();
- if(checkpoint.bajork){state.playtest=playtest;restoreBajorkCheckpoint(checkpoint);}
+ if(checkpoint.midpoint)restoreSectorMidpoint(checkpoint);
+ else if(checkpoint.bajork){state.playtest=playtest;restoreBajorkCheckpoint(checkpoint);}
+ else if(checkpoint.index===0)startRebuild();
  keys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;ui.continue.hidden=true;ui.continue.blur();ui.difficulty.value=difficulty;enableAudio();canvas.focus({preventScroll:true});hud();requestGameFrame();return true;
 }
 ui.continue.onclick=continueSector;
@@ -1099,7 +1148,8 @@ ui.save.onclick=savePatrol;
 ui.load.onclick=loadPatrol;
 const savedPatrol=readSavedPatrol();
 if(savedPatrol){
- ui.load.textContent=savedPatrol.bajork?'Load patrol / Wayfarer arrival':`Load patrol / Sector ${savedPatrol.index+1}`;
+ ui.load.textContent=savedPatrol.midpoint?`Load patrol / Sector ${savedPatrol.index+1} halfway`:
+  savedPatrol.bajork?'Load patrol / Wayfarer arrival':`Load patrol / Sector ${savedPatrol.index+1}`;
  ui.load.hidden=false;
 }
 function offerUpgrades(){
@@ -1123,7 +1173,7 @@ function chooseUpgrade(index){
  canvas.focus({preventScroll:true});updateAlarm();hud();tone('refitInstall');requestGameFrame();if(state.next===4)showStory('chapter-1');return true;
 }
 for(let i=0;i<3;i++)ui[`choice${i}`].onclick=()=>chooseUpgrade(i);
-function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();stopMusic();keys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest||state.arcade)||(!state.journey&&!state.gate&&!encounters[state.next]);if(!ui.save.hidden)showSaveStatus(state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});requestGameFrame();}}
+function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();stopMusic();keys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest||state.arcade)||(!state.journey&&!state.gate&&!encounters[state.next]);if(!ui.save.hidden)showSaveStatus((state.journey||state.gate)&&state.midSectorCheckpoint?'Save resumes at the sector halfway point with a repaired ship.':state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});requestGameFrame();}}
 ui.storySkip.onclick=dismissStory;
 ui.start.onclick=()=>{if(state.mode==='story'){dismissStory();return;}if(state.mode==='upgrade')return;state.mode==='paused'?pause():start();ui.start.blur();};
 ui.pause.onclick=()=>{pause();ui.pause.blur();};
@@ -2101,9 +2151,9 @@ function showDefeat(){
  state.mode='lost';
  if(state.arcade){arcadeMode.defeat();return;}
  const checkpoint=state.checkpoint;
- const message=checkpoint?.bajork?'Continue from the Wayfarer’s arrival with a repaired ship.':state.playtest==='bajork'?'Retry the Bajork encounter with a repaired ship.':state.playtest?'Retry the current playtest with a repaired ship.':checkpoint?`Continue from the beginning of sector ${checkpoint.index+1} with a repaired ship and your earlier upgrades. Current-sector kills and pickups will reset.`:'Continue with a fresh ship or restart the mission.';
+ const message=checkpoint?.midpoint?'Continue from the sector halfway point with a repaired ship.':checkpoint?.bajork?'Continue from the Wayfarer’s arrival with a repaired ship.':state.playtest==='bajork'?'Retry the Bajork encounter with a repaired ship.':state.playtest?'Retry the current playtest with a repaired ship.':checkpoint?`Continue from the beginning of sector ${checkpoint.index+1} with a repaired ship and your earlier upgrades. Current-sector kills and pickups will reset.`:'Continue with a fresh ship or restart the mission.';
  overlay('Signal lost','Mission failed',message,'Restart mission');
- ui.continue.textContent=checkpoint?.bajork?'Continue / Wayfarer arrival':state.playtest==='bajork'?'Retry Bajork encounter':state.playtest?'Retry playtest':checkpoint?`Continue / Sector ${checkpoint.index+1}`:'Continue';
+ ui.continue.textContent=checkpoint?.midpoint?`Continue / Sector ${checkpoint.index+1} halfway`:checkpoint?.bajork?'Continue / Wayfarer arrival':state.playtest==='bajork'?'Retry Bajork encounter':state.playtest?'Retry playtest':checkpoint?`Continue / Sector ${checkpoint.index+1}`:'Continue';
  ui.continue.hidden=false;hud();
 }
 function specialWeapon(id){
