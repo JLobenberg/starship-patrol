@@ -19,3 +19,5 @@ Below 25% shields a low siren rises on an accelerating curve over 1.12 seconds, 
 See MUSIC_NOTICE.md. Native music playback has its own volume and does not pass through the Web Audio effects limiter. At 0% music volume, effects remain audible if master Sound is on.
 
 Comm alert: a quiet two-note rising chirp (about 1.2 to 2 kHz, synthesized from sine oscillators) plays when a transmission or message card appears. It is skipped for ship's-log briefings and the opening mission line, and rate-limited to one chirp per 0.4 seconds.
+
+Dialogue is rendered locally with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and bundled as mono WAV files in `assets/dialogue`. Recurring characters keep the same voice across their hails and returns. Radio dialogue has a light filter, and Borg transmissions add subtle modulation. In-flight subtitles stay visible for the spoken line. Continue, Skip, and the Sound toggle stop the current clip.

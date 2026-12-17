@@ -149,6 +149,22 @@ function paintDrazhi(c,type){
  c.restore();
 }
 function paintShip(c,type){
+ if(type==='dreadnought'){
+  const hull=c.createLinearGradient(-49,0,49,0);
+  hull.addColorStop(0,'#242631');hull.addColorStop(0.48,'#8d8593');hull.addColorStop(1,'#353040');
+  c.fillStyle=hull;c.strokeStyle='#afa2b5';c.lineWidth=1.5;
+  c.beginPath();c.moveTo(0,56);c.lineTo(-51,-16);c.lineTo(-43,-43);
+  c.lineTo(-24,-30);c.lineTo(24,-30);c.lineTo(43,-43);c.lineTo(51,-16);
+  c.closePath();c.fill();c.stroke();
+  c.fillStyle='#39313f';c.fillRect(-11,-30,22,27);
+  c.fillStyle='#e79d7d';c.fillRect(-8,-26,16,4);
+  for(const side of [-1,1]){
+   c.fillStyle='#c5a1e8';c.fillRect(side*33-6,-29,12,5);
+   c.fillStyle='#b996a5';
+   for(let row=0;row<3;row++)c.fillRect(side*(28-row*6)-2,-9+row*10,4,2);
+  }
+  return true;
+ }
  if(Object.hasOwn(drazhiColumns,type)&&drazhiArt?.naturalWidth){
   paintDrazhi(c,type);
   return true;

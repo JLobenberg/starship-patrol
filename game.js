@@ -70,7 +70,9 @@ function shieldStatusText(){
 function disruptorBurstSize(){return rebuildStage()>=4?DISRUPTOR_BURST_SIZE:state.rebuild?.twin?2:1;}
 function disruptorCycle(size){return size>=DISRUPTOR_BURST_SIZE?DISRUPTOR_CYCLE:(size-1)*DISRUPTOR_SHOT_SPACING+DISRUPTOR_SINGLE_CYCLE;}
 // Each repair interrupts play with a card the first time; retries fall back to a comms line.
-function rebuildNotice(id,text){if(!showStory(id))transmit(id,'ENGINEERING',text);}
+function rebuildNotice(id){
+ if(!showStory(id))transmit(id,'ENGINEERING',storyCards[id][2]);
+}
 function startRebuild(){state.rebuild={stage:0,t0:null};state.player.shield=0;}
 function leavingVeil(){return state.rebuild?.emerge&&state.time<3&&!state.journey;}
 function retrofitVisible(){
@@ -93,7 +95,7 @@ function updateRebuild(){
  const since=state.time-rb.t0,progress=(state.distance-encounters[0].at)/SECTOR_LENGTH;
  if(!rb.patched&&rb.stage>=2&&state.journey&&state.journey.nextWave>=2&&!state.journey.inCombat&&!state.enemies.some(e=>e.hull>0)){
   rb.patched=true;p.hull=Math.min(p.maxHull,p.hull+REBUILD_HULL_PATCH);
-  rebuildNotice('rebuild-hull','Captain, we have been cutting plating off the wrecks the same way we pulled that disruptor. The patch is ugly and it will not hold forever, but forty points of structural integrity are back in the hull. Try not to give them back.');
+  rebuildNotice('rebuild-hull');
   tone('pickup');
   if(state.mode!=='playing')return;
  }
@@ -108,7 +110,7 @@ function updateRebuild(){
  }
  if(rb.stage===2&&progress>=REBUILD_SHIELD_AT){
   rb.stage=3;p.shield=p.maxShield*REBUILD_SHIELD_CHARGE;
-  rebuildNotice('rebuild-shields','Shields are coming up, Captain. We have twenty-five percent, and the generators will not hold more than that yet. We will take every point of it.');
+  rebuildNotice('rebuild-shields');
   tone('pickup');
  }
  if(rb.fight3===undefined&&state.journey?.nextWave>=3){
@@ -128,12 +130,12 @@ function updateRebuild(){
  if(rb.fight4===undefined&&state.journey?.nextWave>=4)rb.fight4=state.time;
  if(rb.stage===3&&rb.fight4!==undefined&&state.time-rb.fight4>=REBUILD_BURST_AT){
   rb.stage=4;p.forwardPhaser=true;
-  rebuildNotice('rebuild-calibrated','Captain, the forward phaser is online and selected. Hold Space to fire. Keep the beam on target to build damage. Press T to switch to full disruptor bursts. Shields are next, then torpedoes.');
+  rebuildNotice('rebuild-calibrated');
   tone('pickup');
  }
  if(rb.stage===4&&state.time-rb.fight4>=REBUILD_SHIELDS_AT){
   rb.stage=5;p.shield=p.maxShield;
-  rebuildNotice('rebuild-shields-full','Shields are back at full strength, Captain! That is all the power we can spare for now. The torpedo launcher is next, once we have rerouted what is left, so hold the line.');
+  rebuildNotice('rebuild-shields-full');
   tone('pickup');
   if(state.mode!=='playing')return;
  }
@@ -142,7 +144,7 @@ function updateRebuild(){
   state.rebuild=null;
   if(!weaponUnlocked('torpedo'))(state.unlocks??=[]).push('torpedo');
   state.weaponHint={id:'torpedo',name:'Photon torpedoes',key:'E'};
-  rebuildNotice('rebuild-torpedoes','The launcher is back, Captain, and the photon torpedoes are loaded. Press E to fire.');
+  rebuildNotice('rebuild-torpedoes');
   tone('pickup');
  }
 }
@@ -684,6 +686,7 @@ function tone(kind){if(!audio||!soundOn)return;if(soundstage)soundstage.play(kin
 function lowShields(){return shieldsOnline()&&state.player.shield/state.player.maxShield*100<LOW_SHIELD&&state.player.hull>0;}
 function updateAlarm(){if(!lowShields()){state.alarmAt=0;return;}if(state.mode==='playing'&&state.time>=state.alarmAt){tone('alarm');state.alarmAt=state.time+1.6;}}
 const storyCards={
+ 'obsidian-armada':['Grand Marshal Kest','Priority hail / Obsidian Armada','“Reckoning. This is Grand Marshal Kest. The fifteen ships behind me have silenced entire systems without losing a single hull. Your distress call will go unanswered. Your name will disappear from the charts. You have my word on both counts. Armada. Bring every gun to bear.”'],
  'weapon-torpedo':['Photon torpedoes','Engineering / New weapon','“Captain, we have more weapon systems back online. Our photon torpedo launchers are now operational. Press E to fire. You have three in the tube and they reload one at a time, so save them for the tough ones or a tight cluster.”'],
  'weapon-target':['Phaser Array','Engineering / New weapon','“Captain, the Phaser Array is online. Press R to lock onto the three enemies closest to your ship. The array tracks and hits each one in turn. Ready again in eight seconds.”'],
  'weapon-barrage':['Phaser fan','Engineering / New weapon','“Captain, we have more weapon systems back online. Our phaser fan is now operational. Press V to sweep the whole field three times. Use it when they crowd you. It takes ten seconds to recharge.”'],
@@ -742,15 +745,17 @@ function missionStatus(){
 // Soft comm chirp when a message arrives; skipped for the opening line and rate-limited so overlaps stay quiet.
 function commAlert(){if(state.time-(state.commBeepAt??-9)<0.4)return;state.commBeepAt=state.time;tone('comm');}
 function playDialogue(id){
- if(!soundOn||typeof createDialoguePlayer!=='function')return;
+ if(!soundOn||typeof createDialoguePlayer!=='function')return 0;
  dialoguePlayer??=createDialoguePlayer();
- dialoguePlayer.play(id);
+ return dialoguePlayer.play(id);
 }
 function transmit(id,speaker,text,portrait=null){
  state.commsSeen??=new Set();if(state.commsSeen.has(id))return;
- state.commsSeen.add(id);state.comms={speaker,text,portrait,at:state.time,until:state.time+(id==='rebuild-bolt'?5:9)};
+ state.commsSeen.add(id);
  if(id!=='mission-start'&&id!=='rebuild-bolt')commAlert();
- if(state.mode==='playing')playDialogue(id);
+ const voiceDuration=state.mode==='playing'?playDialogue(id):0;
+ const minimumDisplay=id==='rebuild-bolt'?5:9;
+ state.comms={speaker,text,portrait,at:state.time,until:state.time+Math.max(minimumDisplay,voiceDuration+0.25)};
 }
 const BLOCKADE_WARDEN_HAILS={
  1:'USS Reckoning, this is a quarantine checkpoint. Cut your engines and turn back.',
@@ -805,7 +810,27 @@ function dismissStory(){
  if(card==='bajork')releaseBajorkFleet();
  if(card==='davis-arrival')deployWayfarerSupport();
  if(card==='davis-exit'&&state.wayfarer)startWayfarerDeparture();
+ if(card==='obsidian-armada')launchObsidianArmada();
  canvas.focus({preventScroll:true});requestGameFrame();
+}
+function startObsidianEncounter(){
+ dialoguePlayer?.stop();stopMusic();enableAudio();
+ state=fresh(ui.difficulty.value);state.playtest='obsidian';state.story={seen:new Set()};
+ state.player.x=W/2;PY=BASE_PY;
+ state.unlocks=WEAPON_SCHEDULE.map(([id])=>id);
+ state.player.ultimateCharge=ULTIMATE_CHARGE_TIME;
+ state.quietUntil=Infinity;state.supply=Infinity;
+ showStory('obsidian-armada');
+}
+function launchObsidianArmada(){
+ for(let row=0;row<3;row++){
+  for(let column=0;column<5;column++){
+   const x=W*(0.14+column*0.18)+(row%2?22:-22);
+   state.enemies.push({type:'dreadnought',base:x,x,y:-52,formationY:122+row*120,
+    r:40,hull:6,hp:6,shield:0,maxShield:1,damage:0,interval:1.35,speed:370,
+    arrival:state.time+row*0.26,fire:0.65+column*0.15,flash:0,impacts:[]});
+  }
+ }
 }
 function start(){dialoguePlayer?.stop();stopMusic();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';transmit('mission-start','FLEET OPS','Hold W or ↑ to clear the nebula. Convoy One is counting on us.');keys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
 function overlay(label,title,message,button){ui.overlay.hidden=false;ui.overlay.className='overlay';ui.label.textContent=label;ui.title.textContent=title;ui.message.textContent=message;ui.start.textContent=button;ui.start.hidden=false;ui.storySkip.hidden=true;ui.continue.hidden=true;ui.choices.hidden=true;ui.save.hidden=true;ui.load.hidden=true;ui.saveStatus.hidden=true;const bajorkShortcut=state.playtest==='bajork';
@@ -1008,7 +1033,7 @@ function updateJourney(){
  const wave=nextPatrol();
  if(!wave||state.enemies.some(e=>e.hull>0)||state.distance<wave.at||state.time<state.quietUntil)return;
  // The first patrol is announced by an alien picket that has seen how crippled the ship is.
- if(state.rebuild&&state.next===1&&state.journey.nextWave===0&&!state.openingHailSent){state.openingHailSent=true;if(!showStory('opening-hail'))transmit('opening-hail','DRAZHI PICKET / ALL FREQUENCIES','Federation hull, you are drifting dark inside a sealed corridor. No shields. No guns. Admiral Venn pays well for a wreck that arrives already broken. Convoy One stays where it is, and so do you.');}
+ if(state.rebuild&&state.next===1&&state.journey.nextWave===0&&!state.openingHailSent){state.openingHailSent=true;if(!showStory('opening-hail'))transmit('opening-hail','DRAZHI PICKET / ALL FREQUENCIES',storyCards['opening-hail'][2]);}
  // Patrol Commander Fez Gazar hails the ship just before the second patrol arrives.
  if(state.next===1&&state.journey.nextWave===1&&!state.gazarHailSent){state.gazarHailSent=true;if(!showStory('gazar-hail'))transmit('gazar-hail','PATROL COMMANDER FEZ GAZAR','USS Reckoning. You have cut down the picket ahead of me, and now you are in my lane. This is my patrol, and you have no business in this sector. Turn back now and I will log it as a navigation error. Push on, and I will have to log it as something else.');}
  if(state.mode!=='playing')return;
@@ -1161,6 +1186,9 @@ const flightKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','Arr
 const specialKeys={KeyR:'target',KeyQ:'spread',KeyF:'quantum',KeyV:'barrage',KeyX:'lance'};
 function handleKeyDown(e){
  if(e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(state.mode==='briefing'&&e.shiftKey&&e.code==='KeyD'&&!e.repeat){
+  e.preventDefault();startObsidianEncounter();return;
+ }
  if(e.code==='Escape'){
   if(!e.repeat&&!document.fullscreenElement&&ui.fullscreen.getAttribute('aria-pressed')!=='true')pause();
   return;
@@ -1543,7 +1571,7 @@ function dropShieldPickup(pickup){
  return true;
 }
 function dropShieldSalvage(enemy){
- if(['scout','swarm','sphere','fighter'].includes(enemy.type)||Math.random()>=SHIELD_DROP_CHANCE[state.difficulty])return;
+ if(['scout','swarm','sphere','fighter','dreadnought'].includes(enemy.type)||Math.random()>=SHIELD_DROP_CHANCE[state.difficulty])return;
  dropShieldPickup({x:enemy.x,y:enemy.y,amount:enemy.type==='cruiser'||enemy.type==='cube'?55:25});
 }
 function dropHullSalvage(enemy){
@@ -1553,7 +1581,9 @@ function dropHullSalvage(enemy){
  state.repairDrops=(state.repairDrops??0)+1;
  state.pickups.push({x:enemy.x,y:enemy.y,kind:'hull',amount:enemy.type==='cube'?20:15});
 }
-function damage(target,n,hitX=target.x,hitY=target===state.player?PY-45:target.y+30,weapon,continuing=false){if(target===state.player){if(state.time-(target.lastDamageAt??-Infinity)<difficultyRules().hitGrace)return;target.lastDamageAt=state.time;n*=target.damageFactor;
+function damage(target,n,hitX=target.x,hitY=target===state.player?PY-45:target.y+30,weapon,continuing=false){
+ if(n<=0)return;
+ if(target===state.player){if(state.time-(target.lastDamageAt??-Infinity)<difficultyRules().hitGrace)return;target.lastDamageAt=state.time;n*=target.damageFactor;
  if(weapon==='shieldBreaker')n+=Math.min(n*0.35,Math.max(0,target.shield-n));}
  if(weapon&&(target.type==='adapter'||(target.type==='cube'&&target.sector>=12))&&(target.shield+target.secondaryShield)>0){
   if(target.adaptation?.weapon!==weapon)target.adaptation={weapon,hits:0};
@@ -1880,7 +1910,8 @@ function enemyVolley(e,aim){
  const aimX=aim?.x??state.player.x,aimY=aim?.y??PY,source=aim?.source;
  const aimOriginY=e.y+(source==='crossfire'?20:0);
  const ports=e.type==='cube'?(e.sector>=12?[-72,-38,38,72]:[-55,55]):[];
- const offsets=e.type==='cruiser'?(source==='crossfire'?[-0.23,0,0.23]:[-0.4,-0.2,0,0.2,0.4]):
+ const offsets=e.type==='dreadnought'?[-0.18,0,0.18]:
+  e.type==='cruiser'?(source==='crossfire'?[-0.23,0,0.23]:[-0.4,-0.2,0,0.2,0.4]):
   e.type==='raider'?(source==='crossfire'?[-0.055,0.055]:[-0.11,0,0.11]):
   e.type==='bomber'?(e.sector>=6?[-0.23,0,0.23]:[0]):
   source!=='crossfire'&&(e.type==='scout'||e.sector>=6)?[-0.09,0.09]:[0];
@@ -2593,7 +2624,8 @@ function update(dt,syncHud=true){
  state.attackBudget=Math.min(2,(state.attackBudget??1)+dt*difficultyRules().attackRate);
  for(const e of state.enemies){
   if(e.hull<=0||state.time<e.arrival)continue;
-  if(Object.hasOwn(HAZARD_SHIPS,e.type))moveHazard(e,dt);
+  if(e.type==='dreadnought')e.y=Math.min(e.formationY,e.y+e.speed*dt);
+  else if(Object.hasOwn(HAZARD_SHIPS,e.type))moveHazard(e,dt);
   else if(e.type==='turret'){
    const mountY=e.base<W/2?170:208;
    e.y=Math.min(mountY,e.y+e.speed*dt);
@@ -2677,6 +2709,11 @@ function update(dt,syncHud=true){
  state.beams=state.beams.filter(b=>b.age<b.charge+0.22);
  state.shots=state.shots.filter(s=>s.life>0&&s.y>-70&&s.y<H+70&&s.x>-70&&s.x<W+70);
  state.enemies=state.enemies.filter(e=>{if(e.hull>0)return true;if(e.gone)return false;if(e.wing?.opening&&!e.wing.defensive)scatterPicket();if(e.name==='FEZ GAZAR')transmit('defeat-gazar','PATROL COMMANDER FEZ GAZAR','Then log it as something else. Bajork holds the next lane, USS Reckoning, and he does not file reports.');if(e.type==='courier')courierCaught();if(e.type==='mine'){burst(e.x,e.y,'#ff6a3d',14);return false;}if(e.type==='cube'){state.respawnsSuppressed=true;state.notice={text:'COMMAND CUBE DESTROYED / REINFORCEMENTS CUT OFF',until:state.time+5};}if(Object.hasOwn(MINIBOSSES,e.type))miniBossDefeated(e);state.kills++;burst(e.x,e.y,'#ffb25d',35);tone('explosion');dropHullSalvage(e);dropShieldSalvage(e);return false;});
+ if(state.playtest==='obsidian'&&state.enemies.length===0){
+  state.mode='won';keys.clear();state.shots=[];stopMusic();
+  overlay('Obsidian Armada','Fifteen down','Engineering reports that the enemy lances were most effective at lighting up the viewscreen.','Begin patrol');
+  return;
+ }
  if(state.respawnsSuppressed)state.enemies=state.enemies.filter(e=>e.ambusher||e.arrival<=state.time);
  reinforce();
  updateHorde();
