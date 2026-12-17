@@ -576,7 +576,7 @@ check('cube destruction cuts off escorts and reinforcements while its sector amb
  state.enemies.some(enemy=>enemy.ambusher&&enemy.arrival>state.time)&&reinforcementCountdown()===null&&state.kills===1
 `);
 check('reinforcement cutoff resets for the next sector', `state=fresh('hard');state.mode='playing';state.respawnsSuppressed=true;state.next=1;state.distance=encounters[1].at;update(0);!state.respawnsSuppressed&&reinforcementCountdown()===difficultyRules().reinforceAfter`);
-check('target-lock beam hits closest visible enemy instantly', `state=fresh();state.unlocks=['target','barrage'];state.mode='playing';spawn('scout',400);spawn('cube',700);state.enemies[0].y=300;state.enemies[1].y=180;const target=state.enemies[0],before=target.hull+target.shield;const fired=specialWeapon('target');fired&&target.hull+target.shield<before&&state.player.targetCooldown===4&&!specialWeapon('target')`);
+check('target-lock beam hits closest visible enemy instantly', `state=fresh();state.unlocks=['target','barrage'];state.mode='playing';spawn('scout',400);spawn('cube',700);state.enemies[0].y=300;state.enemies[1].y=180;const target=state.enemies[0],before=target.hull+target.shield;const fired=specialWeapon('target');fired&&target.hull+target.shield<before&&state.player.targetCooldown===8&&!specialWeapon('target')`);
 check('target-lock does not waste cooldown without a target', `state=fresh();state.mode='playing';!specialWeapon('target')&&!state.player.targetCooldown`);
 check('rapid overlapping hits cannot delete the player at once', `state=fresh('q');damage(state.player,30);damage(state.player,30);const first=state.player.shield===70;state.time=0.17;damage(state.player,30);first&&state.player.shield===40`);
 check('all four modes cap simultaneous hostile projectiles', `let safe=true;for(const mode of['easy','medium','hard','q']){state=fresh(mode);spawn('raider',400);const cap=difficultyRules().projectileCap;for(let i=0;i<100;i++)enemyVolley(state.enemies[0]);safe=safe&&state.shots.length<=cap;}safe`);
@@ -902,16 +902,16 @@ check('target-lock fires once per tap and its HUD bar recharges with game time',
  state=fresh();state.unlocks=['target','barrage'];state.mode='playing';spawn('cube',400);const target=state.enemies[0];target.y=250;
  const press={code:'KeyR',preventDefault(){}};
  handleKeyDown(press);hud();
- const singleShot=state.traces.length===1&&ui.targetCharge.value===0&&ui.targetChargeText.textContent==='4.0s';
+ const singleShot=state.traces.length===1&&ui.targetCharge.value===0&&ui.targetChargeText.textContent==='8.0s';
  pause();update(3);
  const paused=ui.targetCharge.value===0;
  pause();
- update(2);
- const half=ui.targetCharge.value===2&&ui.targetChargeText.textContent==='2.0s';
- update(2);handleKeyDown({...press,repeat:true});update(0);
- const ready=ui.targetCharge.value===4&&ui.targetChargeText.textContent==='READY'&&state.traces.length===0;
+ update(4);
+ const half=ui.targetCharge.value===4&&ui.targetChargeText.textContent==='4.0s';
+ update(4);handleKeyDown({...press,repeat:true});update(0);
+ const ready=ui.targetCharge.value===8&&ui.targetChargeText.textContent==='READY'&&state.traces.length===0;
  handleKeyDown(press);
- singleShot&&paused&&half&&ready&&state.traces.length===1&&state.player.targetCooldown===4
+ singleShot&&paused&&half&&ready&&state.traces.length===1&&state.player.targetCooldown===8
 `);
 check('Phaser Array locks in distance order and follows moving targets', `
  state=fresh();state.mode='playing';state.unlocks=['target'];
@@ -1244,9 +1244,9 @@ check('forward phaser ramps equally at 30, 60 and 120 FPS and counts as one adap
   for(let frame=1;frame<=fps*0.7;frame++){
    state.time=frame/fps;updatePrimary(false);
    if(state.time<FORWARD_CHARGE&&(ship.shield!==200||state.traces?.length))return false;
-   if(state.time===FORWARD_CHARGE&&(ship.shield!==196||state.traces[0].y!==PY-FORWARD_BOW))return false;
+   if(state.time===FORWARD_CHARGE&&(ship.shield!==192||state.traces[0].y!==PY-FORWARD_BOW))return false;
   }
-  return ship.shield===160&&ship.adaptation.hits===1&&!state.forwardBeam;
+  return ship.shield===120&&ship.adaptation.hits===1&&!state.forwardBeam;
  })
 `);
 check('forward beam follows drift, loses a sharp turn and restarts at base damage', `
@@ -1255,11 +1255,11 @@ check('forward beam follows drift, loses a sharp turn and restarts at base damag
  updatePrimary(true);
  state.time=FORWARD_CHARGE;updatePrimary(false);
  ship.x+=12;state.time=FORWARD_CHARGE+0.1;updatePrimary(false);
- const follows=state.forwardBeam.angle>0&&ship.shield===91;
+ const follows=state.forwardBeam.angle>0&&ship.shield===82;
  ship.x+=250;state.time=FORWARD_CHARGE+0.2;updatePrimary(false);
- const miss=ship.shield===91&&state.forwardBeam.angle<=FORWARD_TURN_RATE*0.2;
+ const miss=ship.shield===82&&state.forwardBeam.angle<=FORWARD_TURN_RATE*0.2;
  ship.x=400;state.time=FORWARD_CHARGE+0.3;updatePrimary(false);
- follows&&miss&&ship.shield===87
+ follows&&miss&&ship.shield===74
 `);
 
 check('Engineering selects the forward phaser once and respects a subsequent switch', `
