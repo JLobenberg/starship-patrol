@@ -1,6 +1,6 @@
 'use strict';
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const ui=Object.fromEntries(['overlay','label','title','message','start','storySkip','continue','save','load','saveStatus','shield','hull','shieldText','hullText','status','primaryLabel','switchPrimary','switchTarget','primaryMode','disruptorCharge','disruptorChargeText','torpedo','torpedoText','targetCharge','targetChargeText','barrageCharge','barrageChargeText','ultimateCharge','ultimateChargeText','distance','distanceText','kills','pause','fullscreen','gameShell','viewStatus','sound','music','choices','choice0','choice1','choice2','build','sector','sectorProgress','sectorDistance','difficulty','threat','frameRate','frameRateText','engine','musicVolume','musicLevel'].map(id=>[id,document.getElementById(id)]));
+const ui=Object.fromEntries(['overlay','label','title','message','start','storySkip','continue','save','load','saveStatus','shield','hull','shieldText','hullText','status','primaryLabel','switchPrimary','switchTarget','primaryMode','disruptorCharge','disruptorChargeText','torpedo','torpedoText','targetCharge','targetChargeText','barrageCharge','barrageChargeText','ultimateCharge','ultimateChargeText','spreadCharge','spreadChargeText','quantumCharge','quantumChargeText','lanceCharge','lanceChargeText','distance','distanceText','kills','pause','fullscreen','gameShell','viewStatus','sound','music','choices','choice0','choice1','choice2','build','sector','sectorProgress','sectorDistance','difficulty','threat','frameRate','frameRateText','engine','musicVolume','musicLevel'].map(id=>[id,document.getElementById(id)]));
 const missionUI=Object.fromEntries(['missionGoal','missionTarget','missionProgress','commsSpeaker','commsMessage'].map(id=>[id,document.getElementById(id)]));
 const weaponReadouts=document.querySelectorAll?.('[data-weapon]')??[];
 const W=1000,H=950,BASE_PY=595,SECTOR_LENGTH=8000,ROUTE=500+24*SECTOR_LENGTH+600,REFIT_INTERVAL=4,keys=new Set();
@@ -8,7 +8,7 @@ let PY=BASE_PY;
 canvas.width=W;canvas.height=H;
 const SHIELD_DELAY=7,SHIELD_RATE=2,LOW_SHIELD=25,TARGET_RECHARGE=8;
 const BLOCKADE_ARENA_Y=35;
-const ULTIMATE_CHARGE_TIME=80,ULTIMATE_WINDUP=0.35,ULTIMATE_SALVO_GAP=0.8,ULTIMATE_SALVOS=3;
+const ULTIMATE_CHARGE_TIME=80,ULTIMATE_WINDUP=0.35,ULTIMATE_SALVO_GAP=0.8,ULTIMATE_SALVOS=5;
 const OVERLOAD_BEAM_ANGLES=[-0.42,-0.21,0,0.21,0.42],OVERLOAD_BEAM_INTERVAL=0.11;
 const TORPEDO_CAPACITY=3,TORPEDO_FIRE_DELAY=0.2;
 const DISRUPTOR_BURST_SIZE=5,DISRUPTOR_SHOT_SPACING=0.075,DISRUPTOR_RECOVERY=0.42;
@@ -45,7 +45,7 @@ const BLOCKADE_DAMAGE_SCALE=0.75;
 const BLOCKADE_HULL_MULTIPLIER=1.05,BLOCKADE_ARMOR_RATE=0.08,BLOCKADE_ARMOR_PER_HIT=2;
 function weaponUnlocked(id){return (state.unlocks||[]).includes(id);}
 // Q: a fan of heavy pulses, each passing through every ship in its path.
-const SPREAD_ANGLES=[-0.42,-0.28,-0.14,0,0.14,0.28,0.42],SPREAD_RADIUS=8,SPREAD_DAMAGE=4;
+const SPREAD_ANGLES=[-0.42,-0.28,-0.14,0,0.14,0.28,0.42],SPREAD_RADIUS=11,SPREAD_DAMAGE=7;
 // The ship starts with disruptors alone; each other system comes online as the campaign gets busier.
 // [id, sector, name, key, patrol within that sector]
 const WEAPON_SCHEDULE=[['torpedo',1,'Photon torpedoes','E',4],['target',2,'Phaser Array','R',2],['barrage',6,'Phaser fan','V',1],['spread',8,'Piercing spread','Q',1],['overload',10,'Weapons Overload','G',1],['quantum',12,'Quantum torpedoes','F',1],['lance',15,'Heavy phaser lance','X',1]];
@@ -2180,14 +2180,14 @@ function specialWeapon(id){
   if(!fireTargetPhaser(45+p.phaserDamage*3))return false;
   p[field]=TARGET_RECHARGE;
  }
- if(id==='spread'){for(const angle of SPREAD_ANGLES)state.shots.push({x:p.x,y:PY-34,vx:Math.sin(angle)*760,vy:-Math.cos(angle)*760,r:SPREAD_RADIUS,damage:p.phaserDamage*SPREAD_DAMAGE,side:'player',kind:'phaser',pierce:true,struck:[],life:1.5});p[field]=5;tone('spread');}
- if(id==='quantum'){state.shots.push({x:p.x,y:PY-32,vx:0,vy:-470,r:9,damage:150+p.torpedoDamage-65,side:'player',kind:'torpedo',quantum:true,life:2.5});p[field]=8;tone('quantum');}
+ if(id==='spread'){for(const angle of SPREAD_ANGLES)state.shots.push({x:p.x,y:PY-34,vx:Math.sin(angle)*760,vy:-Math.cos(angle)*760,r:SPREAD_RADIUS,damage:p.phaserDamage*SPREAD_DAMAGE,side:'player',kind:'phaser',pierce:true,struck:[],life:1.5});p[field]=SPREAD_RECHARGE;tone('spread');}
+ if(id==='quantum'){state.shots.push({x:p.x,y:PY-32,vx:0,vy:-470,r:9,damage:150+p.torpedoDamage-65,side:'player',kind:'torpedo',quantum:true,life:2.5});p[field]=QUANTUM_RECHARGE;tone('quantum');}
  if(id==='lance'){
   const endY=state.gate?gateY():0;
   const hitDamage=180+p.phaserDamage*4;
   for(const e of state.enemies)if(e.arrival<=state.time&&e.y>=endY&&Math.abs(e.x-p.x)<e.r+28)damage(e,hitDamage,e.x,e.y,'phaser');
   if(state.gate)hitGate(hitDamage,p.x,endY);
-  state.traces??=[];state.traces.push({kind:'lance',side:'player',damage:hitDamage,x:p.x,y:PY-35,endX:p.x,endY,life:0.23,duration:0.23});p[field]=10;tone('lance');
+  state.traces??=[];state.traces.push({kind:'lance',side:'player',damage:hitDamage,x:p.x,y:PY-35,endX:p.x,endY,life:0.23,duration:0.23});p[field]=LANCE_RECHARGE;tone('lance');
  }
  if(id==='barrage'){
   state.barrage={start:state.time,next:state.time,fired:0};
@@ -2195,6 +2195,7 @@ function specialWeapon(id){
  }
  return true;
 }
+const SPREAD_RECHARGE=5,QUANTUM_RECHARGE=8,LANCE_RECHARGE=10;
 const BARRAGE_RECHARGE=10,BARRAGE_SWEEPS=3,BARRAGE_LANES=11;
 const BARRAGE_SWEEP_GAP=0.23,BARRAGE_BEAM_GAP=0.02;
 function updateBarrage(){
@@ -2937,6 +2938,10 @@ ui.shield.max=p.maxShield;ui.hull.max=p.maxHull;ui.shield.value=p.shield;ui.hull
  ui.barrageCharge.value=state.barrage?0:BARRAGE_RECHARGE-barrageCooldown;
  ui.barrageChargeText.textContent=state.barrage?`SWEEP ${Math.ceil(state.barrage.fired/BARRAGE_LANES)}/${BARRAGE_SWEEPS}`:barrageCooldown>0?
   `${(Math.ceil(barrageCooldown*10)/10).toFixed(1)}s`:'READY';
+ for(const[meter,text,cooldown,full]of[[ui.spreadCharge,ui.spreadChargeText,p.spreadCooldown||0,SPREAD_RECHARGE],[ui.quantumCharge,ui.quantumChargeText,p.quantumCooldown||0,QUANTUM_RECHARGE],[ui.lanceCharge,ui.lanceChargeText,p.lanceCooldown||0,LANCE_RECHARGE]]){
+  meter.max=full;meter.value=full-cooldown;
+  text.textContent=cooldown>0?`${(Math.ceil(cooldown*10)/10).toFixed(1)}s`:'READY';
+ }
  ui.ultimateCharge.max=ULTIMATE_CHARGE_TIME;
  ui.ultimateCharge.value=p.ultimateCharge;
  ui.ultimateChargeText.textContent=state.ultimate?
@@ -2946,7 +2951,6 @@ ui.shield.max=p.maxShield;ui.hull.max=p.maxHull;ui.shield.value=p.shield;ui.hull
  ui.status.textContent=state.mode==='briefing'?'Awaiting departure.':state.mode==='lost'?'Structural integrity lost.':state.mode==='upgrade'?(state.moduleRefit?'Sector secured. Choose one module.':'Sector secured. Choose one refit.'):state.station?.docking?'Docking service in progress.':!shieldsOnline()?'Hull exposed. Shield emitters offline.':lowShields()?`Shields below 25%. ${recovery}`:p.shield>=p.maxShield?'Shields at full strength.':recovery;
  ui.distance.max=ROUTE;ui.sector.textContent=`${Math.max(1,state.next)} / ${encounters.length}`;
  const sectorRoute=encounters[Math.max(0,state.next-1)],sectorProgress=Math.max(0,Math.min(1,(state.distance-sectorRoute.at)/SECTOR_LENGTH));ui.sectorProgress.max=100;ui.sectorProgress.value=sectorProgress*100;ui.sectorDistance.textContent=`${Math.floor(sectorProgress*100)}%`;
- const arsenal=document.getElementById('arsenal');arsenal.textContent=([['spread','Q: Piercing spread','spreadCooldown'],['quantum','F: Quantum torpedo','quantumCooldown'],['lance','X: Heavy phaser lance','lanceCooldown']].filter(([id])=>weaponUnlocked(id)).map(([id,name,field])=>`${name} / ${(p[field]||0)>0?p[field].toFixed(1)+'s':'READY'}`).join(' | ')||'');
  const counts={};for(const id of state.upgrades)counts[id]=(counts[id]||0)+1;
  const rewardSector=Math.min(encounters.length,state.journey||state.gate?Math.ceil(Math.max(1,state.next)/2)*2:(Math.floor(state.next/2)+1)*2);
  ui.build.textContent=(state.upgrades.length?Object.entries(counts).map(([id,n])=>`${upgrades[id].name} x${n}`).join(' | '):'No refits installed.')+` / Next ${rewardSector%REFIT_INTERVAL===0?'refit':'module'} after sector ${rewardSector}.`;

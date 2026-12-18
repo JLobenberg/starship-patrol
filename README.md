@@ -97,7 +97,7 @@ The forward phaser charges along the saucer rim for 0.1 seconds, fires straight 
 
 The primary disruptor fires five quick bolts per burst once fully calibrated. Tap Space for one burst or hold Space to start a burst every 0.72 seconds. The bolts are spaced 0.075 seconds apart. The HUD shows the 0.42-second recovery after the last bolt. R fires independently. V sweeps 11 instant beams from left to right three times over 0.66 seconds. It keeps the previous firing lanes and total damage budget. The HUD tracks the current sweep and the 10-second recharge after the last beam.
 
-Weapons Overload charges in 80 seconds of active combat. G commits three combined salvos 0.8 seconds apart after a short windup. Each salvo fires a photon torpedo, a phaser fan, disruptors, and five instant phaser beams that sweep left to right, one at a time. You can keep moving while it fires. Regular weapons pause until the last beam, and Overload uses its own charge.
+Weapons Overload charges in 80 seconds of active combat. G commits five combined salvos 0.8 seconds apart after a short windup. Each salvo fires a photon torpedo, a phaser fan, disruptors, and five instant phaser beams that sweep left to right, one at a time. You can keep moving while it fires. Regular weapons pause until the last beam, and Overload uses its own charge.
 
 The photon launcher holds three rounds with 0.2 seconds between shots. Direct hits on ships also damage nearby enemies, with damage falling off out to 105 playfield units. Rounds reload one at a time, taking 3 seconds each at base. The HUD shows rounds loaded and time to the next round.
 

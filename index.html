@@ -80,7 +80,7 @@ progress::-webkit-progress-value{background:var(--accent)}
 .small,.mission-target,.mission-progress{font-size:12px;line-height:1.45}
 .mission-goal{font:bold 19px Arial;margin-bottom:6px}
 #threat{padding:9px 0;border-block:1px solid var(--line);color:#d2e4f4}
-#arsenal:empty{display:none}
+
 .comms-copy{color:#d9e8ef;font-size:13px}
 select{width:100%;margin:6px 0}
 label{font-size:12px}
@@ -170,7 +170,12 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
       <progress data-weapon="barrage" id="barrageCharge" max="10" value="10" aria-label="Phaser barrage recharge" aria-describedby="barrageChargeText"></progress>
       <div class="readout" data-weapon="overload"><span>Weapons Overload [G]</span><span id="ultimateChargeText">0%</span></div>
       <progress data-weapon="overload" id="ultimateCharge" max="80" value="0" aria-label="Weapons Overload charge" aria-describedby="ultimateChargeText"></progress>
-      <p class="small" id="arsenal"></p>
+      <div class="readout" data-weapon="spread"><span>Piercing spread [Q]</span><span id="spreadChargeText">READY</span></div>
+      <progress data-weapon="spread" id="spreadCharge" max="5" value="5" aria-label="Piercing spread recharge" aria-describedby="spreadChargeText"></progress>
+      <div class="readout" data-weapon="quantum"><span>Quantum torpedoes [F]</span><span id="quantumChargeText">READY</span></div>
+      <progress data-weapon="quantum" id="quantumCharge" max="8" value="8" aria-label="Quantum torpedoes recharge" aria-describedby="quantumChargeText"></progress>
+      <div class="readout" data-weapon="lance"><span>Heavy phaser lance [X]</span><span id="lanceChargeText">READY</span></div>
+      <progress data-weapon="lance" id="lanceCharge" max="10" value="10" aria-label="Heavy phaser lance recharge" aria-describedby="lanceChargeText"></progress>
 
     </section>
 </aside>
@@ -251,4 +256,4 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
     </section>
   </div>
 </aside></div>
-<footer>Unofficial fan-inspired prototype. Generated painted artwork and synthesized sound. Original Suno score: Beyond the Halcyon Veil (personal, non-commercial use).</footer><dialog id="quitDialog" aria-labelledby="quitTitle"><form method="dialog"><h2 id="quitTitle">Return to the main menu?</h2><p>Are you sure you’d like to go back to the main menu? Any progress you haven’t saved will be lost.</p><div><button value="stay" autofocus>Keep playing</button><button value="quit">Quit to main menu</button></div></form></dialog></main><script src="graphics.js?v=obsidian-armada"></script><script src="assets/phaser-array.js?v=texture-1"></script><script src="sound.js?v=obsidian-armada"></script><script src="arcade.js?v=arcade-2"></script><script src="dogfight.js?v=arena-2"></script><script src="game.js?v=roam-2"></script></body></html>
+<footer>Unofficial fan-inspired prototype. Generated painted artwork and synthesized sound. Original Suno score: Beyond the Halcyon Veil (personal, non-commercial use).</footer><dialog id="quitDialog" aria-labelledby="quitTitle"><form method="dialog"><h2 id="quitTitle">Return to the main menu?</h2><p>Are you sure you’d like to go back to the main menu? Any progress you haven’t saved will be lost.</p><div><button value="stay" autofocus>Keep playing</button><button value="quit">Quit to main menu</button></div></form></dialog></main><script src="graphics.js?v=obsidian-armada"></script><script src="assets/phaser-array.js?v=texture-1"></script><script src="sound.js?v=obsidian-armada"></script><script src="arcade.js?v=arcade-2"></script><script src="dogfight.js?v=arena-2"></script><script src="game.js?v=power-3"></script></body></html>

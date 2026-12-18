@@ -520,7 +520,7 @@ check('Weapons Overload charges in combat and unlocks no sooner than 80 active s
  updateUltimate(0.02);hud();const ready=ui.ultimateChargeText.textContent==='READY';
  handleKeyDown(key);hud();idle&&queued&&early&&ready&&state.ultimate&&p.ultimateCharge===0&&ui.ultimateChargeText.textContent==='WINDUP'
 `);
-check('Weapons Overload fires three aimed salvos without spending normal weapon charge', `
+check('Weapons Overload fires five aimed salvos without spending normal weapon charge', `
  state=fresh();state.unlocks=['torpedo','target','overload','barrage'];state.mode='playing';PY=BASE_PY;
  spawn('cruiser',500);state.enemies[0].y=200;
  const p=state.player;p.ultimateCharge=80;
@@ -528,7 +528,7 @@ check('Weapons Overload fires three aimed salvos without spending normal weapon 
  handleKeyDown(key);state.time=0.34;updateUltimate(0.34);
  const winding=state.shots.length===0&&!torpedo()&&!specialWeapon('target');
  let timing=true;
- for(const [i,x] of [410,520,630].entries()){
+ for(const [i,x] of [410,520,630,300,450].entries()){
   p.x=x;
   const started=0.35+0.8*i;
   for(let beam=0;beam<5;beam++){
@@ -536,14 +536,14 @@ check('Weapons Overload fires three aimed salvos without spending normal weapon 
    const ray=state.traces.at(-1),slope=(ray.endX-ray.x)/(ray.y-ray.endY);
    timing=timing&&state.shots.length===(i+1)*11&&state.shots.at(-1).x===x&&
     Math.abs(slope-Math.tan((beam-2)*0.21))<0.001;
-   if(i===2&&beam<4)timing=timing&&Boolean(state.ultimate);
+   if(i===4&&beam<4)timing=timing&&Boolean(state.ultimate);
    state.time+=0.05;updateUltimate(0);
    timing=timing&&state.traces.length===i*5+beam+1;
   }
  }
  const count=kind=>state.shots.filter(s=>s.kind===kind).length;
  winding&&timing&&!state.ultimate&&p.ultimateCharge===0&&p.torpedoAmmo===3&&!p.targetCooldown&&
- count('torpedo')===3&&count('disruptor')===9&&count('phaser')===21&&state.traces.length===15
+ count('torpedo')===5&&count('disruptor')===15&&count('phaser')===35&&state.traces.length===25
 `);
 check('Overload beams hit the nearest ship in their lane and respect the blockade forcefield', `
  state=fresh();state.mode='playing';PY=BASE_PY;
@@ -559,7 +559,7 @@ check('Overload beams hit the nearest ship in their lane and respect the blockad
  fireOverloadBeam(0);
  aimed&&gate.hp===gate.maxHp&&gate.fieldHit?.x===500&&far.shield===far.maxShield
 `);
-check('new weapon keys and cooldowns appear only after selection', `state=fresh();hud();const locked=!document.getElementById('arsenal').textContent.includes('Q:');state.unlocks=['spread'];state.player.spreadCooldown=4.5;hud();locked&&document.getElementById('arsenal').textContent.includes('Q: Piercing spread / 4.5s')`);
+check('new weapon keys and cooldowns appear only after selection', `state=fresh();hud();const meter=document.getElementById('spreadCharge');const locked=meter.style.display==='none';state.unlocks=['spread'];state.player.spreadCooldown=4.5;hud();locked&&meter.style.display===''&&document.getElementById('spreadChargeText').textContent==='4.5s'&&meter.value===0.5`);
 check('a photon direct hit splashes nearby active enemies once', `
  state=fresh();state.mode='playing';
  for(const x of [500,550,620,450])spawn('fighter',x);
