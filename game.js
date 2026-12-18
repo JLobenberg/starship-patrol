@@ -2318,10 +2318,8 @@ function updateUltimate(dt){
  }
 }
 function fireOverloadTorpedoFan(){
- const torpedoFan=[-0.35,-0.21,-0.07,0.07,0.21,0.35];
- for(const [index,angle]of torpedoFan.entries()){
-  if(index%2===0)launchPhoton(angle);else launchQuantum(angle);
- }
+ for(const angle of [-0.35,-0.175,0,0.175,0.35])launchPhoton(angle);
+ launchQuantum();
 }
 function fireOverloadArsenal(ultimate){
  startForwardBeam(state.time,ultimate);
