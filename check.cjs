@@ -1697,3 +1697,15 @@ check('Y-wing heavy proton bomb hits harder and clears ships beyond the old blas
  arcadeMode.start('meridian');arcadeMode.shoot('Q');const original=state.arcade.rounds[0];
  blast&&bwing.kind==='tricobalt'&&bwing.power===160&&original.kind==='tricobalt'&&original.power===145
 `);
+check('Y-wing ion cannon has 18 charges and faster cooling while Meridian recharge remains unchanged', `
+ arcadeMode.start('meridian','starfighter');const ion=state.arcade;
+ arcadeMode.shoot('Space');const first=ion.arrayAmmo===17&&ion.arrayNext===.45;
+ state.time=.46;arcadeMode.shoot('Space');const quick=ion.arrayAmmo===17&&Math.abs(ion.arrayNext-.91)<.0001;
+ for(let i=0;i<40;i++){state.time+=.34;arcadeMode.shoot('Space');}
+ const sustained=ion.rounds.length===42&&ion.arrayAmmo>0;
+ state.time+=10;arcadeMode.shoot('Space');const cooled=ion.arrayAmmo===17;
+ arcadeMode.start('meridian');const original=state.arcade;
+ state.enemies=[];spawn('cruiser',state.player.x);Object.assign(state.enemies[0],{arrival:0,y:PY-180,shield:100,hull:100});
+ arcadeMode.shoot('Space');const old=original.arrayAmmo===5&&original.arrayNext===1.5;
+ first&&quick&&sustained&&cooled&&old
+`);

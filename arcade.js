@@ -53,10 +53,13 @@ const arcadeMode = (() => {
 // Meridian array magazine, modelled on photon torpedoes: ARRAY_CAPACITY pulses, spent one per shot,
  // reloaded one at a time (ARRAY_RELOAD each) once the magazine is no longer full; empty means no fire until one reloads.
  const ARRAY_CAPACITY=6,ARRAY_RELOAD=1.5;
+ const ION_CAPACITY=18,ION_RELOAD=.45;
+ function arraySpec(run){return run.theme==='starfighter'?[ION_CAPACITY,ION_RELOAD]:[ARRAY_CAPACITY,ARRAY_RELOAD];}
  function arrayRefill(run,now){
-  run.arrayAmmo??=ARRAY_CAPACITY;
-  while(run.arrayAmmo<ARRAY_CAPACITY&&now>=run.arrayNext){run.arrayAmmo++;run.arrayNext+=ARRAY_RELOAD;}
-  if(run.arrayAmmo>=ARRAY_CAPACITY)run.arrayNext=0;
+  const [capacity,reload]=arraySpec(run);
+  run.arrayAmmo??=capacity;
+  while(run.arrayAmmo<capacity&&now+1e-8>=run.arrayNext){run.arrayAmmo++;run.arrayNext+=reload;}
+  if(run.arrayAmmo>=capacity)run.arrayNext=0;
  }
  function ray(bank,color,width,power,angle=0,lock=null,pierce=false,duration=.16){
   const port=mount(state.arcade.ship,bank),x=state.player.x+port[0],y=PY+port[1];
@@ -173,7 +176,7 @@ const arcadeMode = (() => {
   if(key==='Space'){
    if(science){
     arrayRefill(run,now);if(run.arrayAmmo<1)return;
-    launch(0,0,31,'ion',ionColor,760,7);if(run.arrayAmmo===ARRAY_CAPACITY)run.arrayNext=now+ARRAY_RELOAD;run.arrayAmmo--;
+    launch(0,0,31,'ion',ionColor,760,7);if(run.arrayAmmo===ION_CAPACITY)run.arrayNext=now+ION_RELOAD;run.arrayAmmo--;
     tone('ionCannon');
    }else{
     const banks=tank?[-.9,-.35,.35,.9]:falcon?[-.5,.5]:[-.7,.7];
@@ -340,9 +343,10 @@ const arcadeMode = (() => {
    if(run.ship==='meridian'&&key==='Space'){
     // magazine meter, same read-out as the photon torpedoes: shots left, plus time to the next reload
     arrayRefill(run,state.time);
-    const reloading=run.arrayAmmo<ARRAY_CAPACITY,wait=reloading?Math.max(0,run.arrayNext-state.time):0;
-    bar.max=ARRAY_CAPACITY;bar.value=reloading?run.arrayAmmo+1-wait/ARRAY_RELOAD:run.arrayAmmo;
-    text=run.arrayAmmo+'/'+ARRAY_CAPACITY+(reloading?' · '+(Math.ceil(wait*10)/10).toFixed(1)+'s':'');
+    const [capacity,reload]=arraySpec(run);
+    const reloading=run.arrayAmmo<capacity,wait=reloading?Math.max(0,run.arrayNext-state.time):0;
+    bar.max=capacity;bar.value=reloading?run.arrayAmmo+1-wait/reload:run.arrayAmmo;
+    text=run.arrayAmmo+'/'+capacity+(reloading?' · '+(Math.ceil(wait*10)/10).toFixed(1)+'s':'');
     if(status.textContent!==text)status.textContent=text;
     continue;
    }
