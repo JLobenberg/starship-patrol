@@ -9,6 +9,7 @@ canvas.width=W;canvas.height=H;
 const SHIELD_DELAY=7,SHIELD_RATE=2,LOW_SHIELD=25,TARGET_RECHARGE=8;
 const BLOCKADE_ARENA_Y=35;
 const ULTIMATE_CHARGE_TIME=120,ULTIMATE_WINDUP=0.35,ULTIMATE_SALVO_GAP=1,ULTIMATE_SALVOS=2;
+const OVERLOAD_CUBE_SHIELD_SHARE=0.85;
 const OVERLOAD_BEAM_ANGLES=[-0.42,-0.21,0,0.21,0.42],OVERLOAD_BEAM_INTERVAL=0.11;
 const TORPEDO_CAPACITY=3,TORPEDO_FIRE_DELAY=0.2;
 // Arcade carries one extra of each torpedo.
@@ -1654,7 +1655,7 @@ function dropHullSalvage(enemy){
  state.repairDrops=(state.repairDrops??0)+1;
  state.pickups.push({x:enemy.x,y:enemy.y,kind:'hull',amount:enemy.type==='cube'?20:15});
 }
-function damage(target,n,hitX=target.x,hitY=target===state.player?PY-45:target.y+30,weapon,continuing=false){
+function damage(target,n,hitX=target.x,hitY=target===state.player?PY-45:target.y+30,weapon,continuing=false,cubeDamage){
  if(n<=0)return;
  if(target===state.player){if(state.time-(target.lastDamageAt??-Infinity)<difficultyRules().hitGrace)return;target.lastDamageAt=state.time;n*=target.damageFactor;
  if(weapon==='shieldBreaker')n+=Math.min(n*0.35,Math.max(0,target.shield-n));}
@@ -1664,6 +1665,14 @@ function damage(target,n,hitX=target.x,hitY=target===state.player?PY-45:target.y
   if(target.adaptation.hits>=3)n*=target.type==='cube'?0.78:0.74;
  }
  if(target.bulwark>0)n*=1-ANVIL_BULWARK_REDUCTION;
+ if(cubeDamage&&target.type==='cube'){
+  // One Overload can strip most of a fresh cube's shields. Earlier damage still counts.
+  const shieldCapacity=target.maxShield+(target.maxSecondaryShield||0);
+  const dealt=cubeDamage.get(target)??0;
+  n=Math.min(n,Math.max(0,shieldCapacity*OVERLOAD_CUBE_SHIELD_SHARE-dealt));
+  if(n<=0)return;
+  cubeDamage.set(target,dealt+n);
+ }
  const beforeHull=target.hull;
  const outer=Math.min(target.shield,n);target.shield-=outer;const inner=Math.min(target.secondaryShield||0,n-outer);if(target.secondaryShield!==undefined)target.secondaryShield-=inner;
  const absorbed=outer+inner;
@@ -1686,7 +1695,7 @@ function detonateTorpedo(shot,target){
  for(const enemy of state.enemies){
   if(enemy===target||enemy.hull<=0||enemy.arrival>state.time||crossesWayfarerBarrier(target.y,enemy.y))continue;
   const distance=Math.hypot(enemy.x-target.x,enemy.y-target.y);
-  if(distance<radius)damage(enemy,shot.damage*0.45*(1-distance/radius),target.x,target.y,'torpedo');
+  if(distance<radius)damage(enemy,shot.damage*0.45*(1-distance/radius),target.x,target.y,'torpedo',false,shot.cubeDamage);
  }
  state.traces??=[];
  state.traces.push({kind:'photonBlast',x:target.x,y:target.y,radius,life:0.28,duration:0.28});
@@ -2107,7 +2116,7 @@ function updateForwardBeam(fireState=state){
   if(!contact)continue;
   const amount=FORWARD_PULSES[beam.ramp++]*state.player.phaserDamage/5;
   trace.damage=amount*4;
-  applyPhaserHit(ray,amount,beam);
+  applyPhaserHit(ray,amount,beam,fireState.cubeDamage);
   if(contact.hull<=0||contact.hp<=0)break;
  }
  if(age+1e-8>=FORWARD_DURATION)fireState.forwardBeam=null;
@@ -2154,13 +2163,13 @@ function torpedo(){
  tone('torpedo');
  return true;
 }
-function launchPhoton(angle=0){
+function launchPhoton(angle=0,cubeDamage){
  const p=state.player;
- state.shots.push({x:p.x,y:PY-30,vx:Math.sin(angle)*420,vy:-Math.cos(angle)*420,r:8,damage:p.torpedoDamage,side:'player',kind:'torpedo',life:2.5});
+ state.shots.push({x:p.x,y:PY-30,vx:Math.sin(angle)*420,vy:-Math.cos(angle)*420,r:8,damage:p.torpedoDamage,side:'player',kind:'torpedo',life:2.5,cubeDamage});
 }
-function launchQuantum(angle=0){
+function launchQuantum(angle=0,cubeDamage){
  const p=state.player;
- state.shots.push({x:p.x,y:PY-32,vx:Math.sin(angle)*470,vy:-Math.cos(angle)*470,r:9,damage:150+p.torpedoDamage-65,side:'player',kind:'torpedo',quantum:true,life:2.5});
+ state.shots.push({x:p.x,y:PY-32,vx:Math.sin(angle)*470,vy:-Math.cos(angle)*470,r:9,damage:150+p.torpedoDamage-65,side:'player',kind:'torpedo',quantum:true,life:2.5,cubeDamage});
  tone('quantum');
 }
 function reloadTorpedoes(p,dt){
@@ -2198,9 +2207,9 @@ function specialWeapon(id){
  if(id==='barrage')startBarrage();
  return true;
 }
-function firePiercingSpread(){
+function firePiercingSpread(cubeDamage){
  const p=state.player;
- for(const angle of SPREAD_ANGLES)state.shots.push({x:p.x,y:PY-34,vx:Math.sin(angle)*760,vy:-Math.cos(angle)*760,r:SPREAD_RADIUS,damage:p.phaserDamage*SPREAD_DAMAGE,side:'player',kind:'phaser',pierce:true,struck:[],life:1.5});
+ for(const angle of SPREAD_ANGLES)state.shots.push({x:p.x,y:PY-34,vx:Math.sin(angle)*760,vy:-Math.cos(angle)*760,r:SPREAD_RADIUS,damage:p.phaserDamage*SPREAD_DAMAGE,side:'player',kind:'phaser',pierce:true,struck:[],life:1.5,cubeDamage});
  tone('spread');
 }
 function fireHeavyLance(){
@@ -2226,7 +2235,7 @@ function updateBarrage(fireState=state){
   const lane=barrage.fired%BARRAGE_LANES;
   if(lane===0)tone('barrage');
   // Three sweeps retain the damage budget of the original four fans.
-  firePhaserRay((lane-5)*0.13,(8+state.player.phaserDamage)*4/BARRAGE_SWEEPS,true);
+  firePhaserRay((lane-5)*0.13,(8+state.player.phaserDamage)*4/BARRAGE_SWEEPS,true,fireState.cubeDamage);
   if(++barrage.fired===BARRAGE_SWEEPS*BARRAGE_LANES){
    fireState.barrage=null;
    if(fireState===state)state.player.barrageCooldown=BARRAGE_RECHARGE;
@@ -2269,7 +2278,7 @@ function updateTargetPhaser(fireState=state){
   if(state.enemies.includes(candidate)&&candidate.hull>0&&candidate.arrival<=state.time&&candidate.y>front&&candidate.y<H){target=candidate;break;}
  }
  if(target){
-  damage(target,salvo.hitDamage,target.x,target.y,'phaser');
+  damage(target,salvo.hitDamage,target.x,target.y,'phaser',false,fireState.cubeDamage);
   state.traces??=[];
   state.traces.push({kind:'targetPhaser',x:state.player.x,y:PY-35,endX:target.x,endY:target.y,lockTarget:target,firedAt:state.time,damage:salvo.hitDamage,side:'player',life:ARRAY_BEAM_DURATION,duration:ARRAY_BEAM_DURATION});
   tone('phaserArray');
@@ -2280,7 +2289,7 @@ function startUltimate(){
  const p=state.player;
  if(state.mode!=='playing'||!weaponUnlocked('overload')||state.ultimate||p.ultimateCharge<ULTIMATE_CHARGE_TIME)return;
  p.ultimateCharge=0;
- state.ultimate={fired:0,beam:0,nextAt:state.time+ULTIMATE_WINDUP};
+ state.ultimate={fired:0,beam:0,nextAt:state.time+ULTIMATE_WINDUP,cubeDamage:new WeakMap()};
  tone('ultimateCharge');
 }
 function updateUltimate(dt){
@@ -2303,14 +2312,14 @@ function updateUltimate(dt){
  if(ultimate.beam===0){
   // Give each volley its full timing even when a frame arrives late.
   ultimate.nextAt=state.time;
-  if(ultimate.fired===0)fireOverloadTorpedoFan();
+  if(ultimate.fired===0)fireOverloadTorpedoFan(ultimate.cubeDamage);
   fireOverloadArsenal(ultimate);
-  fireOverloadSalvo();
+  fireOverloadSalvo(ultimate.cubeDamage);
   ultimate.fired++;
  }
  // Stagger the extra Array shot until the first pass reaches its center beam.
- if(ultimate.fired===1&&ultimate.beam===2)fireTargetPhaser(45+p.phaserDamage*3,{},1);
- fireOverloadBeam(OVERLOAD_BEAM_ANGLES[ultimate.beam]);
+ if(ultimate.fired===1&&ultimate.beam===2)fireTargetPhaser(45+p.phaserDamage*3,{cubeDamage:ultimate.cubeDamage},1);
+ fireOverloadBeam(OVERLOAD_BEAM_ANGLES[ultimate.beam],ultimate.cubeDamage);
  ultimate.beam++;
  if(ultimate.beam<OVERLOAD_BEAM_ANGLES.length){
   ultimate.nextAt+=OVERLOAD_BEAM_INTERVAL;
@@ -2319,33 +2328,33 @@ function updateUltimate(dt){
   ultimate.nextAt+=ULTIMATE_SALVO_GAP-OVERLOAD_BEAM_INTERVAL*(OVERLOAD_BEAM_ANGLES.length-1);
  }
 }
-function fireOverloadTorpedoFan(){
- for(const angle of [-0.35,-0.175,0,0.175,0.35])launchPhoton(angle);
- launchQuantum();
+function fireOverloadTorpedoFan(cubeDamage){
+ for(const angle of [-0.35,-0.175,0,0.175,0.35])launchPhoton(angle,cubeDamage);
+ launchQuantum(0,cubeDamage);
 }
 function fireOverloadArsenal(ultimate){
  startForwardBeam(state.time,ultimate);
  fireTargetPhaser(45+state.player.phaserDamage*3,ultimate);
  startBarrage(ultimate);
- firePiercingSpread();
+ firePiercingSpread(ultimate.cubeDamage);
 }
-function fireOverloadSalvo(){
+function fireOverloadSalvo(cubeDamage){
  const p=state.player;
  for(const angle of [-0.18,0,0.18]){
   state.shots.push({x:p.x+12,y:PY-34,vx:Math.sin(angle)*730,vy:-Math.cos(angle)*730,r:5,
-   damage:p.phaserDamage*DISRUPTOR_DAMAGE_SCALE,side:'player',kind:'disruptor',life:1.1});
+   damage:p.phaserDamage*DISRUPTOR_DAMAGE_SCALE,side:'player',kind:'disruptor',life:1.1,cubeDamage});
  }
  for(let i=-3;i<=3;i++){
   const angle=i*0.18;
   state.shots.push({x:p.x,y:PY-34,vx:Math.sin(angle)*730,vy:-Math.cos(angle)*730,r:4,
-   damage:4+p.phaserDamage,side:'player',kind:'phaser',life:1.3});
+   damage:4+p.phaserDamage,side:'player',kind:'phaser',life:1.3,cubeDamage});
  }
  p.disruptorFlash=DISRUPTOR_FLASH_TIME;
  burst(p.x,PY-35,'#ffe9b3',14);
  tone('ultimateSalvo');
 }
-function fireOverloadBeam(angle){
- firePhaserRay(angle,6+state.player.phaserDamage);
+function fireOverloadBeam(angle,cubeDamage){
+ firePhaserRay(angle,6+state.player.phaserDamage,false,cubeDamage);
  tone('ultimateBeam');
 }
 function tracePhaserRay(angle,mode){
@@ -2387,19 +2396,19 @@ function tracePhaserRay(angle,mode){
  const obstacle=blocker==='rock'?hitRockTarget:blocker==='gate'?state.gate:blocker==='wreck'?wreck:null;
  return {x,y,endX,endY,target,blocker,obstacle};
 }
-function applyPhaserHit(ray,hitDamage,beam){
+function applyPhaserHit(ray,hitDamage,beam,cubeDamage){
  const {target,blocker,obstacle,endX,endY}=ray;
  if(target){
   const continuing=beam?.hitShips.has(target);
-  damage(target,hitDamage,endX,endY,'phaser',continuing);
+  damage(target,hitDamage,endX,endY,'phaser',continuing,cubeDamage);
   beam?.hitShips.add(target);
  }else if(blocker==='gate')hitGate(hitDamage,endX,gateY());
  else if(blocker==='wreck')damageWreckfield(obstacle,endX,wreckY(obstacle),hitDamage);
  else if(beam&&blocker==='rock')damageRock(obstacle,hitDamage);
 }
-function firePhaserRay(angle,hitDamage,barrage=false){
+function firePhaserRay(angle,hitDamage,barrage=false,cubeDamage){
  const ray=tracePhaserRay(angle,barrage?'barrage':'overload');
- applyPhaserHit(ray,hitDamage);
+ applyPhaserHit(ray,hitDamage,undefined,cubeDamage);
  const {x,y,endX,endY}=ray;
  const duration=barrage?0.055:0.095;
  state.traces??=[];
@@ -2817,7 +2826,7 @@ function update(dt,syncHud=true){
    hitGate(s.damage,s.x,gateY());
    if(s.kind==='torpedo')tone('torpedoImpact');
   }continue;}
-  if(s.side==='enemy'){if(splitMortar(s))continue;if(projectileOverlaps(s,p.x,PY,30+s.r)){damage(p,Math.min(s.damage,difficultyRules().maxHit),s.x,s.y,s.shieldPressure?'shieldBreaker':undefined);s.life=0;burst(s.x,s.y,p.shield>0?'#79dfff':'#ffb067',6);}else hitWayfarer(s);}else{for(const e of state.enemies){if(state.time>=e.arrival&&e.hull>0&&!s.struck?.includes(e)&&projectileOverlaps(s,e.x,e.y,e.r+s.r)){damage(e,s.damage,s.x,s.y,s.kind);if(s.kind==='torpedo')detonateTorpedo(s,e);if(!s.pierce)s.life=0;burst(s.x,s.y,typeof weaponVisual==='function'?weaponVisual(s).color:s.quantum?'#9cddff':s.kind==='torpedo'?'#ff664b':'#ff9b42',s.kind==='torpedo'?25:5);if(s.pierce){s.struck.push(e);continue;}break;}}}}
+  if(s.side==='enemy'){if(splitMortar(s))continue;if(projectileOverlaps(s,p.x,PY,30+s.r)){damage(p,Math.min(s.damage,difficultyRules().maxHit),s.x,s.y,s.shieldPressure?'shieldBreaker':undefined);s.life=0;burst(s.x,s.y,p.shield>0?'#79dfff':'#ffb067',6);}else hitWayfarer(s);}else{for(const e of state.enemies){if(state.time>=e.arrival&&e.hull>0&&!s.struck?.includes(e)&&projectileOverlaps(s,e.x,e.y,e.r+s.r)){damage(e,s.damage,s.x,s.y,s.kind,false,s.cubeDamage);if(s.kind==='torpedo')detonateTorpedo(s,e);if(!s.pierce)s.life=0;burst(s.x,s.y,typeof weaponVisual==='function'?weaponVisual(s).color:s.quantum?'#9cddff':s.kind==='torpedo'?'#ff664b':'#ff9b42',s.kind==='torpedo'?25:5);if(s.pierce){s.struck.push(e);continue;}break;}}}}
  for(const beam of state.beams){beam.age+=dt;if(beam.owner.hull<=0&&!beam.fired){beam.age=99;continue;}
   const lock=state.difficulty==='q'?0.35:state.difficulty==='easy'?0.55:state.difficulty==='hard'?0.4:0.45;
   if(!beam.fired&&beam.age<beam.charge-lock){const lead=state.difficulty==='q'?0.55:state.difficulty==='easy'?0.25:state.difficulty==='hard'?0.45:0.35,target=Math.max(120,Math.min(W-120,p.x+(p.vx||0)*lead))+(beam.fan||0);beam.aimX+=(target-beam.aimX)*(1-Math.exp(-dt*(aggressiveMode()?5:3)));beam.aimY=PY;beam.x=beam.owner.x+(beam.offset||0);beam.y=beam.owner.y+20;}
