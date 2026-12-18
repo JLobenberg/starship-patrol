@@ -203,6 +203,7 @@ const dogfightMode = (() => {
  function begin(id){
   const ship=SHIPS[id];
   closePicker();
+  configureBattlefield();
   state=fresh(ui.difficulty.value);
   state.mode='playing';
   Object.assign(state.player,{hull:ship.hull,maxHull:ship.hull,shield:ship.shield,maxShield:ship.shield,lastHit:-10,impacts:[]});
@@ -900,8 +901,9 @@ const dogfightMode = (() => {
 
  function track(event){
   const box=canvas.getBoundingClientRect();
-  mouse.x=(event.clientX-box.left)*W*ZOOM/box.width;
-  mouse.y=(event.clientY-box.top)*H*ZOOM/box.height;
+  const scale=Math.min(box.width/W,box.height/H);
+  mouse.x=clamp((event.clientX-box.left-(box.width-W*scale)/2)/scale,0,W)*ZOOM;
+  mouse.y=clamp((event.clientY-box.top-(box.height-H*scale)/2)/scale,0,H)*ZOOM;
  }
  const flying=()=>state.dogfight&&state.mode==='playing';
  // The canvas belongs to game.js, which loads later, so wire the mouse on first use.

@@ -146,6 +146,13 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
 #dogfightShips:has(.fleet-info) button{min-width:0;overflow-wrap:anywhere}
 @media(min-width:1210px) and (min-height:810px){#dogfightShips:has(.fleet-info){grid-template-columns:repeat(5,minmax(0,1fr))}}
 
+/* Wide tactical layout: edge-aligned stations, unobstructed battlefield between them. */
+@media(min-width:1081px){
+ #gameShell[data-screen="game"]{max-width:none;width:100%}
+ #gameShell[data-screen="game"] .layout{grid-template-columns:var(--side) minmax(0,1fr) var(--side);justify-content:stretch}
+ #gameShell[data-screen="game"] .viewport{width:100%;height:calc(100dvh - 86px)}
+ #gameShell[data-screen="game"] #game{width:100%;height:100%;aspect-ratio:auto;object-fit:contain;background:#080e1b}
+}
 /* The briefing and ship picker are menus; live telemetry belongs to a patrol. */
 #menuSettings{display:none}
 #gameShell[data-screen="menu"] .flight-hud,
@@ -168,6 +175,32 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
 @media(max-width:640px){
  #menuSettingsPanels{grid-template-columns:1fr}
  #gameShell[data-screen="menu"] .viewport{height:max(480px,calc(100dvh - 125px))}
+}
+/* The opening briefing is designed for the wide screen, not just a wider frame. */
+@media(min-width:1081px){
+ #gameShell[data-screen="menu"] #overlay>.eyebrow{font-size:clamp(12px,1vw,17px);padding:9px 26px}
+ #gameShell[data-screen="menu"] #title{font-size:clamp(42px,4vw,72px);margin:14px 0}
+ #gameShell[data-screen="menu"] #message{font-size:clamp(16px,1.25vw,22px);max-width:760px;line-height:1.5;margin:12px 0 16px}
+ #gameShell[data-screen="menu"] #gameModeField{width:min(340px,90%);font-size:14px}
+ #gameShell[data-screen="menu"] #gameModeField select{font-size:15px;padding:11px}
+ #gameShell[data-screen="menu"] #howToPlay{width:min(850px,94%);padding:15px 22px;font-size:clamp(13px,1vw,17px)}
+ #gameShell[data-screen="menu"] #howToPlay h3{font-size:14px;margin-bottom:7px}
+ #gameShell[data-screen="menu"] #howToPlay p{font-size:inherit;max-width:none}
+ #gameShell[data-screen="menu"] #howToPlay dl{font-size:inherit;gap:6px 14px}
+ #gameShell[data-screen="menu"] #start{font-size:18px;padding:15px 36px}
+ #gameShell[data-screen="menu"] #menuSettings summary,#gameShell[data-screen="menu"] #playtestMenu summary{font-size:15px}
+ #gameShell[data-screen="menu"] #dogfightShips{width:min(1380px,96%);gap:12px}
+ #gameShell[data-screen="menu"] #dogfightShips button{padding:13px 12px;font-size:clamp(12px,1vw,16px)}
+ #gameShell[data-screen="menu"] #dogfightShips .fleet-info{font-size:clamp(11px,.85vw,14px)}
+ #gameShell[data-screen="menu"] #dogfightShips canvas{max-height:21vh}
+}
+@media(min-width:1081px) and (max-height:800px){
+ #gameShell[data-screen="menu"] #title{font-size:clamp(36px,3vw,52px);margin:6px 0}
+ #gameShell[data-screen="menu"] #message{font-size:16px;margin:7px 0}
+ #gameShell[data-screen="menu"] #howToPlay{padding:9px 16px;font-size:13px}
+ #gameShell[data-screen="menu"] #howToPlay dl{gap:3px 12px}
+ #gameShell[data-screen="menu"] #start{font-size:15px;padding:11px 25px}
+ #gameShell[data-screen="menu"] #dogfightShips canvas{max-height:13vh}
 }
 </style></head><body><main id="gameShell" data-screen="menu">
 <header>
@@ -301,4 +334,4 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
     <span id="audioSettingsSlot" hidden></span>
   </div>
 </aside></div>
-<footer>Unofficial fan-inspired prototype. Generated painted artwork and synthesized sound. Original Suno score: Beyond the Halcyon Veil, Battle for the Halcyon Corridor and The Silent Flank (personal, non-commercial use).</footer><dialog id="quitDialog" aria-labelledby="quitTitle"><form method="dialog"><h2 id="quitTitle">Return to the main menu?</h2><p>Are you sure you’d like to go back to the main menu? Any progress you haven’t saved will be lost.</p><div><button value="stay" autofocus>Keep playing</button><button value="quit">Quit to main menu</button></div></form></dialog></main><script src="graphics.js?v=fleet-combat-1"></script><script src="assets/phaser-array.js?v=texture-1"></script><script src="sound.js?v=fleet-combat-1"></script><script src="arcade.js?v=fleet-combat-1"></script><script src="dogfight.js?v=fleet-combat-1"></script><script src="game.js?v=shield-pickup-1"></script></body></html>
+<footer>Unofficial fan-inspired prototype. Generated painted artwork and synthesized sound. Original Suno score: Beyond the Halcyon Veil, Battle for the Halcyon Corridor and The Silent Flank (personal, non-commercial use).</footer><dialog id="quitDialog" aria-labelledby="quitTitle"><form method="dialog"><h2 id="quitTitle">Return to the main menu?</h2><p>Are you sure you’d like to go back to the main menu? Any progress you haven’t saved will be lost.</p><div><button value="stay" autofocus>Keep playing</button><button value="quit">Quit to main menu</button></div></form></dialog></main><script src="graphics.js?v=fleet-combat-1"></script><script src="assets/phaser-array.js?v=texture-1"></script><script src="sound.js?v=fleet-combat-1"></script><script src="arcade.js?v=widescreen-1"></script><script src="dogfight.js?v=widescreen-1"></script><script src="game.js?v=widescreen-1"></script></body></html>

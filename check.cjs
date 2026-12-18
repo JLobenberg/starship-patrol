@@ -1520,3 +1520,24 @@ check('Partial campaign shields conserve packs at the current repair limit', `
  state.player.shield=10;state.player.lastHit=state.time;update(0);
  remains&&state.player.shield===25&&state.pickups.length===0
 `);
+
+check('Wide battlefield scales patrol lanes and wreck boundaries without adding enemies', `
+ const original=encounters.flatMap(route=>route.waves.flatMap(wave=>wave.ships.map(([type,x])=>[type,x])));
+ const oldW=W;
+ (()=>{try{
+  setBattlefieldWidth(1500);
+  const wider=encounters.flatMap(route=>route.waves.flatMap(wave=>wave.ships.map(([type,x])=>[type,x])));
+  return W===1500&&canvas.width===1500&&canvas.height===H&&wider.length===original.length&&
+   wider.every(([type,x],i)=>type===original[i][0]&&Math.abs(x-original[i][1]*1.5)<.001&&x>=0&&x<=W)&&
+   Math.abs(WRECK_LEFT-97.5)<.001&&Math.abs(WRECK_RIGHT-952.5)<.001;
+ }finally{setBattlefieldWidth(oldW);}})()
+`);
+check('Arcade wide playfield retains fleet composition and permits flight to the far edge', `
+ const oldW=W;
+ (()=>{try{
+  setBattlefieldWidth(1500);ui.difficulty.value='medium';arcadeMode.start('reckoning');
+  const correct=state.enemies.length===14&&state.player.x===750;
+  state.player.x=W-51;keys.add('KeyD');update(.1);keys.clear();
+  return correct&&state.player.x===W-48&&state.enemies.every(e=>e.x>=0&&e.x<=W);
+ }finally{setBattlefieldWidth(oldW);}})()
+`);

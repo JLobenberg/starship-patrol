@@ -336,6 +336,7 @@ const arcadeMode = (() => {
  function start(shipId='reckoning'){
   const ship=dogfightMode.SHIPS[shipId];
   dogfightMode.closePicker();
+  configureBattlefield();
   dialoguePlayer?.stop();
   enableAudio();
   keys.clear();

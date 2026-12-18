@@ -3,7 +3,8 @@ const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const ui=Object.fromEntries(['overlay','label','title','message','start','storySkip','continue','save','load','saveStatus','shield','hull','shieldText','hullText','status','primaryLabel','switchPrimary','switchTarget','primaryMode','disruptorCharge','disruptorChargeText','torpedo','torpedoText','targetCharge','targetChargeText','barrageCharge','barrageChargeText','ultimateCharge','ultimateChargeText','spreadCharge','spreadChargeText','quantumCharge','quantumChargeText','lanceCharge','lanceChargeText','distance','distanceText','kills','pause','fullscreen','gameShell','viewStatus','sound','music','choices','choice0','choice1','choice2','build','sector','sectorProgress','sectorDistance','difficulty','threat','frameRate','frameRateText','engine','musicVolume','musicLevel'].map(id=>[id,document.getElementById(id)]));
 const missionUI=Object.fromEntries(['missionGoal','missionTarget','missionProgress','commsSpeaker','commsMessage'].map(id=>[id,document.getElementById(id)]));
 const weaponReadouts=document.querySelectorAll?.('[data-weapon]')??[];
-const W=1000,H=950,BASE_PY=595,SECTOR_LENGTH=8000,ROUTE=500+24*SECTOR_LENGTH+600,REFIT_INTERVAL=4,keys=new Set();
+const BASE_W=1000;let W=BASE_W;
+const H=950,BASE_PY=595,SECTOR_LENGTH=8000,ROUTE=500+24*SECTOR_LENGTH+600,REFIT_INTERVAL=4,keys=new Set();
 let PY=BASE_PY;
 canvas.width=W;canvas.height=H;
 const SHIELD_DELAY=7,SHIELD_RATE=2,LOW_SHIELD=25,TARGET_RECHARGE=8;
@@ -668,6 +669,27 @@ const upgrades={
  salvageBlast:{name:'Proximity fuses',description:'Expand the photon splash radius by 8 units.',apply(p){p.photonSplashBonus+=8;}},
  armor:{name:'Ablative armor',description:'Take 8% less incoming damage. Repair 20 hull. Repeated armor upgrades multiply.',apply(p){p.damageFactor*=0.92;p.hull=Math.min(p.maxHull,p.hull+20);}}
 };
+// Select the logical battle width at launch, using the actual space between the
+// HUD stations. Keep it stable for the run so movement, targeting and saves
+// never change when a player resizes or toggles fullscreen during combat.
+function setBattlefieldWidth(width){
+ const next=Math.max(BASE_W,Math.min(2000,Math.round(width)));
+ if(!Number.isFinite(next)||next===W)return;
+ const ratio=next/W;
+ for(const route of encounters)for(const wave of route.waves)for(const entry of wave.ships)entry[1]*=ratio;
+ for(const star of stars)star.x*=ratio;
+ W=next;WRECK_LEFT=65*W/BASE_W;WRECK_RIGHT=635*W/BASE_W;
+ canvas.width=W;canvas.height=H;
+}
+function configureBattlefield(){
+ if(typeof window.innerWidth!=='number'||!document.querySelector||!ui.gameShell.dataset)return;
+ if(window.innerWidth<=1080){setBattlefieldWidth(BASE_W);return;}
+ // Measure the game grid before launching; both HUDs come back synchronously.
+ ui.gameShell.dataset.screen='game';
+ const viewport=document.querySelector('.viewport');
+ const box=viewport?.getBoundingClientRect();
+ if(box?.width>2&&box.height>2)setBattlefieldWidth(Math.round((box.width-2)*H/(box.height-2)));
+}
 function fresh(difficulty='medium'){return{mode:'briefing',difficulty:Object.hasOwn(difficulties,difficulty)?difficulty:'medium',distance:0,time:0,player:{x:400,shield:100,maxShield:100,hull:100,maxHull:100,recharge:SHIELD_RATE,phaserDamage:5,torpedoDamage:65,photonSplashBonus:0,torpedoReload:3,damageFactor:1,lastHit:-10,disruptorReadyAt:0,disruptorFlash:0,torpedoAmmo:TORPEDO_CAPACITY,torpedoRecharge:0,torpedoDelay:0,torpedoQueued:0,ultimateCharge:0,flash:0,impacts:[]},enemies:[],shots:[],pickups:[],particles:[],kills:0,next:0,supply:1400,quietUntil:0,hadEnemies:false,alarmAt:0,offers:[],upgrades:[],sectorStarted:0,reinforcements:0,beams:[],gate:null,journey:null,pendingRefit:false,disruptorBurst:null,horde:null,crossfire:[],nextCrossfireAt:Infinity,impactSoundAt:0};}
 state=fresh();
 function enableAudio(){
@@ -823,6 +845,7 @@ function dismissStory(){
  canvas.focus({preventScroll:true});requestGameFrame();
 }
 function startObsidianEncounter(){
+ configureBattlefield();
  dialoguePlayer?.stop();enableAudio();
  state=fresh(ui.difficulty.value);state.playtest='obsidian';state.story={seen:new Set()};
  state.player.x=W/2;PY=BASE_PY;
@@ -844,7 +867,7 @@ function launchObsidianArmada(){
 function start(){
  if(document.getElementById('gameMode').value==='dogfight'&&typeof dogfightMode!=='undefined'){dogfightMode.menu();return;}
  if(document.getElementById('gameMode').value==='arcade'&&typeof arcadeMode!=='undefined'){arcadeMode.menu();return;}
- dialoguePlayer?.stop();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';transmit('mission-start','FLEET OPS','Hold W or ↑ to clear the nebula. Convoy One is counting on us.');keys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
+ configureBattlefield();dialoguePlayer?.stop();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';transmit('mission-start','FLEET OPS','Hold W or ↑ to clear the nebula. Convoy One is counting on us.');keys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
 function updateArcadeMenuScore(){
  const score=document.getElementById('arcadeMenuScore');
  if(!score)return;
@@ -885,6 +908,7 @@ const PLAYTEST_SCENARIOS={
 function startPlaytest(id){
  const scenario=Object.hasOwn(PLAYTEST_SCENARIOS,id)?PLAYTEST_SCENARIOS[id]:null;
  if(!scenario)return false;
+ configureBattlefield();
  dialoguePlayer?.stop();enableAudio();PY=BASE_PY;keys.clear();
  state=fresh(ui.difficulty.value);state.playtest=id;state.story={seen:new Set()};state.mode='playing';
  state.player.x=W/2;
@@ -910,7 +934,7 @@ function startPlaytest(id){
   state.journey.inCombat=true;
   // Start in range so the cruiser patrol is immediately playable.
   const ships=[];
-  for(const [type,x,y] of [['cruiser',W/2,180],['scout',235,230],['scout',625,265],['scout',765,230]]){
+  for(const [type,x,y] of [['cruiser',W/2,180],['scout',235*W/BASE_W,230],['scout',625*W/BASE_W,265],['scout',765*W/BASE_W,230]]){
    const ship=deployPatrolShip({type,x,delay:0});
    ship.y=y;
    ship.fire=4;
@@ -1038,7 +1062,7 @@ function savePatrol(){
 function loadPatrol(){
  if(state.mode!=='briefing')return;
  const checkpoint=readSavedPatrol();
- if(checkpoint){ui.load.blur();restoreCheckpoint(checkpoint,0);}
+ if(checkpoint){configureBattlefield();if(W!==BASE_W)checkpoint.player.x=W/2;ui.load.blur();restoreCheckpoint(checkpoint,0);}
  else{ui.load.hidden=true;showSaveStatus('The saved patrol is unavailable.');}
 }
 function nextPatrol(){return state.journey?encounters[state.journey.index].waves[state.journey.nextWave]??null:null;}
@@ -1438,7 +1462,7 @@ function updateHorde(){
   h.nextGroup=0;
  }
 }
-const WRECK_LEFT=65,WRECK_RIGHT=635,WRECK_HALF_HEIGHT=24;
+let WRECK_LEFT=65,WRECK_RIGHT=635;const WRECK_HALF_HEIGHT=24;
 function createWreckfield(){
  return {at:encounters[1].waves[1].at+520,hp:135,maxHp:135};
 }
