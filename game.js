@@ -2535,7 +2535,7 @@ function scoutPosition(wing){
 function moveScout(e,dt,guard){
  const age=state.time-e.arrival;
  const position=e.wing?scoutPosition(e.wing):{
-  x:e.base+91*Math.sin(age*1.53)+18*Math.sin(age*2.7),
+  x:e.base+spread()*(91*Math.sin(age*1.53)+18*Math.sin(age*2.7)),
   y:211+44*Math.sin(age*1.21)
  };
  const wing=e.wing;
@@ -2573,12 +2573,14 @@ function moveScout(e,dt,guard){
 }
 // A looping wander added to each patrol ship's flight line, so none of them parks.
 // It eases in after arrival. Large ships roam less.
+// Horizontal sway grows with the screen so ships use a wide field; it is 1 at the base width.
+function spread(){return Math.max(1,W/BASE_W);}
 function roam(e,at=state.time){
  const age=at-e.arrival,ease=e.speed>0?Math.max(0,Math.min(1,(age-0.8)/1.6)):0;
  // Fighters share one path so their formation holds.
  const phase=e.type==='fighter'?0:(e.base*0.013+e.r*0.07)%(Math.PI*2),large=e.r>50;
  return {
-  x:ease*(large?90:165)*(0.75*Math.sin(age*1.15+phase)+0.25*Math.sin(age*2.6+phase*3)),
+  x:ease*(large?90:165)*spread()*(0.75*Math.sin(age*1.15+phase)+0.25*Math.sin(age*2.6+phase*3)),
   y:ease*(large?35:80)*Math.sin(age*1.7+phase*2)
  };
 }
@@ -2591,8 +2593,8 @@ function moveAttackRun(e,dt,advance,forward){
  if(e.type==='cruiser'){
   // A wide, slow pass continues as the guns charge and fire.
   const lane=Math.max(160,Math.min(W-160,e.base));
-  const targetX=lane+150*Math.sin((now-e.arrival)*0.6);
-  e.x+=Math.max(-80*dt,Math.min(80*dt,(targetX-e.x)*(1-Math.exp(-4*dt))));
+  const targetX=lane+150*spread()*Math.sin((now-e.arrival)*0.6);
+  e.x+=Math.max(-80*spread()*dt,Math.min(80*spread()*dt,(targetX-e.x)*(1-Math.exp(-4*dt))));
   e.y=Math.max(guard,e.y+Math.max(-35*dt,Math.min((e.speed+(forward?45:0))*dt,role.line+roam(e).y-e.y)));
   return;
  }
@@ -2615,17 +2617,17 @@ function moveAttackRun(e,dt,advance,forward){
    if(retreat)y-=88;
    break;
   case 'bomber':
-   x+=side*(pass%2?128:-34);
+   x+=side*(pass%2?128:-34)*spread();
    if(retreat)y-=100;
    break;
   case 'lancer':
-   x+=side*(pass%2?170:0);
+   x+=side*(pass%2?170:0)*spread();
    break;
  }
  if(retreat&&e.type!=='lancer')y=Math.min(y,e.fallbackY);
  const wander=roam(e);x+=wander.x;y+=wander.y;
  const step=Math.max(role.speed,150)*dt;
- e.x+=Math.max(-step,Math.min(step,x-e.x));
+ e.x+=Math.max(-step*spread(),Math.min(step*spread(),x-e.x));
  const runSpeed=pass?Math.max(e.speed,role.speed):e.speed;
  const climb=(runSpeed+(forward?45:0))*dt+(state.gate?advance:0);
  e.y=Math.max(guard,e.y+Math.max(-step,Math.min(climb,y-e.y)));
@@ -2663,11 +2665,11 @@ function movePatrolShip(e,dt){
  let targetY;
  if(e.type==='gunship'){
   // Strafe between passes, then hold the lane while the cannons charge.
-  if(!e.volleyCharge)e.x+=Math.max(-110*dt,Math.min(110*dt,e.base+side*110*Math.sin(age*0.72)-e.x));
+  if(!e.volleyCharge)e.x+=Math.max(-110*spread()*dt,Math.min(110*spread()*dt,e.base+side*110*spread()*Math.sin(age*0.72)-e.x));
   targetY=213;
  }else{
   const phase=age*0.74;
-  e.x=e.base+side*132*Math.sin(phase);
+  e.x=e.base+side*132*spread()*Math.sin(phase);
   targetY=245-70*Math.cos(phase);
  }
  const wander=roam(e);

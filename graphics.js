@@ -791,16 +791,24 @@ function paintPlanet(c,region,x,y,r){
 // and a change of region fades across instead of cutting.
 const REGION_FADE_MS=3000;
 let shownRegion=null,fadingRegion=null,fadeStarted=0;
-function paintRegionSky(c,background,region,distance){
- const tile=1400,offset=(distance*0.035)%(tile*2);
+// width is the field's width in the sky's 760-high units: 800 at the base size, more on a wide screen.
+// The 800-wide art repeats mirrored sideways so it is never stretched.
+function paintRegionSky(c,background,region,distance,width=800){
+ const tile=1400,offset=(distance*0.035)%(tile*2),columns=Math.ceil(width/800);
  for(let i=0;i<3;i++){
   const y=offset-tile*2+i*tile;
   if(y>=760||y+tile<=0)continue;
-  if(i%2){c.save();c.translate(0,y+tile);c.scale(1,-1);c.drawImage(background,0,0);c.restore();}
-  else c.drawImage(background,0,y);
+  for(let column=0;column<columns;column++){
+   const mirrored=column%2===1;
+   c.save();
+   c.translate(column*800+(mirrored?800:0),i%2?y+tile:y);
+   c.scale(mirrored?-1:1,i%2?-1:1);
+   c.drawImage(background,0,0);
+   c.restore();
+  }
  }
  const radius=region%3===0?122:88,margin=radius+40,span=760+margin*2;
- paintPlanet(c,region,region%2?720:110,(140+margin+distance*0.018)%span-margin,radius);
+ paintPlanet(c,region,region%2?width-80:110,(140+margin+distance*0.018)%span-margin,radius);
 }
 function paintSpace(c,distance,sector){
  const region=Math.min(5,Math.floor(Math.max(0,sector-1)/4)),now=typeof performance==='object'?performance.now():0;
@@ -811,13 +819,15 @@ function paintSpace(c,distance,sector){
   fadingRegion=shownRegion!==null&&region===shownRegion+1?shownRegion:null;
   shownRegion=region;fadeStarted=now;
  }
- c.save();c.scale((c.canvas?.width||800)/800,(c.canvas?.height||760)/760);
- paintRegionSky(c,background,region,distance);
+ // One scale for both axes: a wider screen shows more sky instead of a stretched one.
+ const scale=(c.canvas?.height||760)/760,width=(c.canvas?.width||800)/scale;
+ c.save();c.scale(scale,scale);
+ paintRegionSky(c,background,region,distance,width);
  if(fadingRegion!==null){
   const fade=1-(now-fadeStarted)/REGION_FADE_MS;
   if(fade>0){
    const previousBackground=regionBackground(fadingRegion);
-   if(previousBackground){c.save();c.globalAlpha=fade;paintRegionSky(c,previousBackground,fadingRegion,distance);c.restore();}
+   if(previousBackground){c.save();c.globalAlpha=fade;paintRegionSky(c,previousBackground,fadingRegion,distance,width);c.restore();}
   }
   else fadingRegion=null;
  }
@@ -829,7 +839,7 @@ function paintSpace(c,distance,sector){
   gradient.addColorStop(0,'#0000');gradient.addColorStop(1,'#000b');
   shade.fillStyle=gradient;shade.fillRect(0,0,800,760);
  }
- c.drawImage(spaceVignette,0,0);
+ c.drawImage(spaceVignette,0,0,width,760);
  c.fillStyle='#a4b7bb';c.font='10px Georgia';c.fillText(`${String(region+1).padStart(2,'0')} / ${regionNames[region]}`,24,48);
  c.restore();
  return true;
