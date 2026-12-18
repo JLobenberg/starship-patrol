@@ -1498,3 +1498,25 @@ check('Main menu keeps settings accessible and hides telemetry without resetting
  delete settings.parentElement;delete audioPanel.parentElement;delete menu.append;delete missionSlot.before;delete audioSlot.before;
  shell.dataset=priorDataset;state=fresh();result
 `);
+
+check('Full shields leave standard and wreck shield packs uncollected until needed', `
+ state=fresh();state.mode='playing';
+ state.pickups.push({x:state.player.x,y:PY,amount:25},{x:state.player.x,y:PY,amount:55,kind:'wreckShield'});
+ update(0);const untouched=state.pickups.length===2&&state.player.shield===100;
+ state.player.shield=85;state.player.lastHit=state.time;update(0);
+ untouched&&state.player.shield===100&&state.pickups.length===1&&state.pickups[0].kind==='wreckShield'
+`);
+check('Arcade shield packs respect selected ship shield capacity', `
+ ui.difficulty.value='medium';arcadeMode.start('colossus');
+ state.pickups.push({x:state.player.x,y:PY,amount:55});
+ update(0);const untouched=state.pickups.length===1&&state.player.shield===150;
+ state.player.shield=100;state.player.lastHit=state.time;update(0);
+ untouched&&state.player.shield===150&&state.pickups.length===0
+`);
+check('Partial campaign shields conserve packs at the current repair limit', `
+ state=fresh();state.mode='playing';state.rebuild={stage:3,t0:null};
+ state.player.shield=25;state.pickups.push({x:state.player.x,y:PY,amount:25});
+ update(0);const remains=state.pickups.length===1&&state.player.shield===25;
+ state.player.shield=10;state.player.lastHit=state.time;update(0);
+ remains&&state.player.shield===25&&state.pickups.length===0
+`);

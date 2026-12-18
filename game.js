@@ -2911,8 +2911,9 @@ function update(dt,syncHud=true){
   if(item.kind==='hull'){const recovered=Math.min(item.amount,p.maxHull-p.hull);p.hull+=recovered;state.notice={text:`HULL REPAIR / +${Math.ceil(recovered)} STRUCTURAL INTEGRITY`,until:state.time+2.5};}
   else{
    const limit=shieldLimit();
-   // Leave canisters available while the temporary shield capacity is full.
-   if(limit<p.maxShield&&p.shield>=limit)continue;
+   // Keep shield packs on the field until they can actually restore charge.
+   // This also respects the temporary capacity during the opening repair sequence.
+   if(p.shield>=limit)continue;
    p.shield=Math.min(limit,p.shield+(item.amount??25));
   }
   item.used=true;burst(p.x,PY,item.kind==='hull'?'#ffc174':'#71efff',22);tone('pickup');
