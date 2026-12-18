@@ -1293,7 +1293,7 @@ function handleKeyDown(e){
  }
  if(e.code==='KeyC'){if(!e.repeat)requestDock();return;}
  if(e.code!=='KeyR'&&e.code!=='KeyV'&&e.code!=='KeyG')keys.add(e.code);
- if(e.repeat||state.ultimate)return;
+ if(e.repeat)return;
  if(e.code==='KeyG'){startUltimate();return;}
  if(e.code==='Space')updatePrimary(true);
  const weapon=specialKeys[e.code];
@@ -2045,7 +2045,7 @@ function updateCrossfire(){
  tone('enemyCharge');
 }
 function switchPrimary(){
- if(state.mode!=='playing'||state.station?.docking||state.ultimate||rebuildStage()<4)return;
+ if(state.mode!=='playing'||state.station?.docking||rebuildStage()<4)return;
  state.player.forwardPhaser=!state.player.forwardPhaser;
  hud();
 }
@@ -2062,7 +2062,7 @@ function updateForwardBeam(){
  const beam=state.forwardBeam;
  if(!beam)return;
  const age=state.time-beam.start;
- if(state.ultimate||state.player.hull<=0){
+ if(state.player.hull<=0){
   if(beam.trace)beam.trace.life=0;
   state.forwardBeam=null;
   return;
@@ -2115,13 +2115,12 @@ function updatePrimary(firing){
  // Finish any burst already fired. Both primaries share the same firing cycle.
  if(state.disruptorBurst)updateDisruptor(false);
  const p=state.player;
- if(!firing||state.ultimate||state.disruptorBurst||state.time+1e-8<p.disruptorReadyAt)return;
+ if(!firing||state.disruptorBurst||state.time+1e-8<p.disruptorReadyAt)return;
  const start=state.time-p.disruptorReadyAt<=0.04?p.disruptorReadyAt:state.time;
  p.disruptorReadyAt=start+FORWARD_CYCLE;
  state.forwardBeam={start:start+FORWARD_CHARGE,lastTime:state.time,angle:0,pulse:0,ramp:0,hitShips:new Set()};
 }
 function updateDisruptor(firing){
- if(state.ultimate)return;
  if(!disruptorOnline()){state.disruptorBurst=null;return;}
  const p=state.player,time=state.time,size=disruptorBurstSize();
  if(firing&&!state.disruptorBurst&&time+1e-8>=p.disruptorReadyAt){
@@ -2143,7 +2142,7 @@ function updateDisruptor(firing){
 }
 function torpedo(){
  const p=state.player;
- if(!weaponUnlocked('torpedo')||state.ultimate||p.torpedoAmmo===0||p.torpedoDelay>0)return false;
+ if(!weaponUnlocked('torpedo')||p.torpedoAmmo===0||p.torpedoDelay>0)return false;
  if(p.torpedoAmmo===torpedoCapacity())p.torpedoRecharge=p.torpedoReload;
  p.torpedoAmmo--;
  p.torpedoDelay=TORPEDO_FIRE_DELAY;
@@ -2177,7 +2176,6 @@ function showDefeat(){
  ui.continue.hidden=false;hud();
 }
 function specialWeapon(id){
- if(state.ultimate)return false;
  const p=state.player,field={target:'targetCooldown',spread:'spreadCooldown',quantum:'quantumCooldown',lance:'lanceCooldown',barrage:'barrageCooldown'}[id];
  const owed=id==='quantum'?(quantumCapacity()-1)*QUANTUM_RECHARGE:0;
  if(!field||(id==='barrage'&&state.barrage)||!weaponUnlocked(id)||(p[field]||0)>owed)return false;
@@ -2263,11 +2261,9 @@ function updateTargetPhaser(){
 }
 function startUltimate(){
  const p=state.player;
- if(state.mode!=='playing'||!weaponUnlocked('overload')||state.ultimate||state.barrage||p.ultimateCharge<ULTIMATE_CHARGE_TIME)return;
+ if(state.mode!=='playing'||!weaponUnlocked('overload')||state.ultimate||p.ultimateCharge<ULTIMATE_CHARGE_TIME)return;
  p.ultimateCharge=0;
  state.ultimate={fired:0,beam:0,nextAt:state.time+ULTIMATE_WINDUP};
- state.disruptorBurst=null;
- p.torpedoQueued=0;
  tone('ultimateCharge');
 }
 function updateUltimate(dt){
@@ -2912,7 +2908,7 @@ ui.shield.max=p.maxShield;ui.hull.max=p.maxHull;ui.shield.value=p.shield;ui.hull
  }else ui.primaryMode.textContent=disruptorOnline()?(disruptorBurstSize()===1?'Single bolt':disruptorBurstSize()+'-bolt burst'):'Integrating';
  ui.primaryLabel.className=unidentified?'offline':!disruptorOnline()?'integrating':forward?'beam':'bolts';
  ui.switchPrimary.hidden=rebuildStage()<4||state.mode==='briefing';
- ui.switchPrimary.disabled=state.mode!=='playing'||Boolean(state.ultimate||state.station?.docking);
+ ui.switchPrimary.disabled=state.mode!=='playing'||Boolean(state.station?.docking);
  ui.switchTarget.textContent=forward?'Switch to disruptor':'Switch to phaser';
  const primaryRecovery=forward?FORWARD_CYCLE:DISRUPTOR_RECOVERY;
  const disruptorCooldown=Math.min(primaryRecovery,Math.max(0,p.disruptorReadyAt-state.time));
