@@ -11,6 +11,10 @@ const BLOCKADE_ARENA_Y=35;
 const ULTIMATE_CHARGE_TIME=80,ULTIMATE_WINDUP=0.35,ULTIMATE_SALVO_GAP=0.8,ULTIMATE_SALVOS=5;
 const OVERLOAD_BEAM_ANGLES=[-0.42,-0.21,0,0.21,0.42],OVERLOAD_BEAM_INTERVAL=0.11;
 const TORPEDO_CAPACITY=3,TORPEDO_FIRE_DELAY=0.2;
+// Arcade carries one extra of each torpedo.
+const torpedoCapacity=()=>state.arcade?TORPEDO_CAPACITY+1:TORPEDO_CAPACITY;
+const quantumCapacity=()=>state.arcade?2:1;
+const QUANTUM_GAP=0.35;
 const DISRUPTOR_BURST_SIZE=5,DISRUPTOR_SHOT_SPACING=0.075,DISRUPTOR_RECOVERY=0.42;
 const DISRUPTOR_CYCLE=(DISRUPTOR_BURST_SIZE-1)*DISRUPTOR_SHOT_SPACING+DISRUPTOR_RECOVERY;
 const DISRUPTOR_DAMAGE_SCALE=1.8,DISRUPTOR_FLASH_TIME=0.054;
@@ -161,7 +165,7 @@ function grantWeapons(){
 }
 function weaponUsed(id){
  const p=state.player;
- if(id==='torpedo')return p.torpedoAmmo<TORPEDO_CAPACITY;
+ if(id==='torpedo')return p.torpedoAmmo<torpedoCapacity();
  if(id==='overload')return Boolean(state.ultimate);
  return(p[`${id}Cooldown`]??0)>0||(id==='barrage'&&Boolean(state.barrage));
 }
@@ -2140,7 +2144,7 @@ function updateDisruptor(firing){
 function torpedo(){
  const p=state.player;
  if(!weaponUnlocked('torpedo')||state.ultimate||p.torpedoAmmo===0||p.torpedoDelay>0)return false;
- if(p.torpedoAmmo===TORPEDO_CAPACITY)p.torpedoRecharge=p.torpedoReload;
+ if(p.torpedoAmmo===torpedoCapacity())p.torpedoRecharge=p.torpedoReload;
  p.torpedoAmmo--;
  p.torpedoDelay=TORPEDO_FIRE_DELAY;
  p.torpedoQueued=Math.max(0,p.torpedoQueued-1);
@@ -2154,13 +2158,13 @@ function launchPhoton(){
 }
 function reloadTorpedoes(p,dt){
  p.torpedoDelay=Math.max(0,p.torpedoDelay-dt);
- if(p.torpedoAmmo===TORPEDO_CAPACITY)return;
+ if(p.torpedoAmmo===torpedoCapacity())return;
  p.torpedoRecharge-=dt;
- while(p.torpedoRecharge<=0&&p.torpedoAmmo<TORPEDO_CAPACITY){
+ while(p.torpedoRecharge<=0&&p.torpedoAmmo<torpedoCapacity()){
   p.torpedoAmmo++;
   p.torpedoRecharge+=p.torpedoReload;
  }
- if(p.torpedoAmmo===TORPEDO_CAPACITY)p.torpedoRecharge=0;
+ if(p.torpedoAmmo===torpedoCapacity())p.torpedoRecharge=0;
 }
 function beginDeath(){state.mode='dying';state.targetSalvo=null;state.deathTimer=0;keys.clear();state.ultimate=null;state.disruptorBurst=null;state.shots=[];state.beams=[];state.traces=[];state.forwardBeam=null;stopMusic();ui.overlay.hidden=true;burst(state.player.x,PY,'#ffbf79',100);burst(state.player.x,PY,'#cddce2',35);tone('explosion');}
 function showDefeat(){
@@ -2175,13 +2179,15 @@ function showDefeat(){
 function specialWeapon(id){
  if(state.ultimate)return false;
  const p=state.player,field={target:'targetCooldown',spread:'spreadCooldown',quantum:'quantumCooldown',lance:'lanceCooldown',barrage:'barrageCooldown'}[id];
- if(!field||(id==='barrage'&&state.barrage)||!weaponUnlocked(id)||(p[field]||0)>0)return false;
+ const owed=id==='quantum'?(quantumCapacity()-1)*QUANTUM_RECHARGE:0;
+ if(!field||(id==='barrage'&&state.barrage)||!weaponUnlocked(id)||(p[field]||0)>owed)return false;
+ if(id==='quantum'&&state.time-(p.quantumFiredAt??-Infinity)<QUANTUM_GAP)return false;
  if(id==='target'){
   if(!fireTargetPhaser(45+p.phaserDamage*3))return false;
   p[field]=TARGET_RECHARGE;
  }
  if(id==='spread'){for(const angle of SPREAD_ANGLES)state.shots.push({x:p.x,y:PY-34,vx:Math.sin(angle)*760,vy:-Math.cos(angle)*760,r:SPREAD_RADIUS,damage:p.phaserDamage*SPREAD_DAMAGE,side:'player',kind:'phaser',pierce:true,struck:[],life:1.5});p[field]=SPREAD_RECHARGE;tone('spread');}
- if(id==='quantum'){state.shots.push({x:p.x,y:PY-32,vx:0,vy:-470,r:9,damage:150+p.torpedoDamage-65,side:'player',kind:'torpedo',quantum:true,life:2.5});p[field]=QUANTUM_RECHARGE;tone('quantum');}
+ if(id==='quantum'){state.shots.push({x:p.x,y:PY-32,vx:0,vy:-470,r:9,damage:150+p.torpedoDamage-65,side:'player',kind:'torpedo',quantum:true,life:2.5});p[field]=(p[field]||0)+QUANTUM_RECHARGE;p.quantumFiredAt=state.time;tone('quantum');}
  if(id==='lance'){
   const endY=state.gate?gateY():0;
   const hitDamage=180+p.phaserDamage*4;
@@ -2916,11 +2922,11 @@ ui.shield.max=p.maxShield;ui.hull.max=p.maxHull;ui.shield.value=p.shield;ui.hull
  ui.disruptorCharge.value=wiring?completion*primaryRecovery:unidentified||!disruptorOnline()?0:state.disruptorBurst?0:primaryRecovery-disruptorCooldown;
  ui.disruptorChargeText.textContent=wiring?Math.floor(completion*100)+'%':unidentified||!disruptorOnline()?'OFFLINE':state.disruptorBurst?'FIRING':disruptorCooldown>1e-8?
   `${(Math.ceil(disruptorCooldown*100)/100).toFixed(2)}s`:'READY';
- const reloading=p.torpedoAmmo<TORPEDO_CAPACITY;
- ui.torpedo.max=TORPEDO_CAPACITY;
+ const reloading=p.torpedoAmmo<torpedoCapacity();
+ ui.torpedo.max=torpedoCapacity();
  ui.torpedo.value=reloading?p.torpedoAmmo+1-p.torpedoRecharge/p.torpedoReload:p.torpedoAmmo;
  const reloadText=reloading?` · ${(Math.ceil(p.torpedoRecharge*10)/10).toFixed(1)}s`:'';
- ui.torpedoText.textContent=`${p.torpedoAmmo}/${TORPEDO_CAPACITY}${reloadText}`;
+ ui.torpedoText.textContent=`${p.torpedoAmmo}/${torpedoCapacity()}${reloadText}`;
  const targetCooldown=p.targetCooldown||0;
  for(const element of weaponReadouts){
   const id=element.dataset.weapon;
@@ -2938,10 +2944,15 @@ ui.shield.max=p.maxShield;ui.hull.max=p.maxHull;ui.shield.value=p.shield;ui.hull
  ui.barrageCharge.value=state.barrage?0:BARRAGE_RECHARGE-barrageCooldown;
  ui.barrageChargeText.textContent=state.barrage?`SWEEP ${Math.ceil(state.barrage.fired/BARRAGE_LANES)}/${BARRAGE_SWEEPS}`:barrageCooldown>0?
   `${(Math.ceil(barrageCooldown*10)/10).toFixed(1)}s`:'READY';
- for(const[meter,text,cooldown,full]of[[ui.spreadCharge,ui.spreadChargeText,p.spreadCooldown||0,SPREAD_RECHARGE],[ui.quantumCharge,ui.quantumChargeText,p.quantumCooldown||0,QUANTUM_RECHARGE],[ui.lanceCharge,ui.lanceChargeText,p.lanceCooldown||0,LANCE_RECHARGE]]){
+ for(const[meter,text,cooldown,full]of[[ui.spreadCharge,ui.spreadChargeText,p.spreadCooldown||0,SPREAD_RECHARGE],[ui.lanceCharge,ui.lanceChargeText,p.lanceCooldown||0,LANCE_RECHARGE]]){
   meter.max=full;meter.value=full-cooldown;
   text.textContent=cooldown>0?`${(Math.ceil(cooldown*10)/10).toFixed(1)}s`:'READY';
  }
+ // Quantum shows charges when there is more than one.
+ const quantumOwed=p.quantumCooldown||0,quantumFull=quantumCapacity()*QUANTUM_RECHARGE;
+ ui.quantumCharge.max=quantumFull;ui.quantumCharge.value=quantumFull-quantumOwed;
+ ui.quantumChargeText.textContent=quantumCapacity()>1?`${quantumCapacity()-Math.ceil(quantumOwed/QUANTUM_RECHARGE)}/${quantumCapacity()}`:
+  quantumOwed>0?`${(Math.ceil(quantumOwed*10)/10).toFixed(1)}s`:'READY';
  ui.ultimateCharge.max=ULTIMATE_CHARGE_TIME;
  ui.ultimateCharge.value=p.ultimateCharge;
  ui.ultimateChargeText.textContent=state.ultimate?

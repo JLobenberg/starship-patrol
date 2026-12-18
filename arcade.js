@@ -61,6 +61,7 @@ const arcadeMode = (() => {
   state.player.x=W/2;
   state.unlocks=WEAPON_SCHEDULE.map(([id])=>id);
   state.arcade={wave:0,cleared:0,score:0,countedKills:0,nextWaveAt:null,best:bestScore(state.difficulty)};
+  state.player.torpedoAmmo=torpedoCapacity();
   launchWave(state.arcade);
   ui.overlay.hidden=true;
   ui.choices.hidden=true;
