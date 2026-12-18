@@ -24,7 +24,7 @@ const arcadeMode = (() => {
   resolute:{role:'Hit and run',tip:'Fast reloads, fragile hull',arc:[-19,26,23],tube:[11,-30],
    guns:{Space:['Dual pulse cannons',.19],E:['Twin photons',2.25],F:['Quantum torpedo',6],Q:['Pulse scatter',6],G:['Ablative armor',19]}},
   meridian:{role:'Science cruiser',tip:'Tracks fighters, slower kills on heavy hulls',arc:[-13,29,25],tube:[0,-29],
-   guns:{Space:['Adaptive array',.33],E:['Photon torpedo',1.8],R:['Tractor beam',7],Q:['Tricobalt device',8],G:['Shield harmonics',15]}},
+   guns:{Space:['Adaptive array',.45],E:['Photon torpedo',1.8],R:['Tractor beam',7],Q:['Tricobalt device',8],G:['Shield harmonics',15]}},
   reckoning:{role:'Flagship',tip:'Switch beams and pulses with T',arc:[-28,29,24],tube:[7,-38],
    guns:{Space:['Dual frontal phasers',.18],E:['Triple photons',3.3],F:['Quantum torpedo',8],R:['Phaser array',8],V:['Phaser fan',14],G:['Weapons overload',45]}},
   aurelian:{role:'Heavy assault',tip:'Cracks cubes, narrow firing lanes',arc:[-22,21,29],tube:[8,-32],
@@ -70,9 +70,9 @@ const arcadeMode = (() => {
   const active=science||key==='R'?targets():[],boost=run.boost>now?1.43:1;
   if(key==='Space'){
    if(science){
-    const e=active.find(e=>Math.abs(e.x-p.x)<(PY-e.y)*.65+e.r);
+    const e=active.find(e=>Math.abs(e.x-p.x)<(PY-e.y)*.65+e.r&&Math.hypot(e.x-p.x,PY-e.y)<=450);
     if(!e)return;
-    ray(Math.max(-.78,Math.min(.78,(e.x-p.x)/(PY-e.y))),blue,4,17,0,e);tone('adaptive');
+    ray(0,blue,4,15,Math.max(-.78,Math.min(.78,Math.atan2(e.x-p.x,PY-e.y)+(Math.random()-.5)*.16)));tone('adaptive');
    }else if(heavy){ray(0,red,10,54,0,null,false,.35);tone('heavyBeam');}
    else if(ship==='reckoning'&&!run.pulse){
     for(const bank of [-.43,.43])ray(bank,amber,4,6.4*boost,0,null,false,.19);
