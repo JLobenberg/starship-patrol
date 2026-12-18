@@ -1927,24 +1927,31 @@ function updateChargedVolley(enemy,dt){
  tone(weapon.sound);
 }
 const SECONDARY_BATTERIES={gunship:{interval:0.6,windup:0.25,initialDelay:0.9,speed:255},cruiser:{interval:1.7,windup:0.65,speed:260}};
+const ARCADE_CUBE_BATTERY={interval:3.2,windup:0.45,initialDelay:1.6,speed:300,spacing:0.13,pulsePorts:[-36,0,36],damageScale:0.2,maxDamage:4,source:'borgBattery'};
 function updateSecondaryBattery(enemy,dt){
- const battery=SECONDARY_BATTERIES[enemy.type];if(!battery)return;
+ const battery=state.arcade&&enemy.type==='cube'?ARCADE_CUBE_BATTERY:SECONDARY_BATTERIES[enemy.type];
+ if(!battery)return;
+ const shotsPerPulse=battery.pulsePorts?1:2;
  if(enemy.hull<=0){enemy.secondaryCharge=null;return;}
  if(enemy.arrival>state.time||enemy.y<45||enemy.volleyCharge||enemy.crossfire)return;
  if(!enemy.secondaryCharge&&enemy.fire<=0)return;
  if(enemy.secondaryCharge){
   const charge=enemy.secondaryCharge;charge.remaining=Math.max(0,charge.remaining-dt);
-  if(charge.remaining>0||!enemyShotRoom(2))return;
-  for(const dx of[-24,24]){
-   const x=enemy.x+dx,y=enemy.y+18,angle=Math.atan2(charge.aimY-y,charge.aimX-x),speed=battery.speed*difficultyRules().projectile;
-   state.shots.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,r:4,damage:Math.min(7,enemy.damage*0.35),side:'enemy',kind:'disruptor',source:'lightBattery',life:5});
+  if(charge.remaining>0||!enemyShotRoom(shotsPerPulse))return;
+  const speed=battery.speed*difficultyRules().projectile;
+  const damage=Math.min(battery.maxDamage??7,enemy.damage*(battery.damageScale??0.35));
+  const ports=battery.pulsePorts?[battery.pulsePorts[battery.pulsePorts.length-charge.pulsesLeft]]:[-24,24];
+  for(const dx of ports){
+   const x=enemy.x+dx,y=enemy.y+18,angle=Math.atan2(charge.aimY-y,charge.aimX-x);
+   state.shots.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,r:4,damage,side:'enemy',kind:'disruptor',source:battery.source??'lightBattery',life:5});
   }
+  if(--charge.pulsesLeft>0){charge.remaining=battery.spacing;return;}
   enemy.secondaryCharge=null;enemy.secondaryFire=battery.interval;enemy.fire=Math.max(enemy.fire,0.45);tone('enemyBolt');return;
  }
  enemy.secondaryFire=Math.max(0,(enemy.secondaryFire??battery.initialDelay??2.8)-dt);
  const charging=state.enemies.filter(e=>e.hull>0&&e.secondaryCharge).length;
- if(enemy.secondaryFire>0||state.attackBudget<1||charging>=(aggressiveMode()?2:1)||!enemyShotRoom(2))return;
- state.attackBudget--;enemy.secondaryCharge={remaining:battery.windup,duration:battery.windup,aimX:state.player.x,aimY:PY};
+ if(enemy.secondaryFire>0||state.attackBudget<1||charging>=(aggressiveMode()?2:1)||!enemyShotRoom(shotsPerPulse))return;
+ state.attackBudget--;enemy.secondaryCharge={remaining:battery.windup,duration:battery.windup,aimX:state.player.x,aimY:PY,pulsesLeft:battery.pulsePorts?.length??1};
 }
 function restoreAllyShield(warden){
  let recipient=null,range=215;

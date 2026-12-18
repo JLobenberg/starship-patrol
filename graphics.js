@@ -444,7 +444,7 @@ const hostileStyles={
  javelin:['rail','#b8a1ff'],specter:['crescent','#c873ff'],viper:['torpedo','#ff63c2'],
  mortar:['cluster','#ff5288'],turret:['capsule','#ff4363'],buckler:['ring','#7b9aff'],
  cutlass:['fork','#ff55ac'],warden:['pulse','#6ce0ff'],corvette:['torpedo','#957aff'],
- lightBattery:['dart','#ff91bc'],needle:['dart','#d775ff'],echo:['fork','#ff62a3'],
+ lightBattery:['dart','#ff91bc'],borgBattery:['streak','#50ff8a'],needle:['dart','#d775ff'],echo:['fork','#ff62a3'],
  rook:['capsule','#ec59cf'],anvil:['torpedo','#ff456d']
 };
 const hostileFamilies={

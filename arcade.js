@@ -13,7 +13,7 @@ const arcadeMode = (() => {
  // Arcade tuning, as shares of the Campaign values. Every ship hits softer, and
  // heavy ships carry much less shield so no single wave is a wall.
  const HIT_DAMAGE=0.7,HEAVY_SHIELDS=0.3,CUBE_HULL=0.6,BORG_RELOAD=1.8;
- const BORG_WAVE_INTERVAL=5,BORG_SHIELD_GROWTH=0.2;
+ const BORG_WAVE_INTERVAL=5,BORG_SHIELD_GROWTH=0.2,FIRST_CUBE_HULL_BOOST=1.2;
  // Paper ships fill out each wave: one bolt destroys them and few shoot back.
  const PAPER_HULL=8,SHIP_LIMIT=22;
 
@@ -54,6 +54,7 @@ const arcadeMode = (() => {
    const enemy=state.enemies.at(-1);
    enemy.arrival=state.time+(slot<opening?slot*0.14:2.4+(slot-opening)*0.75);
    soften(enemy,borgShieldScale);
+   if(enemy.type==='cube'&&run.wave===BORG_WAVE_INTERVAL)enemy.hull=enemy.hp*=FIRST_CUBE_HULL_BOOST;
   }
   // Borg assaults bring a thinner swarm.
   launchSwarm(run,Math.min(SHIP_LIMIT-count,borg?6:8+run.wave));
