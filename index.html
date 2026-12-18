@@ -138,7 +138,13 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
 #dogfightShips .fleet-info{overflow-wrap:anywhere;white-space:pre-line;line-height:1.55;text-align:left;color:#e5f5ff;font-size:11px;margin:4px 0 auto}
 #dogfightShips:has(.fleet-info) button{justify-content:flex-start}
 #dogfightShips:has(.fleet-info) canvas{max-height:14vh;object-fit:contain}
-@media(min-width:641px){#dogfightShips:has(.fleet-info){grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}}
+.overlay:has(.fleet-info) #howToPlay{display:none}
+.overlay:has(.fleet-info){padding:12px}
+.overlay:has(.fleet-info) h2{margin:5px 0}
+.overlay:has(.fleet-info) #message{margin:4px 0 10px;font-size:14px}
+#dogfightShips:has(.fleet-info){width:min(900px,100%);grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr))}
+#dogfightShips:has(.fleet-info) button{min-width:0;overflow-wrap:anywhere}
+@media(min-width:1210px) and (min-height:810px){#dogfightShips:has(.fleet-info){grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style></head><body><main id="gameShell">
 <header>
   <div><div class="eyebrow">Halcyon Veil</div><h1>Starship Patrol <span style="font:700 11px Arial;letter-spacing:2px;text-transform:uppercase;color:#f3c78c;white-space:nowrap">Beta · in development</span></h1></div>
