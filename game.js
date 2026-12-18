@@ -2212,8 +2212,8 @@ function fireHeavyLance(){
  state.traces??=[];state.traces.push({kind:'lance',side:'player',damage:hitDamage,x:p.x,y:PY-35,endX:p.x,endY,life:0.23,duration:0.23});
  tone('lance');
 }
-const SPREAD_RECHARGE=5,QUANTUM_RECHARGE=8,LANCE_RECHARGE=10;
-const BARRAGE_RECHARGE=10,BARRAGE_SWEEPS=3,BARRAGE_LANES=11;
+const SPREAD_RECHARGE=15,QUANTUM_RECHARGE=8,LANCE_RECHARGE=10;
+const BARRAGE_RECHARGE=20,BARRAGE_SWEEPS=3,BARRAGE_LANES=11;
 const BARRAGE_SWEEP_GAP=0.23,BARRAGE_BEAM_GAP=0.02;
 function startBarrage(fireState=state){
  fireState.barrage={start:state.time,next:state.time,fired:0};
