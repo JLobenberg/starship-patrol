@@ -24,7 +24,7 @@ const arcadeMode = (() => {
   resolute:{role:'Hit and run',tip:'Fast reloads, fragile hull',arc:[-19,26,23],tube:[11,-30],
    guns:{Space:['Dual pulse cannons',.19],E:['Twin photons',2.25],F:['Quantum torpedo',6],Q:['Pulse scatter',6],G:['Ablative armor',19]}},
   meridian:{role:'Science cruiser',tip:'Tracks fighters, slower kills on heavy hulls',arc:[-13,29,25],tube:[0,-29],
-   guns:{Space:['Adaptive array',.45],E:['Photon torpedo',1.8],R:['Tractor beam',7],Q:['Tricobalt device',8],G:['Shield harmonics',15]}},
+   guns:{Space:['Adaptive array',.33],E:['Photon torpedo',1.8],R:['Tractor beam',7],Q:['Tricobalt device',8],G:['Shield harmonics',15]}},
   reckoning:{role:'Flagship',tip:'Switch beams and pulses with T',arc:[-28,29,24],tube:[7,-38],
    guns:{Space:['Dual frontal phasers',.18],E:['Triple photons',3.3],F:['Quantum torpedo',8],R:['Phaser array',8],V:['Phaser fan',14],G:['Weapons overload',45]}},
   aurelian:{role:'Heavy assault',tip:'Cracks cubes, narrow firing lanes',arc:[-22,21,29],tube:[8,-32],
@@ -44,6 +44,7 @@ const arcadeMode = (() => {
  function effect(port,color,duration,extra={}){
   state.arcade.fx.push({port,color,start:state.time,duration,...extra});
  }
+const ARRAY_BURST=6,ARRAY_RECHARGE=1.4;
  function ray(bank,color,width,power,angle=0,lock=null,pierce=false,duration=.16){
   const port=mount(state.arcade.ship,bank),x=state.player.x+port[0],y=PY+port[1];
   const dx=Math.sin(angle),dy=-Math.cos(angle);
@@ -72,7 +73,7 @@ const arcadeMode = (() => {
    if(science){
     const e=active.find(e=>Math.abs(e.x-p.x)<(PY-e.y)*.65+e.r&&Math.hypot(e.x-p.x,PY-e.y)<=450);
     if(!e)return;
-    ray(0,blue,4,15,Math.max(-.78,Math.min(.78,Math.atan2(e.x-p.x,PY-e.y)+(Math.random()-.5)*.16)));tone('adaptive');
+    ray(0,blue,4,15,Math.max(-.78,Math.min(.78,Math.atan2(e.x-p.x,PY-e.y)+(Math.random()-.5)*.06)));tone('adaptive');
    }else if(heavy){ray(0,red,10,54,0,null,false,.35);tone('heavyBeam');}
    else if(ship==='reckoning'&&!run.pulse){
     for(const bank of [-.43,.43])ray(bank,amber,4,6.4*boost,0,null,false,.19);
@@ -117,6 +118,12 @@ const arcadeMode = (() => {
    else{run.boost=now+7;tone('heavyBeam');}
   }
   run.ready[key]=now+gun[1];
+  if(science&&key==='Space'){
+   // burst fire: ARRAY_BURST shots, then a forced recharge; an unused burst refills after sitting idle
+   if(now-(run.lastArray||0)>ARRAY_RECHARGE)run.arrayShots=0;
+   run.lastArray=now;run.arrayShots=(run.arrayShots||0)+1;
+   if(run.arrayShots>=ARRAY_BURST){run.arrayShots=0;run.ready[key]=now+ARRAY_RECHARGE;run.arrayRecharge=now+ARRAY_RECHARGE;}
+  }
  }
  function tickWeapons(dt){
   const run=state.arcade,now=state.time;
@@ -237,7 +244,16 @@ const arcadeMode = (() => {
   for(const [key,{bar,label,status}] of Object.entries(run.meters)){
    const left=Math.max(0,(run.ready[key]||0)-state.time);
    const active=key==='G'?Math.max(run.armor||0,run.boost||0):key==='R'&&run.held?run.holdUntil:0;
-   const text=active>state.time?'ON '+Math.ceil(active-state.time)+'s':left?(Math.ceil(left*10)/10).toFixed(1)+'s':'READY';
+   let text=active>state.time?'ON '+Math.ceil(active-state.time)+'s':left?(Math.ceil(left*10)/10).toFixed(1)+'s':'READY';
+   if(run.ship==='meridian'&&key==='Space'){
+    // burst meter: shots left while firing, recharge timer while the array cools
+    const recharging=(run.arrayRecharge||0)>state.time,used=state.time-(run.lastArray||0)>ARRAY_RECHARGE?0:(run.arrayShots||0);
+    bar.max=recharging?ARRAY_RECHARGE:ARRAY_BURST;
+    if(recharging){bar.value=ARRAY_RECHARGE-(run.arrayRecharge-state.time);text='RECHARGE '+(Math.ceil((run.arrayRecharge-state.time)*10)/10).toFixed(1)+'s';}
+    else{bar.value=ARRAY_BURST-used;text=(ARRAY_BURST-used)+'/'+ARRAY_BURST;}
+    if(status.textContent!==text)status.textContent=text;
+    continue;
+   }
    if(status.textContent!==text)status.textContent=text;
    bar.value=bar.max-left;
   }
