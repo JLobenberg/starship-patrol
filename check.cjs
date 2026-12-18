@@ -26,6 +26,7 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(`${__dirname}/dogfight.js`, 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync(`${__dirname}/starfighter.js`, 'utf8'), sandbox);
 vm.runInContext(fs.readFileSync(`${__dirname}/arcade.js`, 'utf8'), sandbox);
 vm.runInContext(fs.readFileSync(`${__dirname}/game.js`, 'utf8'), sandbox);
 vm.runInContext(`function reachFinalDefenders(){
@@ -1587,4 +1588,45 @@ check('Approved ship art maps to every picker and the optional HUD follows the m
   document.querySelector=oldQuery;window.innerWidth=oldWidth;window.innerHeight=oldHeight;
   shipRenderId=null;shipRenderWeaponPanel=null;
  }
+`);
+check('Starfighter Arcade has its own Rebel roster and independent scores', `
+ const storage=new Map(),previous=window.localStorage;
+ try{
+  window.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
+  ui.difficulty.value='medium';
+  arcadeMode.start('falcon','starfighter');const run=state.arcade;
+  const fleet=state.enemies.length;
+  const launch=run.ship==='falcon'&&run.theme==='starfighter'&&state.player.maxHull===105&&state.player.maxShield===110&&starfighterMode.ids.length===6;
+  arcadeMode.shoot('Space');const laser=run.rounds.length===2&&run.rounds.every(s=>s.kind==='pulse');
+  arcadeMode.shoot('E');const missile=run.rounds.filter(s=>s.kind==='concussion').length===2;
+  arcadeMode.shoot('Q');const radial=run.rounds.some(s=>s.vy>0);
+  state.kills=fleet;state.enemies=[];arcadeMode.update();
+  const score=run.score===fleet*100+500&&arcadeMode.bestScore('medium','falcon','starfighter')===run.score&&arcadeMode.bestScore('medium',undefined,'starfighter')===run.score&&arcadeMode.bestScore('medium','reckoning')===0;
+  launch&&laser&&missile&&radial&&score
+ }finally{window.localStorage=previous;}
+`);
+check('All Rebel ships move, launch their correct primary weapons, and can hit enemies', `
+ let ok=true;
+ for(const id of starfighterMode.ids){
+  arcadeMode.start(id,'starfighter');
+  const run=state.arcade,startX=state.player.x;
+  handleKeyDown({code:'ArrowRight',preventDefault(){}});update(.08,false);keys.clear();
+  ok=ok&&state.player.x>startX;
+  state.enemies=[];spawn('cruiser',state.player.x);const e=state.enemies[0];Object.assign(e,{arrival:0,y:PY-120,r:75,shield:100,secondaryShield:0,hull:200});
+  const power=e.hull+e.shield;
+  arcadeMode.shoot('Space');arcadeMode.tickWeapons(.3);
+  ok=ok&&e.hull+e.shield<power&&run.theme==='starfighter';
+  arcadeMode.shoot('E');arcadeMode.tickWeapons(.4);
+  ok=ok&&Number.isFinite(e.hull);
+ }
+ ok
+`);
+check('Starfighter wave five substitutes a Death Star while retaining Arcade progression', `
+ arcadeMode.start('reckoning','starfighter');
+ const run=state.arcade;
+ for(let i=1;i<5;i++){
+  state.kills+=state.enemies.length;state.enemies=[];arcadeMode.update();
+  state.time=run.nextWaveAt;arcadeMode.update();
+ }
+ run.wave===5&&state.enemies.some(e=>e.type==='cube'&&e.name==='DEATH STAR')&&state.notice.text.includes('IMPERIAL')
 `);

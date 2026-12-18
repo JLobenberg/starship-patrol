@@ -171,29 +171,34 @@ const dogfightMode = (() => {
 
  function portraitUrl(id){return 'assets/ship-portrait-'+id+'.webp';}
 
- function showShipPicker(onSelect,{showLoadout=true,describe}={}){
+ function showShipPicker(onSelect,{showLoadout=true,describe,theme}={}){
   const list=document.createElement('div');
   list.id='dogfightShips';
-  for(const [id,ship] of Object.entries(SHIPS)){
+  if(theme==='starfighter')list.className='starfighter-picker';
+  const roster=theme==='starfighter'?Object.fromEntries(starfighterMode.ids.map(id=>[id,{...SHIPS[id],...starfighterMode.ships[id]}])):SHIPS;
+  for(const [id,ship] of Object.entries(roster)){
    const button=document.createElement('button');button.type='button';button.dataset.ship=id;
-   const art=document.createElement('img');
-   art.className='ship-card-portrait';art.width=960;art.height=540;art.alt='';
-   art.decoding='async';art.src=portraitUrl(id);
+   const hasArt=theme!=='starfighter'||Boolean(starfighterMode.url(id));
+   const art=document.createElement(hasArt?'img':'canvas');
+   art.className='ship-card-portrait'+(theme==='starfighter'?' starfighter-card':'');art.width=960;art.height=540;art.alt='';
+   if(hasArt){art.decoding='async';art.src=theme==='starfighter'?starfighterMode.url(id):portraitUrl(id);}
+   else{art.width=240;art.height=135;starfighterMode.paint(art.getContext('2d'),id,120,67,104);}
    art.onerror=()=>{
     const fallback=document.createElement('canvas');fallback.width=150;fallback.height=190;
     art.replaceWith(fallback);
     const c=fallback.getContext('2d');
-    const paintPreview=()=>paintFederation(c,id,75,95,-Math.PI/2,170/ship.size*(ship.span/660));
+    const paintPreview=()=>theme==='starfighter'?starfighterMode.paint(c,id,75,95,140):paintFederation(c,id,75,95,-Math.PI/2,170/ship.size*(ship.span/660));
     if(!paintPreview()){
      for(const image of [flagshipArt,shipAtlas,arrowArt]){
       if(!image?.naturalWidth)image?.addEventListener('load',paintPreview,{once:true});
      }
     }
    };
-   const name=document.createElement('strong');name.textContent=ship.name;
+   const name=document.createElement('strong');name.textContent=theme==='starfighter'?starfighterMode.ships[id].name:ship.name;
    const role=document.createElement('b');role.textContent=showLoadout?`${ship.role} · ${ship.style}`:ship.role;
    const stats=document.createElement('span');stats.textContent=`Speed ${ship.speed} · Shields ${ship.shield} · Hull ${ship.hull} · Armor ${Math.round(ship.armor*100)}%`;
    button.append(art,name,role,stats);
+   if(!hasArt){const pending=document.createElement('span');pending.textContent='Temporary sprite';button.append(pending);}
    if(showLoadout){
     const guns=document.createElement('span');
     guns.textContent=ship.guns.map((gun,i)=>`${KEYS[i].slice(-1)} ${WEAPONS[gun].name}`).join('\n');

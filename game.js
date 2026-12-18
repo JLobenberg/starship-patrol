@@ -713,7 +713,7 @@ function startMenuAudio(){
 }
 window.addEventListener('pointerup',startMenuAudio,{capture:true});
 window.addEventListener('keydown',startMenuAudio,{capture:true});
-function tone(kind){if(!audio||!soundOn)return;if(soundstage)soundstage.play(kind);}
+function tone(kind){if(!audio||!soundOn)return;if(state.arcade?.theme==='starfighter'){if(['enemyBolt','borgPlasma','enemyBeam','borgBeam'].includes(kind))kind='imperialLaser';}if(soundstage)soundstage.play(kind);}
 function lowShields(){return shieldsOnline()&&state.player.shield/state.player.maxShield*100<LOW_SHIELD&&state.player.hull>0;}
 function updateAlarm(){if(!lowShields()){state.alarmAt=0;return;}if(state.mode==='playing'&&state.time>=state.alarmAt){tone('alarm');state.alarmAt=state.time+1.6;}}
 const storyCards={
@@ -866,15 +866,15 @@ function launchObsidianArmada(){
 }
 function start(){
  if(document.getElementById('gameMode').value==='dogfight'&&typeof dogfightMode!=='undefined'){dogfightMode.menu();return;}
- if(document.getElementById('gameMode').value==='arcade'&&typeof arcadeMode!=='undefined'){arcadeMode.menu();return;}
+ if(['arcade','starfighter'].includes(document.getElementById('gameMode').value)&&typeof arcadeMode!=='undefined'){arcadeMode.menu(document.getElementById('gameMode').value);return;}
  configureBattlefield();dialoguePlayer?.stop();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';transmit('mission-start','FLEET OPS','Hold W or ↑ to clear the nebula. Convoy One is counting on us.');keys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
 function updateArcadeMenuScore(){
  const score=document.getElementById('arcadeMenuScore');
  if(!score)return;
- const arcade=document.getElementById('gameMode').value==='arcade'&&typeof arcadeMode!=='undefined';
+ const theme=document.getElementById('gameMode').value,arcade=['arcade','starfighter'].includes(theme)&&typeof arcadeMode!=='undefined';
  score.hidden=!arcade;
- if(arcade)for(const node of document.querySelectorAll?.('[data-fleet-score]')??[])node.textContent='Best '+arcadeMode.bestScore(ui.difficulty.value,node.dataset.fleetScore).toLocaleString();
- if(arcade)score.textContent=`Arcade high score · ${arcadeMode.bestScore(ui.difficulty.value).toLocaleString()}`;
+ if(arcade)for(const node of document.querySelectorAll?.('[data-fleet-score]')??[])node.textContent='Best '+arcadeMode.bestScore(ui.difficulty.value,node.dataset.fleetScore,theme).toLocaleString();
+ if(arcade)score.textContent=`${theme==='starfighter'?'Star Wars Arcade':'Arcade'} high score · ${arcadeMode.bestScore(ui.difficulty.value,undefined,theme).toLocaleString()}`;
 }
 // The how-to panel follows the selected mode and shows only before a game starts.
 function showHowToPlay(){
@@ -2911,7 +2911,7 @@ function update(dt,syncHud=true){
  }
  state.beams=state.beams.filter(b=>b.age<b.charge+0.22);
  state.shots=state.shots.filter(s=>s.life>0&&s.y>-70&&s.y<H+70&&s.x>-70&&s.x<W+70);
- state.enemies=state.enemies.filter(e=>{if(e.hull>0)return true;if(e.gone)return false;if(e.wing?.opening&&!e.wing.defensive)scatterPicket();if(e.name==='FEZ GAZAR')transmit('defeat-gazar','PATROL COMMANDER FEZ GAZAR','Then log it as something else. Bajork holds the next lane, USS Reckoning, and he does not file reports.');if(e.type==='courier')courierCaught();if(e.type==='mine'){burst(e.x,e.y,'#ff6a3d',14);return false;}if(e.type==='cube'){state.respawnsSuppressed=true;state.notice={text:'COMMAND CUBE DESTROYED / REINFORCEMENTS CUT OFF',until:state.time+5};}if(Object.hasOwn(MINIBOSSES,e.type))miniBossDefeated(e);state.kills++;burst(e.x,e.y,'#ffb25d',35);tone('explosion');dropHullSalvage(e);dropShieldSalvage(e);return false;});
+ state.enemies=state.enemies.filter(e=>{if(e.hull>0)return true;if(e.gone)return false;if(e.wing?.opening&&!e.wing.defensive)scatterPicket();if(e.name==='FEZ GAZAR')transmit('defeat-gazar','PATROL COMMANDER FEZ GAZAR','Then log it as something else. Bajork holds the next lane, USS Reckoning, and he does not file reports.');if(e.type==='courier')courierCaught();if(e.type==='mine'){burst(e.x,e.y,'#ff6a3d',14);return false;}if(e.type==='cube'){state.respawnsSuppressed=true;state.notice={text:state.arcade?.theme==='starfighter'?'DEATH STAR DESTROYED / REINFORCEMENTS CUT OFF':'COMMAND CUBE DESTROYED / REINFORCEMENTS CUT OFF',until:state.time+5};}if(Object.hasOwn(MINIBOSSES,e.type))miniBossDefeated(e);state.kills++;burst(e.x,e.y,'#ffb25d',35);tone('explosion');dropHullSalvage(e);dropShieldSalvage(e);return false;});
  if(state.playtest==='obsidian'&&state.enemies.length===0){
   state.mode='won';keys.clear();state.shots=[];
   overlay('Obsidian Armada','Fifteen down','Engineering reports that the enemy lances were most effective at lighting up the viewscreen.','Begin patrol');
@@ -2968,7 +2968,7 @@ function update(dt,syncHud=true){
 const gameModeSelector=document.getElementById('gameMode');
 ui.difficulty.addEventListener?.('change',updateArcadeMenuScore);
 gameModeSelector.onchange=()=>{
- const arcade=gameModeSelector.value==='arcade',dogfight=gameModeSelector.value==='dogfight';
+ const arcade=['arcade','starfighter'].includes(gameModeSelector.value),dogfight=gameModeSelector.value==='dogfight';
  if(typeof dogfightMode!=='undefined'&&dogfightMode.closePicker()&&state.mode==='briefing'){
   ui.label.textContent=mainMenu.label;ui.title.textContent=mainMenu.title;
  }
@@ -2980,7 +2980,7 @@ gameModeSelector.onchange=()=>{
  ui.message.textContent=dogfight
   ?'Pick a Federation ship and duel enemy vessels in open space. Fly with the mouse, fire Q, W, E and R weapons, and manage heavy shields.'
   :arcade
-  ?'Choose a loadout and survive escalating waves. Clear waves to earn points and recover hull and shields.'
+  ?(gameModeSelector.value==='starfighter'?'Choose a Rebel ship and survive Imperial attack waves. Laser cannons, ion weapons and proton torpedoes are at your command.':'Choose a loadout and survive escalating waves. Clear waves to earn points and recover hull and shields.')
   :'Cross six deep-space regions and 24 hostile sectors. Reopen the Halcyon Veil evacuation corridor. Salvage a module or refit after every second blockade.';
 };
 const shieldRings=document.querySelector?.('.shield-rings');
@@ -3011,12 +3011,12 @@ function syncScreen(){
  }
 }
 // A portrait is optional: weapons and integrity always take priority.
-let shipRenderObserver=null,shipRenderId=null,shipRenderWeaponPanel=null;
+let shipRenderObserver=null,shipRenderId=null,shipRenderWeaponPanel=null,shipRenderTheme=null;
 function fitShipRender(){
  const panel=document.getElementById('shipRenderPanel');
  if(!panel?.parentElement)return;
  const hide=()=>{panel.hidden=true;};
- if(state.mode==='briefing'||state.dogfight||window.innerWidth<=1080)return hide();
+ if(state.mode==='briefing'||state.dogfight||window.innerWidth<=1080||(state.arcade?.theme==='starfighter'&&!starfighterMode.url(state.arcade.ship)))return hide();
  const image=document.getElementById('shipRenderImage');
  if(!image.complete||!image.naturalWidth)return hide();
  const side=panel.parentElement,rect=side.getBoundingClientRect();
@@ -3036,15 +3036,16 @@ function syncShipRender(){
  if(!panel?.parentElement)return;
  const id=state.mode==='briefing'||state.dogfight?null:state.arcade?.ship??'reckoning';
  const weapons=document.getElementById('arcadePanels')?.firstElementChild;
- if(id===shipRenderId&&weapons===shipRenderWeaponPanel)return;
- shipRenderId=id;shipRenderWeaponPanel=weapons;
+ const theme=state.arcade?.theme??null;
+ if(id===shipRenderId&&weapons===shipRenderWeaponPanel&&theme===shipRenderTheme)return;
+ shipRenderId=id;shipRenderWeaponPanel=weapons;shipRenderTheme=theme;
  shipRenderObserver?.disconnect();
  panel.hidden=true;
- if(!id)return;
+ if(!id||(theme==='starfighter'&&!starfighterMode.url(id)))return;
  const image=document.getElementById('shipRenderImage');
  image.onload=fitShipRender;image.onerror=fitShipRender;
- image.src=dogfightMode.portraitUrl(id);
- document.getElementById('shipRenderCaption').textContent=dogfightMode.SHIPS[id].name;
+ image.src=theme==='starfighter'?starfighterMode.url(id):dogfightMode.portraitUrl(id);
+ document.getElementById('shipRenderCaption').textContent=theme==='starfighter'?starfighterMode.ships[id].name:dogfightMode.SHIPS[id].name;
  if(typeof ResizeObserver==='function'){
   shipRenderObserver??=new ResizeObserver(fitShipRender);
   for(const node of panel.parentElement.querySelectorAll('.panel'))shipRenderObserver.observe(node);
@@ -3057,7 +3058,7 @@ window.addEventListener('resize',fitShipRender);
 function hud(){const p=state.player;
  syncScreen();
  if(ui.gameShell.dataset)ui.gameShell.dataset.mode=state.dogfight?'dogfight':state.arcade?'arcade':'';
- const shipName=document.querySelector?.('.ship-name');if(shipName&&!state.dogfight)shipName.textContent=state.arcade?dogfightMode.SHIPS[state.arcade.ship].name:'USS Reckoning';
+ const shipName=document.querySelector?.('.ship-name');if(shipName&&!state.dogfight)shipName.textContent=state.arcade?(state.arcade.theme==='starfighter'?starfighterMode.ships[state.arcade.ship].name:dogfightMode.SHIPS[state.arcade.ship].name):'USS Reckoning';
  if(state.dogfight){syncShipRender();ui.gameShell.dataset&&(ui.gameShell.dataset.boot='3');dogfightMode.hud();return;}
  document.getElementById('campaignRouteReadouts').hidden=Boolean(state.arcade);
  const boot=leavingVeil()&&state.mode==='playing'?Math.min(3,Math.floor(state.time/0.68)):3;
@@ -3181,10 +3182,18 @@ function shieldEffect(type,strength,flash,impacts){
  if(flash>0&&strength===0){ctx.save();ctx.globalAlpha=flash*1.4;ellipse(0,0,r*0.6,r*0.7,'#ffad6644');ctx.restore();}
 }
 function paintArcadeShip(c,id,x,y,size){
+ if(state.arcade?.theme==='starfighter')return starfighterMode.paint(c,id,x,y,size);
  return dogfightMode.paintFederation(c,id,x,y,-Math.PI/2,size/dogfightMode.SHIPS[id].size);
 }
-function ship(x,y,type,shield,flash=0,impacts=[]){ctx.save();ctx.translate(x,y);
+function ship(x,y,type,shield,flash=0,impacts=[],radius){ctx.save();ctx.translate(x,y);
  const arcadeShip=type==='player'&&state.arcade?.ship;
+ if(state.arcade?.theme==='starfighter'){
+  const length=arcadeShip?starfighterMode.size(arcadeShip):type==='cube'?220:radius?radius*2:(ELITE_SHIPS[type]??VETERAN_SHIPS[type])?.r*2||({fighter:29,swarm:40,scout:65,raider:93,cruiser:145,corvette:96,gunship:90,sphere:60}[type]??75);
+  starfighterMode.paint(ctx,arcadeShip||type,0,0,length,!arcadeShip);
+  if(arcadeShip&&typeof paintShieldPhase==='function'){ctx.scale(length/120,length/120);paintShieldPhase(ctx,impacts,shield);}
+  else shieldEffect(type,shield,flash,impacts);
+  ctx.restore();return;
+ }
  if(arcadeShip&&arcadeShip!=='reckoning'&&paintArcadeShip(ctx,arcadeShip,0,0,110*arcadeMode.shipScale(arcadeShip))){
   const scale=arcadeMode.shipScale(arcadeShip);ctx.scale(scale,scale);
   shieldEffect(type,shield,flash,impacts);ctx.restore();return;
@@ -3316,9 +3325,9 @@ function draw(){if(state.dogfight){dogfightMode.draw();return;}
   const shield=e.shield/e.maxShield;
   if(hiddenByNebula(e)){
    ctx.save();ctx.globalAlpha=state.next===3?0.65:0.1;
-   ship(e.x,e.y,e.type,0);ctx.restore();continue;
+   ship(e.x,e.y,e.type,0,0,[],e.r);ctx.restore();continue;
   }
-  ship(e.x,e.y,e.type,shield,e.flash,e.impacts);
+  ship(e.x,e.y,e.type,shield,e.flash,e.impacts,e.r);
   paintPatrolCharge(e);
   if(e.phase==='lock'&&!state.gate?.fleetDefense){ctx.save();ctx.strokeStyle='#ff5555aa';ctx.lineWidth=3;ctx.setLineDash([12,10]);ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.x+(e.aimX-e.x)*2,e.y+(e.aimY-e.y)*2);ctx.stroke();ctx.restore();}
   if(e.healFlash>0){ctx.save();ctx.strokeStyle='#7dffb0';ctx.lineWidth=2;for(const ally of e.healing){if(ally.hull<=0)continue;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(ally.x,ally.y);ctx.stroke();}ctx.restore();}
@@ -3343,12 +3352,12 @@ function draw(){if(state.dogfight){dogfightMode.draw();return;}
    ctx.restore();
   }
  }
- for(const s of state.shots){if(typeof paintWeapon==='function'){paintWeapon(ctx,s,state.time);continue;}ctx.save();ctx.shadowBlur=12;ctx.shadowColor=ctx.fillStyle=s.side==='enemy'?'#b5f07c':s.kind==='torpedo'?'#ffb066':s.kind==='disruptor'?'#a6ffc7':'#86dfff';if(s.kind==='phaser')ctx.fillRect(s.x-1.5,s.y-13,3,24);else{ellipse(s.x,s.y,s.r,s.r,ctx.fillStyle);if(s.kind==='torpedo'){ctx.fillStyle='#fff1cc';ctx.fillRect(s.x-2,s.y-9,4,18);ctx.fillRect(s.x-9,s.y-2,18,4);}}ctx.restore();}
+ for(const s of state.shots){if(state.arcade?.theme==='starfighter'&&s.side==='enemy'){starfighterMode.paintShot(ctx,s);continue;}if(typeof paintWeapon==='function'){paintWeapon(ctx,s,state.time);continue;}ctx.save();ctx.shadowBlur=12;ctx.shadowColor=ctx.fillStyle=s.side==='enemy'?'#b5f07c':s.kind==='torpedo'?'#ffb066':s.kind==='disruptor'?'#a6ffc7':'#86dfff';if(s.kind==='phaser')ctx.fillRect(s.x-1.5,s.y-13,3,24);else{ellipse(s.x,s.y,s.r,s.r,ctx.fillStyle);if(s.kind==='torpedo'){ctx.fillStyle='#fff1cc';ctx.fillRect(s.x-2,s.y-9,4,18);ctx.fillRect(s.x-9,s.y-2,18,4);}}ctx.restore();}
  if(state.player.hull>0){ship(state.player.x,PY,'player',state.player.shield/state.player.maxShield,state.player.flash,state.player.impacts);
   if(state.arcade)arcadeMode.paint(ctx);
   else if(typeof paintMuzzle==='function')paintMuzzle(ctx,state.player,PY);
   if(leavingVeil()&&typeof paintVeilExit==='function')paintVeilExit(ctx,state.player.x,PY,state.time);
-  paintPlayerMeters(state.player,PY-67*(state.arcade?arcadeMode.shipScale(state.arcade.ship):1));
+  paintPlayerMeters(state.player,PY-(state.arcade?.theme==='starfighter'?Math.max(60,starfighterMode.size(state.arcade.ship)/2+12):67*(state.arcade?arcadeMode.shipScale(state.arcade.ship):1)));
   if(state.ultimate){
    ctx.save();ctx.textAlign='center';ctx.fillStyle='#ffe6a3';ctx.font='bold 12px monospace';
    ctx.fillText(state.ultimate.fired?`OVERLOAD ${state.ultimate.fired}/${ULTIMATE_SALVOS}`:'OVERLOAD WINDUP',state.player.x,PY+80);
@@ -3362,7 +3371,7 @@ function draw(){if(state.dogfight){dogfightMode.draw();return;}
  }
  for(const p of state.particles){if(typeof paintParticle==='function'){paintParticle(ctx,p);continue;}ctx.globalAlpha=Math.min(1,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,3,3);}ctx.globalAlpha=1;ctx.fillStyle='#849bb7';ctx.font='11px monospace';
  const shownSector=Math.max(1,Math.min(state.journey||state.gate||state.mode==='upgrade'?state.next:state.next+1,encounters.length));
- ctx.fillText(state.arcade?`ARCADE / WAVE ${state.arcade.wave}`:`${difficultyRules().name.toUpperCase()} / SECTOR ${shownSector} OF ${encounters.length}`,24,28);ctx.fillText(state.enemies.length?'HOSTILES ACTIVE':state.gate?'BLOCKADE ONLINE':state.arcade?'NEXT WAVE AHEAD':state.journey?'NEXT PATROL AHEAD':'FORWARD VECTOR',W-155,28);
+ ctx.fillText(state.arcade?`${state.arcade.theme==='starfighter'?'STAR WARS ARCADE':'ARCADE'} / WAVE ${state.arcade.wave}`:`${difficultyRules().name.toUpperCase()} / SECTOR ${shownSector} OF ${encounters.length}`,24,28);ctx.fillText(state.enemies.length?'HOSTILES ACTIVE':state.gate?'BLOCKADE ONLINE':state.arcade?'NEXT WAVE AHEAD':state.journey?'NEXT PATROL AHEAD':'FORWARD VECTOR',W-155,28);
  if(state.journey&&!state.gate){const route=encounters[state.journey.index],progress=Math.max(0,Math.min(1,(state.distance-route.at)/SECTOR_LENGTH));ctx.fillStyle='#a5c4cf';ctx.fillText(`ROUTE ${Math.floor(progress*100)}% / PATROL ${state.journey.nextWave}/${route.waves.length}`,24,74);ctx.fillStyle='#293d49';ctx.fillRect(24,82,175,3);ctx.fillStyle='#a5d2e8';ctx.fillRect(24,82,175*progress,3);}
  const countdown=reinforcementCountdown();if(countdown!==null&&countdown<=5){ctx.fillStyle='#ffbb76';ctx.font='bold 14px monospace';ctx.fillText(`DISTRESS CALL IN ${Math.ceil(countdown)}s / DESTROY THE CALLING SHIPS`,230,64);}
  const ambush=ambushWarning();

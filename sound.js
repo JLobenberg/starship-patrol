@@ -268,6 +268,11 @@ function createSoundstage(a){
   if(combat&&step%4===0)instrument(chord[0],1.15,0.025,'bass',-0.1,registry);
  },play(kind){
   // Group simultaneous banks into a single cue to keep dense volleys legible.
+  // Original space-opera sound set: short resonant laser chirps, heavy cannon reports and ion crackle.
+  if(kind==='starLaser'||kind==='imperialLaser'){sweep(kind==='starLaser'?1720:1140,190,.17,.16,'triangle');sweep(620,100,.12,.07,'square',.012);hiss(1800,.08,.05);}
+  if(kind==='turbolaser'){sweep(820,66,.30,.19,'sawtooth');sweep(280,48,.32,.12,'triangle');hiss(700,.19,.11);}
+  if(kind==='ionCannon'){energyPulse(950,190,.28,.15,48);hiss(2600,.24,.07);}
+  if(kind==='protonLaunch'){sweep(260,50,.38,.17,'triangle');hiss(1140,.35,.11);sweep(970,320,.25,.06,'sine');}
   if(kind==='dualBeam'){playWeaponVoice('phaserForward',phaserGain*.11);playWeaponVoice('phaserForward',phaserGain*.09,1.035,.018);}
   if(kind==='adaptive')playWeaponVoice('phaserArray',phaserGain*.14,1.24);
   if(kind==='heavyBeam'){playWeaponVoice('phaserForward',phaserGain*.2,.77);sweep(155,54,.4,.06);}

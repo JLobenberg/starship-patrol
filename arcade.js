@@ -34,10 +34,13 @@ const arcadeMode = (() => {
    guns:{Space:['Quad pulse cannons',.33],E:['Four photons',4],Q:['Torpedo fan',7],V:['Phaser barrage',12],G:['Shield reinforcement',22]}}
  };
  const gold='#ffda36',amber='#ff9b33',blue='#60caff',red='#ff3152',orange='#ff6130';
+ function themeFleet(theme){return theme==='starfighter'?starfighterMode.ships:fleet;}
+ function selectedFleet(){return themeFleet(state.arcade?.theme);}
  function shipScale(ship){return ship==='aurelian'?1.28:1;}
  function mount(ship,bank,tube=false){
-  const {arc:[y,w,h],tube:[x,t]}=fleet[ship];
-  const scale=shipScale(ship);
+  if(state.arcade?.theme==='starfighter')return starfighterMode.mount(ship,bank,tube);
+  const {arc:[y,w,h],tube:[x,t]}=selectedFleet()[ship];
+  const scale=state.arcade?.theme==='starfighter'?1:shipScale(ship);
   return (tube?[bank*x,t]:[w*bank,y-h*Math.sqrt(1-bank*bank)]).map(v=>v*scale);
  }
  function targets(){
@@ -69,15 +72,16 @@ const arcadeMode = (() => {
   effect(port,color,duration,{width,hit,angle});
  }
  function launch(bank,angle,power,kind='photon',color='#ff4930',speed=570,r=8){
-  const run=state.arcade,port=mount(run.ship,bank,kind!=='pulse');
+  const run=state.arcade,port=mount(run.ship,bank,kind!=='pulse'&&kind!=='ion');
   run.rounds.push({x:state.player.x+port[0],y:PY+port[1],vx:Math.sin(angle)*speed,vy:-Math.cos(angle)*speed,power,kind,color,r});
   effect(port,color,.09);
  }
  function later(delay,fn){state.arcade.queue.push({at:state.time+delay,fn});}
  function shoot(key){
-  const run=state.arcade,ship=run.ship,gun=fleet[ship].guns[key],now=state.time;
+  const run=state.arcade,ship=run.ship,gun=selectedFleet()[ship].guns[key],now=state.time;
   if(!gun||now<(run.ready[key]||0)||state.mode!=='playing')return;
   const p=state.player,heavy=ship==='aurelian',science=ship==='meridian',tank=ship==='colossus';
+  if(run.theme==='starfighter'){shootStarfighter(key,gun);return;}
   if(science&&key==='Space'){arrayRefill(run,now);if(run.arrayAmmo<1)return;}
   const active=science||key==='R'?targets():[],boost=run.boost>now?1.43:1;
   if(key==='Space'){
@@ -132,6 +136,50 @@ const arcadeMode = (() => {
   }
   run.ready[key]=now+gun[1];
  }
+ // Lasers are moving bolts; ions damage shields and briefly inhibit guns.
+ function shootStarfighter(key,gun){
+  const run=state.arcade,ship=run.ship,now=state.time,p=state.player,heavy=ship==='aurelian',tank=ship==='colossus',science=ship==='meridian',falcon=ship==='falcon';
+  const boost=run.boost>now?1.43:1,laserColor='#ff6253',ionColor='#72aaff',protonColor='#ffb455';
+  const laser=(bank,angle,power)=>launch(bank,angle,power*boost,'pulse',laserColor,900,heavy?8:5);
+  if(key==='Space'){
+   if(science){
+    arrayRefill(run,now);if(run.arrayAmmo<1)return;
+    launch(0,0,31,'ion',ionColor,760,7);if(run.arrayAmmo===ARRAY_CAPACITY)run.arrayNext=now+ARRAY_RELOAD;run.arrayAmmo--;
+    tone('ionCannon');
+   }else{
+    const banks=tank?[-.9,-.35,.35,.9]:falcon?[-.5,.5]:[-.7,.7];
+    for(const bank of banks)laser(bank,tank?bank*.035:0,heavy?29:ship==='reckoning'&&run.pulse?5:ship==='resolute'?9:falcon?13:8);
+    if(ship==='reckoning'&&run.pulse)later(.075,()=>{laser(-.35,0,4);laser(.35,0,4);});
+    tone(heavy?'turbolaser':'starLaser');
+   }
+  }else if(key==='E'){
+   const [count,power]=({resolute:[2,44],meridian:[1,66],reckoning:[3,36],aurelian:[2,75],colossus:[4,36],falcon:[2,60]})[ship];
+   const fire=i=>{launch(count===1?0:i%2?1:-1,0,power*boost,falcon?'concussion':'photon',falcon?'#fff2ba':protonColor,heavy?500:585,heavy?10:8);if(!i||count>2)tone('protonLaunch');};
+   for(let i=0;i<count;i++)if(count>2&&i)later(i*.14,()=>fire(i));else fire(i);
+  }else if(key==='F'){
+   launch(0,0,heavy?220:135,'concussion','#fff2ba',600,heavy?14:10);tone('protonLaunch');
+  }else if(key==='X'){
+   for(const bank of [-.5,0,.5])laser(bank,bank*.025,82);tone('turbolaser');
+  }else if(key==='R'){
+   const enemies=targets();if(!enemies.length)return;
+   if(science){run.held=enemies[0];run.holdUntil=now+3;run.hum=now;}
+   else{enemies.slice(0,3).forEach((e,i)=>{const bank=[0,-.7,.7][i],port=mount(ship,bank);laser(bank,Math.atan2(e.x-p.x-port[0],PY+port[1]-e.y),47);});tone('starLaser');}
+  }else if(key==='Q'){
+   if(science||heavy){launch(0,0,heavy?160:145,'tricobalt',protonColor,395,13);tone('protonLaunch');}
+   else if(falcon){for(let i=0;i<12;i++)laser(i%2?-.5:.5,i*Math.PI/6,26);tone('starLaser');}
+   else if(tank){for(let i=0;i<6;i++)launch(i<3?-1:1,(i-2.5)*.15,44,'photon',protonColor);tone('protonLaunch');}
+   else{for(let i=-4;i<=4;i++)laser(i*.19,i*.12,28);tone('starLaser');}
+  }else if(key==='V'){
+   for(let i=0;i<(tank?17:11);i++)later(i*.055,()=>{const bank=i/(tank?8:5)-1;laser(bank*.85,bank*.74,tank?34:40);if(i%4===0)tone('turbolaser');});
+  }else if(key==='G'){
+   if(science){
+    const nearby=targets().filter(e=>Math.hypot(e.x-p.x,e.y-PY)<650&&(e.shield||e.secondaryShield));if(!nearby.length)return;
+    for(const e of nearby)damage(e,Math.min(110,e.shield+(e.secondaryShield||0)),p.x,PY,'ion');effect([0,0],ionColor,.72,{ring:650});tone('ionCannon');
+   }else if(tank){if(p.shield>=p.maxShield)return;p.shield=Math.min(p.maxShield,p.shield+55);effect([0,0],ionColor,.65,{ring:88});tone('reinforce');}
+   else if(ship==='resolute'||falcon){run.armor=now+4;tone('reinforce');}else{run.boost=now+7;tone('turbolaser');}
+  }
+  run.ready[key]=now+gun[1];
+ }
  function tickWeapons(dt){
   const run=state.arcade,now=state.time;
   run.fx=run.fx.filter(f=>now-f.start<f.duration);
@@ -150,12 +198,13 @@ const arcadeMode = (() => {
     const t=Math.max(0,Math.min(1,((e.x-s.x)*dx+(e.y-s.y)*dy)/(dx*dx+dy*dy||1)));
     if(t<first&&Math.hypot(e.x-s.x-t*dx,e.y-s.y-t*dy)<=s.r+e.r){hit=e;first=t;}
    }
-   if(!hit){s.x+=dx;s.y+=dy;return s.y>-30&&s.x>-30&&s.x<W+30;}
+   if(!hit){s.x+=dx;s.y+=dy;return s.y>-30&&s.y<H+30&&s.x>-30&&s.x<W+30;}
+   if(s.kind==='ion'){const shields=hit.shield+(hit.secondaryShield||0);damage(hit,shields>0?Math.min(s.power,shields):7,s.x,s.y,'ion');hit.fire=Math.max(hit.fire||0,.65);burst(hit.x,hit.y,s.color,10);return false;}
    const bypass=s.kind==='transphasic'&&(hit.shield||hit.secondaryShield)?s.power*.55:0;
    if(bypass)hit.hull=Math.max(0,hit.hull-bypass*(1-(hit.armor||0)));
    damage(hit,s.power-bypass,s.x,s.y,s.kind);
    burst(hit.x,hit.y,s.color,s.kind==='pulse'?4:19);
-   if(s.kind!=='pulse'){
+   if(s.kind!=='pulse'&&s.kind!=='ion'){
     const tri=s.kind==='tricobalt',radius=tri?225:s.kind==='photon'?105:0;
     if(tri||now>=(run.impactAt||0)){tone(tri?'tricobaltHit':'torpedoImpact');run.impactAt=now+.09;}
     if(radius){
@@ -182,7 +231,7 @@ const arcadeMode = (() => {
   }
   for(const s of run.rounds){
    const {x,y,r,color}=s;
-   if(s.kind==='pulse')line(x,y,x-s.vx*.021,y-s.vy*.021,color,5);
+   if(s.kind==='pulse'||s.kind==='ion')line(x,y,x-s.vx*.021,y-s.vy*.021,color,run.theme==='starfighter'?Math.max(3,s.r*.8):5);
    else{
     line(x,y,x-s.vx*.042,y-s.vy*.042,color,r*.85);
     line(x-r,y,x+r,y,color,2);line(x,y-r,x,y+r,color,2);
@@ -206,12 +255,12 @@ const arcadeMode = (() => {
   if(run.armor>t||run.boost>t)ring(p.x,PY,58,run.armor>t?'#b7dcff':amber);
   c.restore();
  }
- function describe(id,button,role){
-  const spec=fleet[id];role.textContent=spec.role;
+ function describe(id,button,role,theme){
+  const spec=themeFleet(theme)[id];role.textContent=spec.role;
   const info=document.createElement('span');info.className='fleet-info';
   info.textContent=Object.entries(spec.guns).map(([key,[name]])=>key+' · '+name).join('\n');
-  const tip=document.createElement('span');tip.textContent=spec.tip;
-  const score=document.createElement('b');score.textContent='Best '+bestScore(ui.difficulty.value,id).toLocaleString();
+  const tip=document.createElement('span');tip.textContent=spec.tip??spec.style;
+  const score=document.createElement('b');score.textContent='Best '+bestScore(ui.difficulty.value,id,theme).toLocaleString();
   score.dataset.fleetScore=id;button.append(info,tip,score);
  }
  function setupPanel(run){
@@ -220,20 +269,20 @@ const arcadeMode = (() => {
   host.replaceChildren();run.meters={};
   const controls=document.getElementById('arcadeKeys');
   controls.replaceChildren();
-  for(const [key,[name]] of Object.entries(fleet[run.ship].guns)){
+  for(const [key,[name]] of Object.entries(themeFleet(run.theme)[run.ship].guns)){
    if(key==='Space')continue;
    const dt=document.createElement('dt'),dd=document.createElement('dd');
    dt.textContent=name;dd.textContent=key;controls.append(dt,dd);
   }
   if(run.ship==='reckoning'){
    const dt=document.createElement('dt'),dd=document.createElement('dd');
-   dt.textContent='Switch phasers';dd.textContent='T';controls.append(dt,dd);
+   dt.textContent=run.theme==='starfighter'?'Switch laser firing mode':'Switch phasers';dd.textContent='T';controls.append(dt,dd);
   }
   for(const [heading,group,style] of [['Special Weapons',['R','Q','V','G'],'specials'],['Primary Weapons',['Space','E','F','X'],'weapons']]){
    const section=document.createElement('section');section.className='panel '+style;
    const title=document.createElement('h2');title.textContent=heading;section.append(title);
    for(const key of group){
-    const gun=fleet[run.ship].guns[key];if(!gun)continue;
+    const gun=themeFleet(run.theme)[run.ship].guns[key];if(!gun)continue;
     const row=document.createElement('div');row.className='readout';
     const label=document.createElement('span'),status=document.createElement('span'),bar=document.createElement('progress');
     label.textContent=gun[0]+' ['+key+']';bar.max=gun[1];bar.setAttribute('aria-label',gun[0]+' recharge');
@@ -266,20 +315,20 @@ const arcadeMode = (() => {
   }
   if(run.toggle){
    run.toggle.disabled=state.mode!=='playing';
-   const text=run.pulse?'T · Switch to beams':'T · Switch to pulses';
+   const text=run.theme==='starfighter'?(run.pulse?'T · Switch to dual lasers':'T · Switch to burst lasers'):(run.pulse?'T · Switch to beams':'T · Switch to pulses');
    if(run.toggle.textContent!==text){
     run.toggle.textContent=text;
     const {label,bar}=run.meters.Space;
-    label.textContent=(run.pulse?'Twin pulses':'Dual phasers')+' [Space]';
+    label.textContent=(run.theme==='starfighter'?(run.pulse?'Burst laser cannons':'Dual laser cannons'):(run.pulse?'Twin pulses':'Dual phasers'))+' [Space]';
     bar.setAttribute('aria-label',label.textContent+' recharge');
    }
   }
  }
 
- function bestScore(difficulty,ship){
-  if(ship===undefined)return Math.max(bestScore(difficulty,''),...Object.keys(fleet).map(id=>bestScore(difficulty,id)));
+ function bestScore(difficulty,ship,theme='arcade'){
+  if(ship===undefined)return Math.max(bestScore(difficulty,'',theme),...Object.keys(themeFleet(theme)).map(id=>bestScore(difficulty,id,theme)));
   try{
-   const stored=Number(window.localStorage.getItem('starship-patrol.arcade-best.'+difficulty+(ship?'.'+ship:'')));
+   const stored=Number(window.localStorage.getItem('starship-patrol.'+theme+'-best.'+difficulty+(ship?'.'+ship:'')));
    return Number.isSafeInteger(stored)&&stored>=0?stored:0;
   }catch{return 0;}
  }
@@ -287,7 +336,7 @@ const arcadeMode = (() => {
  function saveBest(run){
   if(run.score<=run.best)return;
   run.best=run.score;
-  try{window.localStorage.setItem('starship-patrol.arcade-best.'+state.difficulty+'.'+run.ship,String(run.best));}catch{}
+  try{window.localStorage.setItem('starship-patrol.'+(run.theme??'arcade')+'-best.'+state.difficulty+'.'+run.ship,String(run.best));}catch{}
  }
 
  function launchWave(run){
@@ -314,11 +363,12 @@ const arcadeMode = (() => {
    const enemy=state.enemies.at(-1);
    enemy.arrival=state.time+(slot<opening?slot*0.14:2.4+(slot-opening)*0.75);
    soften(enemy,borgShieldScale);
+   if(run.theme==='starfighter')enemy.name=enemy.type==='cube'?'DEATH STAR':undefined;
    if(enemy.type==='cube'&&run.wave===BORG_WAVE_INTERVAL)enemy.hull=enemy.hp*=FIRST_CUBE_HULL_BOOST;
   }
   // Borg assaults bring a thinner swarm.
   launchSwarm(run,Math.min(SHIP_LIMIT-count,borg?6:8+run.wave));
-  state.notice={text:borg?`WAVE ${run.wave} / BORG ASSAULT`:`WAVE ${run.wave}`,until:state.time+2.5};
+  state.notice={text:borg?`WAVE ${run.wave} / ${run.theme==='starfighter'?'IMPERIAL SIEGE':'BORG ASSAULT'}`:`WAVE ${run.wave}`,until:state.time+2.5};
  }
 
  function soften(enemy,borgShieldScale){
@@ -345,19 +395,19 @@ const arcadeMode = (() => {
   }
  }
 
- function menu(){
+ function menu(theme='arcade'){
   dialoguePlayer?.stop();
   enableAudio();
   keys.clear();
   state=fresh(ui.difficulty.value);
-  overlay('Arcade','Choose your ship.','Select a ship to launch. Each carries its own weapons and special systems.','');
+  overlay(theme==='starfighter'?'Star Wars Arcade':'Arcade','Choose your ship.','Select a ship to launch. Each carries its own weapons and special systems.','');
   ui.start.hidden=true;
-  dogfightMode.showShipPicker(start,{showLoadout:false,describe});
+  dogfightMode.showShipPicker(id=>start(id,theme),{showLoadout:false,theme,describe:(id,button,role)=>describe(id,button,role,theme)});
   hud();
  }
 
- function start(shipId='reckoning'){
-  const ship=dogfightMode.SHIPS[shipId];
+ function start(shipId='reckoning',theme='arcade'){
+  const ship=theme==='starfighter'?{...dogfightMode.SHIPS[shipId],...starfighterMode.ships[shipId]}:dogfightMode.SHIPS[shipId];
   dogfightMode.closePicker();
   configureBattlefield();
   dialoguePlayer?.stop();
@@ -368,7 +418,7 @@ const arcadeMode = (() => {
   state.mode='playing';
   Object.assign(state.player,{x:W/2,hull:ship.hull,maxHull:ship.hull,shield:ship.shield,maxShield:ship.shield,armor:ship.armor,recharge:ship.recharge});
   state.unlocks=[];
-  state.arcade={ship:shipId,speedScale:ship.speed/dogfightMode.SHIPS.reckoning.speed,wave:0,cleared:0,score:0,countedKills:0,nextWaveAt:null,best:bestScore(state.difficulty,shipId),ready:{},queue:[],rounds:[],fx:[]};
+  state.arcade={ship:shipId,theme,speedScale:ship.speed/dogfightMode.SHIPS.reckoning.speed,wave:0,cleared:0,score:0,countedKills:0,nextWaveAt:null,best:bestScore(state.difficulty,shipId,theme),ready:{},queue:[],rounds:[],fx:[]};
   setupPanel(state.arcade);
   launchWave(state.arcade);
   ui.overlay.hidden=true;
@@ -403,21 +453,21 @@ const arcadeMode = (() => {
  function defeat(){
   const run=state.arcade;
   saveBest(run);
-  overlay('Arcade results','Run complete',`Waves cleared ${run.cleared} · Score ${run.score.toLocaleString()} · Best ${run.best.toLocaleString()}`,'Play again');
+  overlay(run.theme==='starfighter'?'Star Wars Arcade results':'Arcade results','Run complete',`Waves cleared ${run.cleared} · Score ${run.score.toLocaleString()} · Best ${run.best.toLocaleString()}`,'Play again');
   hud();
  }
 
  function updateHud(){
   const run=state.arcade;
-  missionUI.missionGoal.textContent=`Arcade · Wave ${run.wave}`;
+  missionUI.missionGoal.textContent=`${run.theme==='starfighter'?'Star Wars Arcade':'Arcade'} · Wave ${run.wave}`;
   missionUI.missionTarget.textContent=`Score ${run.score.toLocaleString()}`;
   missionUI.missionProgress.textContent=`Best ${Math.max(run.best,run.score).toLocaleString()} · ${run.cleared} waves cleared`;
   missionUI.commsSpeaker.textContent='FLIGHT CONTROL';
-  missionUI.commsMessage.textContent='Clear the wave to patch hull and shields. Every fifth wave brings a Borg cube.';
+  missionUI.commsMessage.textContent=run.theme==='starfighter'?'Clear the wave to repair hull and deflectors. The Death Star arrives every fifth wave.':'Clear the wave to patch hull and shields. Every fifth wave brings a Borg cube.';
   ui.threat.textContent=run.nextWaveAt===null
    ?`${difficultyRules().name} · ${state.enemies.length} hostiles remaining`
    :`Next wave in ${Math.max(0,Math.ceil(run.nextWaveAt-state.time))}s`;
-  ui.build.textContent=fleet[run.ship].role+' · '+fleet[run.ship].tip;
+  const spec=themeFleet(run.theme)[run.ship];ui.build.textContent=spec.role+' · '+(spec.tip??spec.style);
   meters(run);
  }
 

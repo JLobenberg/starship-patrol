@@ -331,8 +331,8 @@ function paintIntegrity(player,time,arcadeShip){
  const fraction=Math.max(0,player.hull/player.maxHull);
  const stage=damageAtlas.naturalWidth?(fraction<0.25?3:fraction<0.5?2:fraction<0.75?1:0):0;
  const frame=stage>=2?Math.floor(time*24):0;
- const alternateShip=arcadeShip&&arcadeShip!=='reckoning';
- const key=stage+':'+frame+':'+(arcadeShip??'');
+ const alternateShip=arcadeShip&&(arcadeShip!=='reckoning'||state.arcade?.theme==='starfighter');
+ const key=stage+':'+frame+':'+(arcadeShip??'')+':'+(state.arcade?.theme??'');
  if(key===lastIntegrityFrame)return;
  const c=integrityContext;
  c.setTransform(2,0,0,2,100,0);
