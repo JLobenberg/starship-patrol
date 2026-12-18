@@ -1541,3 +1541,24 @@ check('Arcade wide playfield retains fleet composition and permits flight to the
   return correct&&state.player.x===W-48&&state.enemies.every(e=>e.x>=0&&e.x<=W);
  }finally{setBattlefieldWidth(oldW);}})()
 `);
+
+check('Every Arcade ship moves with real WASD and arrow keydown events', `
+ const directions={KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1],KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0]};
+ let valid=true;
+ for(const id of Object.keys(dogfightMode.SHIPS)){
+  arcadeMode.start(id);
+  for(const [code,[dx,dy]] of Object.entries(directions)){
+   keys.clear();state.player.x=W/2;PY=BASE_PY;
+   const x=state.player.x,y=PY,shots=state.arcade.rounds.length;
+   let prevented=false;
+   handleKeyDown({code,repeat:false,preventDefault(){prevented=true;}});
+   handleKeyDown({code,repeat:true,preventDefault(){}});
+   const held=keys.has(code);
+   update(.05);keys.delete(code);
+   valid=valid&&prevented&&held&&Math.sign(state.player.x-x)===dx&&Math.sign(PY-y)===dy&&state.arcade.rounds.length===shots;
+   const stoppedX=state.player.x,stoppedY=PY;
+   update(.05);valid=valid&&state.player.x===stoppedX&&PY===stoppedY;
+  }
+ }
+ valid
+`);

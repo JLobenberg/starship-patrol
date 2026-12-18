@@ -1287,7 +1287,8 @@ function recordSoundtrackStatus(){
 }
 ui.musicVolume.oninput=()=>{musicVolume=Math.max(0,Math.min(1,Number(ui.musicVolume.value)/100));ui.musicLevel.textContent=`${Math.round(musicVolume*100)}%`;tickMusic();};
 ui.engine.onclick=()=>{engineOn=!engineOn;if(!engineOn)soundstage?.setAmbience(false);ui.engine.textContent=`Engine: ${engineOn?'ON':'OFF'}`;ui.engine.blur();};
-const flightKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space','KeyE','KeyR','KeyQ','KeyF','KeyV','KeyX','KeyG','KeyC','KeyT']);
+const movementKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight']);
+const flightKeys=new Set([...movementKeys,'Space','KeyE','KeyR','KeyQ','KeyF','KeyV','KeyX','KeyG','KeyC','KeyT']);
 const specialKeys={KeyR:'target',KeyQ:'spread',KeyF:'quantum',KeyV:'barrage',KeyX:'lance'};
 function handleKeyDown(e){
  // The confirmation box handles its own keys, Escape included.
@@ -1322,6 +1323,8 @@ function handleKeyDown(e){
  if(state.mode!=='playing'||!flightKeys.has(e.code))return;
  e.preventDefault();
  if(state.station?.docking)return;
+ // Movement is shared across Campaign and Arcade; only weapon keys use ship loadouts.
+ if(movementKeys.has(e.code)){keys.add(e.code);return;}
  if(e.code==='KeyT'){
   if(!e.repeat)switchPrimary();
   return;
