@@ -46,7 +46,7 @@ const arcadeMode = (() => {
  }
 // Meridian array magazine, modelled on photon torpedoes: ARRAY_CAPACITY pulses, spent one per shot,
  // reloaded one at a time (ARRAY_RELOAD each) once the magazine is no longer full; empty means no fire until one reloads.
- const ARRAY_CAPACITY=6,ARRAY_RELOAD=1;
+ const ARRAY_CAPACITY=6,ARRAY_RELOAD=1.5;
  function arrayRefill(run,now){
   run.arrayAmmo??=ARRAY_CAPACITY;
   while(run.arrayAmmo<ARRAY_CAPACITY&&now>=run.arrayNext){run.arrayAmmo++;run.arrayNext+=ARRAY_RELOAD;}
