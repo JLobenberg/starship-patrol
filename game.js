@@ -841,8 +841,16 @@ function start(){
  if(document.getElementById('gameMode').value==='dogfight'&&typeof dogfightMode!=='undefined'){dogfightMode.menu();return;}
  if(document.getElementById('gameMode').value==='arcade'&&typeof arcadeMode!=='undefined'){arcadeMode.start();return;}
  dialoguePlayer?.stop();stopMusic();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';transmit('mission-start','FLEET OPS','Hold W or ↑ to clear the nebula. Convoy One is counting on us.');keys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
+function updateArcadeMenuScore(){
+ const score=document.getElementById('arcadeMenuScore');
+ if(!score)return;
+ const arcade=document.getElementById('gameMode').value==='arcade'&&typeof arcadeMode!=='undefined';
+ score.hidden=!arcade;
+ if(arcade)score.textContent=`Arcade high score · ${arcadeMode.bestScore(ui.difficulty.value).toLocaleString()}`;
+}
 // The how-to panel follows the selected mode and shows only before a game starts.
 function showHowToPlay(){
+ updateArcadeMenuScore();
  const panel=document.getElementById('howToPlay');
  if(!panel)return;
  panel.hidden=state.mode!=='briefing';
@@ -2905,6 +2913,7 @@ function update(dt,syncHud=true){
  if(p.hull<=0){beginDeath();}else if(state.pendingRefit&&state.enemies.length===0){state.pendingRefit=false;offerUpgrades();}else if(!state.gate&&!state.journey&&state.distance>=ROUTE&&state.enemies.length===0&&state.next===encounters.length){if(showStory('extract'))return;state.mode='won';keys.clear();overlay('Extraction complete','Patrol survived',`${state.kills} hostiles destroyed. Structural integrity: ${Math.ceil(p.hull)} / ${p.maxHull}. Refits installed: ${state.upgrades.length}.`,'Fly again');}syncAmbushSiren();updateAlarm();tickMusic();if(syncHud||state.mode!=='playing')hud();
 }
 const gameModeSelector=document.getElementById('gameMode');
+ui.difficulty.addEventListener?.('change',updateArcadeMenuScore);
 gameModeSelector.onchange=()=>{
  const arcade=gameModeSelector.value==='arcade',dogfight=gameModeSelector.value==='dogfight';
  if(typeof dogfightMode!=='undefined')dogfightMode.closePicker();
