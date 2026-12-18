@@ -2,7 +2,7 @@
 
 ## Current Playtest
 
-Choose **Campaign** or **Arcade** on the opening screen. Arcade carries four photon torpedoes and two quantum torpedoes, one more of each than Campaign. Arcade starts with the full arsenal and runs through increasingly dense waves, with a Borg assault every fifth wave. Clearing a wave earns bonus points and gives the ship a short repair break. High scores are saved on the current browser by difficulty.
+Choose **Campaign** or **Arcade** on the opening screen. Each Arcade wave is padded with paper-thin ships that one bolt destroys. Arcade carries four photon torpedoes and two quantum torpedoes, one more of each than Campaign. Arcade starts with the full arsenal and runs through increasingly dense waves, with a Borg assault every fifth wave. Clearing a wave earns bonus points and gives the ship a short repair break. High scores are saved on the current browser by difficulty.
 
 The mission now names the civilian convoy you are freeing, its next antagonist, and the number of routes opened. Bajork introduces himself during sector 1; named boss identities and exposed-emitter windows remain visible. Each fourth blockade opens a convoy route and triggers a cosmetic friendly-ship flyby, not an escort mission. Campaign saves before the sector midpoint resume at its entrance. Saves at or after the midpoint resume halfway with the earlier patrols cleared. Older checkpoints still load.
 

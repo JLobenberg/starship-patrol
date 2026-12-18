@@ -39,12 +39,13 @@ check('Arcade clears waves, scores points and saves its best separately from Cam
  try{
   window.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
   document.getElementById('gameMode').value='arcade';ui.difficulty.value='medium';start();
-  const opened=state.arcade.wave===1&&state.enemies.length===5&&!state.journey&&
+  const fleet=state.enemies.length;
+  const opened=state.arcade.wave===1&&state.enemies.filter(e=>!e.paper).length===5&&fleet===14&&!state.journey&&
    WEAPON_SCHEDULE.every(([id])=>weaponUnlocked(id));
   state.player.hull=50;state.player.shield=40;
   for(const enemy of state.enemies)enemy.hull=0;
   update(0);
-  const repaired=state.player.hull===58&&state.player.shield===58&&state.arcade.score===1000;
+  const repaired=state.player.hull===75&&state.player.shield===100&&state.arcade.score===500+100*fleet;
   pause();savePatrol();const checkpointPreserved=storage.get(SAVE_KEY)==='campaign checkpoint'&&ui.save.hidden;
   const pausedAt=state.time;update(5);const frozen=state.time===pausedAt;
   pause();update(3);const next=state.arcade.wave===2&&state.enemies.length>0;

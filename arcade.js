@@ -10,6 +10,11 @@ const arcadeMode = (() => {
   ['skirmisher','specter','bomber','mortar','gunship']
  ];
  const breakTime = 3;
+ // Arcade tuning, as shares of the Campaign values. Every ship hits softer, and
+ // heavy ships carry much less shield so no single wave is a wall.
+ const HIT_DAMAGE=0.7,HEAVY_SHIELDS=0.3,CUBE_HULL=0.6,BORG_RELOAD=1.8;
+ // Paper ships fill out each wave: one bolt destroys them and few shoot back.
+ const PAPER_HULL=8,SHIP_LIMIT=22;
 
  function bestScore(difficulty){
   try{
@@ -46,8 +51,32 @@ const arcadeMode = (() => {
    spawn(type,x,state.next);
    const enemy=state.enemies.at(-1);
    enemy.arrival=state.time+(slot<opening?slot*0.14:2.4+(slot-opening)*0.75);
+   soften(enemy);
   }
+  // Borg assaults bring a thinner swarm.
+  launchSwarm(run,Math.min(SHIP_LIMIT-count,borg?6:8+run.wave));
   state.notice={text:borg?`WAVE ${run.wave} / BORG ASSAULT`:`WAVE ${run.wave}`,until:state.time+2.5};
+ }
+
+ function soften(enemy){
+  enemy.damage*=HIT_DAMAGE;
+  if(enemy.type==='cube'||enemy.type==='sphere')enemy.interval*=BORG_RELOAD;
+  if(enemy.type==='cube')enemy.hull=enemy.hp*=CUBE_HULL;
+  if(!HEAVY_CRUISERS.has(enemy.type)&&enemy.type!=='cube')return;
+  enemy.shield=enemy.maxShield*=HEAVY_SHIELDS;
+  enemy.secondaryShield=enemy.maxSecondaryShield*=HEAVY_SHIELDS;
+ }
+
+ // Paper ships arrive in groups of four through the fight.
+ function launchSwarm(run,total){
+  for(let i=0;i<total;i++){
+   const group=Math.floor(i/4),x=W*(0.14+0.72*((i%4+0.5*(group%2))/4));
+   spawn(group%3===2?'swarm':'fighter',x,state.next);
+   const enemy=state.enemies.at(-1);
+   Object.assign(enemy,{paper:true,hp:PAPER_HULL,hull:PAPER_HULL,shield:0,maxShield:1,secondaryShield:0,maxSecondaryShield:0,
+    damage:Math.min(enemy.damage,4),interval:7,fire:i%4===0?3+group:Infinity});
+   enemy.arrival=state.time+0.8+group*2.2+(i%4)*0.12;
+  }
  }
 
  function start(){
@@ -83,8 +112,8 @@ const arcadeMode = (() => {
    state.shots=state.shots.filter(shot=>shot.side!=='enemy');
    state.beams=[];
    const player=state.player;
-   player.hull=Math.min(player.maxHull,player.hull+8);
-   player.shield=Math.min(player.maxShield,player.shield+18);
+   player.hull=Math.min(player.maxHull,player.hull+25);
+   player.shield=Math.min(player.maxShield,player.shield+60);
    state.notice={text:'WAVE CLEARED / HULL AND SHIELDS PATCHED',until:run.nextWaveAt};
    return;
   }

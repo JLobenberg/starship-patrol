@@ -2025,7 +2025,7 @@ function updateCrossfire(){
  }
  if(state.time<state.nextCrossfireAt)return;
 
- const gunners=state.enemies.filter(e=>CROSSFIRE_GUNNERS.has(e.type)&&e.hull>0&&e.arrival<=state.time&&e.y>45&&e.fire<=0.7&&!e.secondaryCharge);
+ const gunners=state.enemies.filter(e=>!e.paper&&CROSSFIRE_GUNNERS.has(e.type)&&e.hull>0&&e.arrival<=state.time&&e.y>45&&e.fire<=0.7&&!e.secondaryCharge);
  gunners.sort((left,right)=>left.x-right.x);
  const left=gunners[0],right=gunners.at(-1);
  if(!left||right.x-left.x<210)return;
