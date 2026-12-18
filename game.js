@@ -2236,12 +2236,12 @@ function updateBarrage(fireState=state){
    (barrage.fired%BARRAGE_LANES)*BARRAGE_BEAM_GAP;
  }
 }
-function fireTargetPhaser(hitDamage,fireState=state){
+function fireTargetPhaser(hitDamage,fireState=state,targetCount=3){
  const p=state.player;
  const blockadeY=state.gate?gateY():null;
  const front=Math.max(20,blockadeY===null?20:blockadeY+15);
  const visible=state.enemies.filter(e=>e.hull>0&&e.arrival<=state.time&&e.y>front&&e.y<H);
- const targets=[...new Set(visible)].sort((a,b)=>Math.hypot(a.x-p.x,a.y-PY)-Math.hypot(b.x-p.x,b.y-PY)).slice(0,3);
+ const targets=[...new Set(visible)].sort((a,b)=>Math.hypot(a.x-p.x,a.y-PY)-Math.hypot(b.x-p.x,b.y-PY)).slice(0,targetCount);
  const exposedGate=blockadeY!==null&&blockadeY>=0&&blockadeY<PY&&!gateLocked();
  if(!targets.length&&!exposedGate)return false;
  state.traces??=[];
@@ -2308,6 +2308,8 @@ function updateUltimate(dt){
   fireOverloadSalvo();
   ultimate.fired++;
  }
+ // Stagger the extra Array shot until the first pass reaches its center beam.
+ if(ultimate.fired===1&&ultimate.beam===2)fireTargetPhaser(45+p.phaserDamage*3,{},1);
  fireOverloadBeam(OVERLOAD_BEAM_ANGLES[ultimate.beam]);
  ultimate.beam++;
  if(ultimate.beam<OVERLOAD_BEAM_ANGLES.length){
