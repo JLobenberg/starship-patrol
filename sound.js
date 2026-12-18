@@ -405,6 +405,7 @@ function createDialoguePlayer(){
  clip.volume=0.82;
  let active=false;
  return {
+  get speaking(){return active&&!clip.paused&&!clip.ended;},
   play(id){
    if(!Object.hasOwn(dialogueClipDurations,id))return 0;
    clip.pause();

@@ -85,22 +85,35 @@ const arcadeMode = (() => {
   }
  }
 
- function start(){
+ function menu(){
   dialoguePlayer?.stop();
-  stopMusic();
+  enableAudio();
+  keys.clear();
+  state=fresh(ui.difficulty.value);
+  overlay('Arcade','Choose your ship.','Each ship keeps its own defenses and speed. All five carry the full Arcade arsenal.','');
+  ui.start.hidden=true;
+  dogfightMode.showShipPicker(start,{showLoadout:false});
+  hud();
+ }
+
+ function start(shipId='reckoning'){
+  const ship=dogfightMode.SHIPS[shipId];
+  dogfightMode.closePicker();
+  dialoguePlayer?.stop();
   enableAudio();
   keys.clear();
   PY=BASE_PY;
   state=fresh(ui.difficulty.value);
   state.mode='playing';
-  state.player.x=W/2;
+  Object.assign(state.player,{x:W/2,hull:ship.hull,maxHull:ship.hull,shield:ship.shield,maxShield:ship.shield,armor:ship.armor,recharge:ship.recharge});
   state.unlocks=WEAPON_SCHEDULE.map(([id])=>id);
-  state.arcade={wave:0,cleared:0,score:0,countedKills:0,nextWaveAt:null,best:bestScore(state.difficulty)};
+  state.arcade={ship:shipId,speedScale:ship.speed/dogfightMode.SHIPS.reckoning.speed,wave:0,cleared:0,score:0,countedKills:0,nextWaveAt:null,best:bestScore(state.difficulty)};
   state.player.torpedoAmmo=torpedoCapacity();
   launchWave(state.arcade);
   ui.overlay.hidden=true;
   ui.choices.hidden=true;
   canvas.focus({preventScroll:true});
+  previousFrame=null;
   hud();
   requestGameFrame();
  }
@@ -146,5 +159,5 @@ const arcadeMode = (() => {
   ui.build.textContent='Full arsenal online';
  }
 
- return {start,update,defeat,updateHud,formations,bestScore};
+ return {menu,start,update,defeat,updateHud,formations,bestScore};
 })();

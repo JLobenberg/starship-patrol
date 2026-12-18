@@ -326,17 +326,22 @@ const hullStages=[
  ]}
 ];
 let lastIntegrityFrame='';
-function paintIntegrity(player,time){
+function paintIntegrity(player,time,arcadeShip){
  if(!flagshipArt?.naturalWidth||!integrityScreen.offsetHeight)return;
  const fraction=Math.max(0,player.hull/player.maxHull);
  const stage=damageAtlas.naturalWidth?(fraction<0.25?3:fraction<0.5?2:fraction<0.75?1:0):0;
  const frame=stage>=2?Math.floor(time*24):0;
- const key=stage+':'+frame;
+ const alternateShip=arcadeShip&&arcadeShip!=='reckoning';
+ const key=stage+':'+frame+':'+(arcadeShip??'');
  if(key===lastIntegrityFrame)return;
- lastIntegrityFrame=key;
  const c=integrityContext;
  c.setTransform(2,0,0,2,100,0);
  c.clearRect(-50,0,100,200);
+ if(alternateShip&&paintArcadeShip(c,arcadeShip,0,100,160)){
+  lastIntegrityFrame=key;
+  return;
+ }
+ if(!alternateShip)lastIntegrityFrame=key;
  c.save();
  c.scale(-1,1);
  const sprite=hullStages[stage-1];

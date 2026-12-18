@@ -74,7 +74,10 @@ const dogfightMode = (() => {
  const held=new Set();
  const sprites=new Map();
  const arrowArt=typeof Image==='function'?new Image():null;
- if(arrowArt)arrowArt.src='assets/player-flagship.png';
+ if(arrowArt){
+  arrowArt.addEventListener('load',()=>{if(typeof requestGameFrame==='function')requestGameFrame();});
+  arrowArt.src='assets/player-flagship.png';
+ }
  let stars=null;
 
  const clamp=(v,low,high)=>Math.max(low,Math.min(high,v));
@@ -101,7 +104,7 @@ const dogfightMode = (() => {
 
  function shipSprite(id){
   if(sprites.has(id))return sprites.get(id);
-  if(!flagshipArt?.naturalWidth||!shipAtlas?.naturalWidth||!arrowArt?.naturalWidth)return null;
+  if(id==='aurelian'?!arrowArt?.naturalWidth:!flagshipArt?.naturalWidth||!shipAtlas?.naturalWidth)return null;
   const sheet=document.createElement('canvas');sheet.width=500;sheet.height=680;
   const c=sheet.getContext('2d');c.translate(250,340);
   // Source rectangles in flagship-cruiser.png.
@@ -142,6 +145,7 @@ const dogfightMode = (() => {
   const k=ship.size/ship.span*scale;
   if(sheet)c.drawImage(sheet,-250*k,-340*k,500*k,680*k);
   c.restore();
+  return Boolean(sheet);
  }
 
  // ---- Setup ----
@@ -152,33 +156,47 @@ const dogfightMode = (() => {
   list.remove();
   const panel=document.getElementById('howToPlay');
   if(panel)document.getElementById('gameModeField').after(panel);
+  return true;
  }
 
  function menu(){
   wire();
-  dialoguePlayer?.stop();stopMusic();enableAudio();keys.clear();releaseControls();closePicker();
+  dialoguePlayer?.stop();enableAudio();keys.clear();releaseControls();
   state=fresh(ui.difficulty.value);
   overlay('Battle Arena','Choose your ship.','Five ships, each with its own strengths and weapons.','');
   ui.start.hidden=true;
+  showShipPicker(begin);
+  hud();
+ }
+
+ function showShipPicker(onSelect,{showLoadout=true}={}){
   const list=document.createElement('div');
   list.id='dogfightShips';
   for(const [id,ship] of Object.entries(SHIPS)){
    const button=document.createElement('button');button.type='button';button.dataset.ship=id;
    const art=document.createElement('canvas');art.width=150;art.height=190;
    const c=art.getContext('2d');
-   paintFederation(c,id,75,95,-Math.PI/2,170/ship.size*(ship.span/660));
+   const paintPreview=()=>paintFederation(c,id,75,95,-Math.PI/2,170/ship.size*(ship.span/660));
+   if(!paintPreview()){
+    for(const image of [flagshipArt,shipAtlas,arrowArt]){
+     if(!image?.naturalWidth)image?.addEventListener('load',paintPreview,{once:true});
+    }
+   }
    const name=document.createElement('strong');name.textContent=ship.name;
-   const role=document.createElement('b');role.textContent=`${ship.role} · ${ship.style}`;
+   const role=document.createElement('b');role.textContent=showLoadout?`${ship.role} · ${ship.style}`:ship.role;
    const stats=document.createElement('span');stats.textContent=`Speed ${ship.speed} · Shields ${ship.shield} · Hull ${ship.hull} · Armor ${Math.round(ship.armor*100)}%`;
-   const guns=document.createElement('span');guns.textContent=ship.guns.map((gun,i)=>`${KEYS[i].slice(-1)} ${WEAPONS[gun].name}`).join('\n');guns.style.whiteSpace='pre-line';
-   button.append(art,name,role,stats,guns);
-   button.onclick=()=>begin(id);
+   button.append(art,name,role,stats);
+   if(showLoadout){
+    const guns=document.createElement('span');
+    guns.textContent=ship.guns.map((gun,i)=>`${KEYS[i].slice(-1)} ${WEAPONS[gun].name}`).join('\n');
+    guns.style.whiteSpace='pre-line';button.append(guns);
+   }
+   button.onclick=()=>onSelect(id);
    list.append(button);
   }
   // Instructions sit above the ships, so they are read before launching.
   const panel=document.getElementById('howToPlay');
   if(panel)ui.message.after(panel,list);else ui.message.after(list);
-  hud();
  }
 
  function begin(id){
@@ -498,7 +516,7 @@ const dogfightMode = (() => {
   if(p.hull<=0&&state.mode==='playing'){
    state.mode='dying';state.deathTimer=0;releaseControls();
    run.blasts.push({x:run.x,y:run.y,age:0});
-   burst(run.x,run.y,'#ffbf79',120);tone('torpedoImpact');stopMusic();
+   burst(run.x,run.y,'#ffbf79',120);tone('torpedoImpact');
   }
  }
 
@@ -650,7 +668,6 @@ const dogfightMode = (() => {
     state.notice={text:'WAVE CLEARED / HULL AND SHIELDS PATCHED',until:run.nextWaveAt};
    }else if(state.time>=run.nextWaveAt)launchWave(run);
   }
-  if(typeof tickMusic==='function')tickMusic();
   if(syncHud)hud();
  }
 
@@ -909,5 +926,5 @@ const dogfightMode = (() => {
 
  }
 
- return {menu,begin,update,draw,hud,key,fire,closePicker,releaseControls,SHIPS,LOOT,WEAPONS};
+ return {menu,begin,update,draw,hud,key,fire,closePicker,showShipPicker,paintFederation,releaseControls,SHIPS,LOOT,WEAPONS};
 })();

@@ -191,33 +191,32 @@ function announceWeapons(){
 let state,audio,soundOn=true,soundstage,recordedMusic,engineOn=true,dialoguePlayer;
 let musicOn=true,musicVolume=0.25;
 const musicVoices=new Set();
-function stopMusic(){recordedMusic?.pause();soundstage?.stopScore();soundstage?.setAmbience(false);for(const voice of musicVoices){try{voice.stop(audio.currentTime+0.05);}catch{}}musicVoices.clear();if(state){state.musicStep=Math.floor(state.musicStep/16)*16;state.musicNext=state.time;}}
-// Music carries on under character and refit pop-ups at a lower level. Pausing the game still stops it.
-const POPUP_MUSIC_LEVEL=0.45;
-let popupBeatAt=0,musicDucked=false;
-function popupOpen(){return state?.mode==='story'||state?.mode==='upgrade';}
-function tickPopupMusic(){
- if(!popupOpen())return;
- if(!musicOn||!soundOn||(typeof document==='object'&&document.hidden)){recordedMusic?.pause();return;}
- const volume=musicVolume*POPUP_MUSIC_LEVEL;musicDucked=true;
- if(recordedMusic&&!recordedMusic.failed){recordedMusic.update(true,false,volume);return;}
- if(!audio||!soundstage)return;
- soundstage.setMusicVolume(volume);
- // The game clock is frozen behind a pop-up, so the synthesized score keeps its own time.
- if(Date.now()<popupBeatAt)return;
- soundstage.scoreBeat(state.musicStep,false,false,musicVoices);state.musicStep++;popupBeatAt=Date.now()+625;
+const POPUP_MUSIC_LEVEL=0.45,MUSIC_BEAT_SECONDS=0.625;
+let musicBeat=0,nextMusicBeat=0;
+function stopMusic(){
+ recordedMusic?.pause();
+ soundstage?.stopScore();
+ for(const voice of musicVoices){try{voice.stop(audio.currentTime+0.05);}catch{}}
+ musicVoices.clear();
+ nextMusicBeat=0;
 }
-if(typeof setInterval==='function')setInterval(tickPopupMusic,100);
 function tickMusic(){
- if(popupOpen())return;
- if(musicDucked&&state.mode==='playing'){soundstage?.setMusicVolume(musicVolume);musicDucked=false;}
- soundstage?.setAmbience(engineOn&&soundOn&&state.mode==='playing',keys.has('KeyW')||keys.has('ArrowUp'));
- if(recordedMusic&&!recordedMusic.failed){recordedMusic.update(musicOn&&soundOn&&state.mode==='playing',lowShields(),musicVolume);return;}
- if(!musicOn||!soundOn||!audio||!soundstage||state.mode!=='playing'){if(musicVoices.size)stopMusic();return;}
- if(state.time<state.musicNext)return;
- soundstage.scoreBeat(state.musicStep,state.enemies.some(e=>e.arrival<=state.time),lowShields(),musicVoices);
- state.musicStep++;state.musicNext=state.time+0.625;
+ const playing=state?.mode==='playing';
+ soundstage?.setAmbience(engineOn&&soundOn&&playing,keys.has('KeyW')||keys.has('ArrowUp'));
+ if(!musicOn||!soundOn||!audio)return;
+ const ducked=state?.mode==='story'||state?.mode==='upgrade'||ui.quitDialog?.open||dialoguePlayer?.speaking;
+ const critical=playing&&!ducked&&lowShields();
+ const volume=musicVolume*(ducked?POPUP_MUSIC_LEVEL:1);
+ if(recordedMusic&&!recordedMusic.failed){recordedMusic.update(true,critical,volume);return;}
+ if(!soundstage||audio.state!=='running')return;
+ soundstage.setMusicVolume(volume);
+ const now=audio.currentTime;
+ if(now<nextMusicBeat)return;
+ const combat=playing&&(state.dogfight?state.dogfight.foes.length>0:state.enemies.some(e=>e.arrival<=state.time));
+ soundstage.scoreBeat(musicBeat++,combat,critical,musicVoices);
+ nextMusicBeat=Math.max(nextMusicBeat,now-0.2)+MUSIC_BEAT_SECONDS;
 }
+if(typeof setInterval==='function')setInterval(tickMusic,100);
 const stars=Array.from({length:150},(_,i)=>({x:i*193.73%W,y:i*117.31%H,r:i%7?0.8:1.6,d:0.2+i%5*0.15}));
 // The final patrol in each sector starts from one of these formations.
 const finalFormations=[
@@ -669,13 +668,12 @@ const upgrades={
  salvageBlast:{name:'Proximity fuses',description:'Expand the photon splash radius by 8 units.',apply(p){p.photonSplashBonus+=8;}},
  armor:{name:'Ablative armor',description:'Take 8% less incoming damage. Repair 20 hull. Repeated armor upgrades multiply.',apply(p){p.damageFactor*=0.92;p.hull=Math.min(p.maxHull,p.hull+20);}}
 };
-function fresh(difficulty='medium'){return{mode:'briefing',difficulty:Object.hasOwn(difficulties,difficulty)?difficulty:'medium',distance:0,time:0,player:{x:400,shield:100,maxShield:100,hull:100,maxHull:100,recharge:SHIELD_RATE,phaserDamage:5,torpedoDamage:65,photonSplashBonus:0,torpedoReload:3,damageFactor:1,lastHit:-10,disruptorReadyAt:0,disruptorFlash:0,torpedoAmmo:TORPEDO_CAPACITY,torpedoRecharge:0,torpedoDelay:0,torpedoQueued:0,ultimateCharge:0,flash:0,impacts:[]},enemies:[],shots:[],pickups:[],particles:[],kills:0,next:0,supply:1400,quietUntil:0,hadEnemies:false,alarmAt:0,musicStep:0,musicNext:0,offers:[],upgrades:[],sectorStarted:0,reinforcements:0,beams:[],gate:null,journey:null,pendingRefit:false,disruptorBurst:null,horde:null,crossfire:[],nextCrossfireAt:Infinity,impactSoundAt:0};}
+function fresh(difficulty='medium'){return{mode:'briefing',difficulty:Object.hasOwn(difficulties,difficulty)?difficulty:'medium',distance:0,time:0,player:{x:400,shield:100,maxShield:100,hull:100,maxHull:100,recharge:SHIELD_RATE,phaserDamage:5,torpedoDamage:65,photonSplashBonus:0,torpedoReload:3,damageFactor:1,lastHit:-10,disruptorReadyAt:0,disruptorFlash:0,torpedoAmmo:TORPEDO_CAPACITY,torpedoRecharge:0,torpedoDelay:0,torpedoQueued:0,ultimateCharge:0,flash:0,impacts:[]},enemies:[],shots:[],pickups:[],particles:[],kills:0,next:0,supply:1400,quietUntil:0,hadEnemies:false,alarmAt:0,offers:[],upgrades:[],sectorStarted:0,reinforcements:0,beams:[],gate:null,journey:null,pendingRefit:false,disruptorBurst:null,horde:null,crossfire:[],nextCrossfireAt:Infinity,impactSoundAt:0};}
 state=fresh();
 function enableAudio(){
  try{
   audio??=new(window.AudioContext||window.webkitAudioContext)();
   if(!soundstage&&typeof createSoundstage==='function')soundstage=createSoundstage(audio);
-  soundstage?.setMusicVolume(musicVolume);
   soundstage?.setMuted(!soundOn);
   audio.resume().catch(()=>{});
  }catch{
@@ -686,7 +684,13 @@ function enableAudio(){
  if(!recordedMusic&&typeof createRecordedPlaylist==='function'){
   recordedMusic=createRecordedPlaylist();
  }
+ tickMusic();
 }
+function startMenuAudio(){
+ if(soundOn&&(!audio||audio.state==='suspended'))enableAudio();
+}
+window.addEventListener('pointerup',startMenuAudio,{capture:true});
+window.addEventListener('keydown',startMenuAudio,{capture:true});
 function tone(kind){if(!audio||!soundOn)return;if(soundstage)soundstage.play(kind);}
 function lowShields(){return shieldsOnline()&&state.player.shield/state.player.maxShield*100<LOW_SHIELD&&state.player.hull>0;}
 function updateAlarm(){if(!lowShields()){state.alarmAt=0;return;}if(state.mode==='playing'&&state.time>=state.alarmAt){tone('alarm');state.alarmAt=state.time+1.6;}}
@@ -819,7 +823,7 @@ function dismissStory(){
  canvas.focus({preventScroll:true});requestGameFrame();
 }
 function startObsidianEncounter(){
- dialoguePlayer?.stop();stopMusic();enableAudio();
+ dialoguePlayer?.stop();enableAudio();
  state=fresh(ui.difficulty.value);state.playtest='obsidian';state.story={seen:new Set()};
  state.player.x=W/2;PY=BASE_PY;
  state.unlocks=WEAPON_SCHEDULE.map(([id])=>id);
@@ -839,8 +843,8 @@ function launchObsidianArmada(){
 }
 function start(){
  if(document.getElementById('gameMode').value==='dogfight'&&typeof dogfightMode!=='undefined'){dogfightMode.menu();return;}
- if(document.getElementById('gameMode').value==='arcade'&&typeof arcadeMode!=='undefined'){arcadeMode.start();return;}
- dialoguePlayer?.stop();stopMusic();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';transmit('mission-start','FLEET OPS','Hold W or ↑ to clear the nebula. Convoy One is counting on us.');keys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
+ if(document.getElementById('gameMode').value==='arcade'&&typeof arcadeMode!=='undefined'){arcadeMode.menu();return;}
+ dialoguePlayer?.stop();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';transmit('mission-start','FLEET OPS','Hold W or ↑ to clear the nebula. Convoy One is counting on us.');keys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
 function updateArcadeMenuScore(){
  const score=document.getElementById('arcadeMenuScore');
  if(!score)return;
@@ -880,7 +884,7 @@ const PLAYTEST_SCENARIOS={
 function startPlaytest(id){
  const scenario=Object.hasOwn(PLAYTEST_SCENARIOS,id)?PLAYTEST_SCENARIOS[id]:null;
  if(!scenario)return false;
- dialoguePlayer?.stop();stopMusic();enableAudio();PY=BASE_PY;keys.clear();
+ dialoguePlayer?.stop();enableAudio();PY=BASE_PY;keys.clear();
  state=fresh(ui.difficulty.value);state.playtest=id;state.story={seen:new Set()};state.mode='playing';
  state.player.x=W/2;
  for(const module of scenario.modules){upgrades[module].apply(state.player);state.upgrades.push(module);}
@@ -1157,7 +1161,7 @@ function continueSector(){
 }
 function restoreCheckpoint(checkpoint,time){
  const seen=checkpoint.storySeen??state.story?.seen,playtest=state.playtest;
- dialoguePlayer?.stop();stopMusic();PY=BASE_PY;const difficulty=checkpoint.difficulty;state=fresh(difficulty);
+ dialoguePlayer?.stop();PY=BASE_PY;const difficulty=checkpoint.difficulty;state=fresh(difficulty);
  if(seen)state.story={seen:new Set(seen)};
  state.time=time;state.mode='playing';state.distance=checkpoint.distance;state.next=checkpoint.index;state.kills=checkpoint.kills;state.supply=checkpoint.supply;state.upgrades=[...checkpoint.upgrades];
  state.player={...checkpoint.player,hull:checkpoint.player.maxHull,shield:checkpoint.player.maxShield,disruptorReadyAt:0,disruptorFlash:0,torpedoAmmo:TORPEDO_CAPACITY,torpedoRecharge:0,torpedoDelay:0,torpedoQueued:0,targetCooldown:0,spreadCooldown:0,quantumCooldown:0,lanceCooldown:0,barrageCooldown:0,lastHit:time-7,flash:0,vx:0,impacts:[]};state.unlocks=[...(checkpoint.unlocks||[])];state.quietUntil=time+0.5;state.checkpoint=checkpoint;
@@ -1199,7 +1203,7 @@ function chooseUpgrade(index){
  canvas.focus({preventScroll:true});updateAlarm();hud();tone('refitInstall');requestGameFrame();if(state.next===4)showStory('chapter-1');return true;
 }
 for(let i=0;i<3;i++)ui[`choice${i}`].onclick=()=>chooseUpgrade(i);
-function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();stopMusic();keys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest||state.arcade||state.dogfight)||(!state.journey&&!state.gate&&!encounters[state.next]);if(!ui.save.hidden)showSaveStatus((state.journey||state.gate)&&state.midSectorCheckpoint?'Save resumes at the sector halfway point with a repaired ship.':state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});requestGameFrame();}}
+function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();keys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest||state.arcade||state.dogfight)||(!state.journey&&!state.gate&&!encounters[state.next]);if(!ui.save.hidden)showSaveStatus((state.journey||state.gate)&&state.midSectorCheckpoint?'Save resumes at the sector halfway point with a repaired ship.':state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});requestGameFrame();}}
 ui.storySkip.onclick=dismissStory;
 ui.start.onclick=()=>{if(state.mode==='story'){dismissStory();return;}if(state.mode==='upgrade')return;state.mode==='paused'?pause():start();ui.start.blur();};
 ui.pause.onclick=()=>{pause();ui.pause.blur();};
@@ -1247,9 +1251,6 @@ soundtrackInput.onchange=()=>{
  localSoundtrackUrls=tracks.map(file=>URL.createObjectURL(file));
  recordedMusic=createRecordedPlaylist(localSoundtrackUrls);
  enableAudio();
- if(soundOn&&musicOn&&(state.mode==='playing'||popupOpen())){
-  recordedMusic.update(true,state.mode==='playing'&&lowShields(),musicVolume*(popupOpen()?POPUP_MUSIC_LEVEL:1));
- }
  recordSoundtrackStatus();
 };
 function recordSoundtrackStatus(){
@@ -1259,7 +1260,7 @@ function recordSoundtrackStatus(){
   if(recordedMusic.failed)status.textContent='Local tracks could not play. Using the built-in score.';
  });
 }
-ui.musicVolume.oninput=()=>{musicVolume=Math.max(0,Math.min(1,Number(ui.musicVolume.value)/100));ui.musicLevel.textContent=`${Math.round(musicVolume*100)}%`;if(recordedMusic)recordedMusic.player.volume=musicVolume*(lowShields()?0.48:1);soundstage?.setMusicVolume(musicVolume);};
+ui.musicVolume.oninput=()=>{musicVolume=Math.max(0,Math.min(1,Number(ui.musicVolume.value)/100));ui.musicLevel.textContent=`${Math.round(musicVolume*100)}%`;tickMusic();};
 ui.engine.onclick=()=>{engineOn=!engineOn;if(!engineOn)soundstage?.setAmbience(false);ui.engine.textContent=`Engine: ${engineOn?'ON':'OFF'}`;ui.engine.blur();};
 const flightKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Space','KeyE','KeyR','KeyQ','KeyF','KeyV','KeyX','KeyG','KeyC','KeyT']);
 const specialKeys={KeyR:'target',KeyQ:'spread',KeyF:'quantum',KeyV:'barrage',KeyX:'lance'};
@@ -2197,7 +2198,7 @@ function reloadTorpedoes(p,dt){
  }
  if(p.torpedoAmmo===torpedoCapacity())p.torpedoRecharge=0;
 }
-function beginDeath(){state.mode='dying';state.targetSalvo=null;state.deathTimer=0;keys.clear();state.ultimate=null;state.disruptorBurst=null;state.shots=[];state.beams=[];state.traces=[];state.forwardBeam=null;stopMusic();ui.overlay.hidden=true;burst(state.player.x,PY,'#ffbf79',100);burst(state.player.x,PY,'#cddce2',35);tone('explosion');}
+function beginDeath(){state.mode='dying';state.targetSalvo=null;state.deathTimer=0;keys.clear();state.ultimate=null;state.disruptorBurst=null;state.shots=[];state.beams=[];state.traces=[];state.forwardBeam=null;ui.overlay.hidden=true;burst(state.player.x,PY,'#ffbf79',100);burst(state.player.x,PY,'#cddce2',35);tone('explosion');}
 function showDefeat(){
  state.mode='lost';
  if(state.arcade){arcadeMode.defeat();return;}
@@ -2716,11 +2717,11 @@ function update(dt,syncHud=true){
  const arena=state.gate&&gateY()>=BLOCKADE_ARENA_Y-0.01;
  const barrier=wayfarerBarrier();
  const defensiveLine=barrier?.y??(fleetLowerApproach()?WAYFARER_BARRIER_Y:0);
- const previousY=PY;
+ const previousY=PY,flightScale=state.arcade?.speedScale??1;
  const flightTop=Math.max(arena?200:360,defensiveLine?defensiveLine+FLEET_LINE_CLEARANCE:0),flightBottom=arena?H-90:H-130;
- if(retreat)PY=Math.min(Math.max(PY,flightBottom),PY+210*dt);else if(forward)PY=Math.max(Math.min(PY,flightTop),PY-210*dt);
+ if(retreat)PY=Math.min(Math.max(PY,flightBottom),PY+210*flightScale*dt);else if(forward)PY=Math.max(Math.min(PY,flightTop),PY-210*flightScale*dt);
  if(state.gate)PY=Math.max(PY,gateY()+gateStandOff());
- const previousX=p.x;p.x=Math.max(48,Math.min(W-48,p.x+((right?1:0)-(left?1:0))*280*dt));if(dt>0){
+ const previousX=p.x;p.x=Math.max(48,Math.min(W-48,p.x+((right?1:0)-(left?1:0))*280*flightScale*dt));if(dt>0){
   const smoothing=Math.exp(-dt*10);
   p.vx=(p.vx||0)*smoothing+(p.x-previousX)/dt*(1-smoothing);
  }
@@ -2868,7 +2869,7 @@ function update(dt,syncHud=true){
  state.shots=state.shots.filter(s=>s.life>0&&s.y>-70&&s.y<H+70&&s.x>-70&&s.x<W+70);
  state.enemies=state.enemies.filter(e=>{if(e.hull>0)return true;if(e.gone)return false;if(e.wing?.opening&&!e.wing.defensive)scatterPicket();if(e.name==='FEZ GAZAR')transmit('defeat-gazar','PATROL COMMANDER FEZ GAZAR','Then log it as something else. Bajork holds the next lane, USS Reckoning, and he does not file reports.');if(e.type==='courier')courierCaught();if(e.type==='mine'){burst(e.x,e.y,'#ff6a3d',14);return false;}if(e.type==='cube'){state.respawnsSuppressed=true;state.notice={text:'COMMAND CUBE DESTROYED / REINFORCEMENTS CUT OFF',until:state.time+5};}if(Object.hasOwn(MINIBOSSES,e.type))miniBossDefeated(e);state.kills++;burst(e.x,e.y,'#ffb25d',35);tone('explosion');dropHullSalvage(e);dropShieldSalvage(e);return false;});
  if(state.playtest==='obsidian'&&state.enemies.length===0){
-  state.mode='won';keys.clear();state.shots=[];stopMusic();
+  state.mode='won';keys.clear();state.shots=[];
   overlay('Obsidian Armada','Fifteen down','Engineering reports that the enemy lances were most effective at lighting up the viewscreen.','Begin patrol');
   return;
  }
@@ -2917,16 +2918,18 @@ function update(dt,syncHud=true){
    trace.endY=trace.lockTarget.y;
   }
  }
- if(p.hull<=0){beginDeath();}else if(state.pendingRefit&&state.enemies.length===0){state.pendingRefit=false;offerUpgrades();}else if(!state.gate&&!state.journey&&state.distance>=ROUTE&&state.enemies.length===0&&state.next===encounters.length){if(showStory('extract'))return;state.mode='won';keys.clear();overlay('Extraction complete','Patrol survived',`${state.kills} hostiles destroyed. Structural integrity: ${Math.ceil(p.hull)} / ${p.maxHull}. Refits installed: ${state.upgrades.length}.`,'Fly again');}syncAmbushSiren();updateAlarm();tickMusic();if(syncHud||state.mode!=='playing')hud();
+ if(p.hull<=0){beginDeath();}else if(state.pendingRefit&&state.enemies.length===0){state.pendingRefit=false;offerUpgrades();}else if(!state.gate&&!state.journey&&state.distance>=ROUTE&&state.enemies.length===0&&state.next===encounters.length){if(showStory('extract'))return;state.mode='won';keys.clear();overlay('Extraction complete','Patrol survived',`${state.kills} hostiles destroyed. Structural integrity: ${Math.ceil(p.hull)} / ${p.maxHull}. Refits installed: ${state.upgrades.length}.`,'Fly again');}syncAmbushSiren();updateAlarm();if(syncHud||state.mode!=='playing')hud();
 }
 const gameModeSelector=document.getElementById('gameMode');
 ui.difficulty.addEventListener?.('change',updateArcadeMenuScore);
 gameModeSelector.onchange=()=>{
  const arcade=gameModeSelector.value==='arcade',dogfight=gameModeSelector.value==='dogfight';
- if(typeof dogfightMode!=='undefined')dogfightMode.closePicker();
+ if(typeof dogfightMode!=='undefined'&&dogfightMode.closePicker()&&state.mode==='briefing'){
+  ui.label.textContent=mainMenu.label;ui.title.textContent=mainMenu.title;
+ }
  showHowToPlay();
  ui.start.hidden=false;
- ui.start.textContent=dogfight?'Choose ship':arcade?'Start arcade':'Begin patrol';
+ ui.start.textContent=dogfight||arcade?'Choose ship':'Begin patrol';
  ui.load.hidden=arcade||dogfight||state.mode!=='briefing'||!savedPatrol;
  if(state.mode!=='briefing')return;
  ui.message.textContent=dogfight
@@ -2949,7 +2952,7 @@ function updateShieldRings(player){
 }
 function hud(){const p=state.player;
  if(ui.gameShell.dataset)ui.gameShell.dataset.mode=state.dogfight?'dogfight':'';
- const shipName=document.querySelector?.('.ship-name');if(shipName&&!state.dogfight)shipName.textContent='USS Reckoning';
+ const shipName=document.querySelector?.('.ship-name');if(shipName&&!state.dogfight)shipName.textContent=state.arcade?dogfightMode.SHIPS[state.arcade.ship].name:'USS Reckoning';
  if(state.dogfight){ui.gameShell.dataset&&(ui.gameShell.dataset.boot='3');dogfightMode.hud();return;}
  document.getElementById('campaignRouteReadouts').hidden=Boolean(state.arcade);
  const boot=leavingVeil()&&state.mode==='playing'?Math.min(3,Math.floor(state.time/0.68)):3;
@@ -3071,7 +3074,14 @@ function shieldEffect(type,strength,flash,impacts){
  }
  if(flash>0&&strength===0){ctx.save();ctx.globalAlpha=flash*1.4;ellipse(0,0,r*0.6,r*0.7,'#ffad6644');ctx.restore();}
 }
+function paintArcadeShip(c,id,x,y,size){
+ return dogfightMode.paintFederation(c,id,x,y,-Math.PI/2,size/dogfightMode.SHIPS[id].size);
+}
 function ship(x,y,type,shield,flash=0,impacts=[]){ctx.save();ctx.translate(x,y);
+ const arcadeShip=type==='player'&&state.arcade?.ship;
+ if(arcadeShip&&arcadeShip!=='reckoning'&&paintArcadeShip(ctx,arcadeShip,0,0,110)){
+  shieldEffect(type,shield,flash,impacts);ctx.restore();return;
+ }
  if(typeof paintShip==='function'&&paintShip(ctx,type)){shieldEffect(type,shield,flash,impacts);ctx.restore();return;}
  if(type==='player'){ctx.shadowColor='#50bfff';ctx.shadowBlur=12;for(const s of[-1,1]){ctx.fillStyle='#57798e';ctx.fillRect(s*29-4,-4,8,42);ctx.fillStyle=metal('#e2eff8','#3c566e');ctx.fillRect(s*36-6,4,12,48);ctx.fillStyle='#76dcff';ctx.fillRect(s*36-3,15,6,30);ellipse(s*36,7,6,8,'#ff8b71');ctx.fillStyle='#d8f8ff';ctx.fillRect(s*36-1,18,2,24);}ctx.shadowBlur=0;ellipse(0,20,12,31,metal('#e4f0f7','#405b76'),'#506b84');ctx.fillStyle='#d5e3ec';ctx.fillRect(-6,-20,12,35);ellipse(0,-19,30,23,metal('#f1f5f7','#53728b'),'#6b91aa');ellipse(0,-20,24,18,null,'#7b98ae');ellipse(0,-20,18,13,null,'#839fb4');ellipse(0,-23,8,6,'#e5eff5','#7896aa');ctx.fillStyle='#6ac8ed';ctx.fillRect(-12,-12,24,3);
   ctx.lineWidth=0.6;ctx.strokeStyle='#526d8788';for(let i=0;i<12;i++){const a=i*Math.PI/6;ctx.beginPath();ctx.moveTo(Math.cos(a)*10,-20+Math.sin(a)*7);ctx.lineTo(Math.cos(a)*26,-20+Math.sin(a)*19);ctx.stroke();}
@@ -3102,7 +3112,7 @@ function paintPlayerMeters(player,y){
  ctx.restore();
 }
 function draw(){if(state.dogfight){dogfightMode.draw();return;}
- if(typeof paintIntegrity==='function')paintIntegrity(state.player,state.time);
+ if(typeof paintIntegrity==='function')paintIntegrity(state.player,state.time,state.arcade?.ship);
  if(typeof paintSpace!=='function'||!paintSpace(ctx,state.view??state.distance,state.next)){
   ctx.fillStyle='#080e1d';
   ctx.fillRect(0,0,W,H);
@@ -3351,7 +3361,7 @@ ui.quitDialog=document.getElementById('quitDialog');
 ui.menuButton=document.getElementById('menuButton');
 let resumeAfterDialog=false;
 function quitToMenu(){
- dialoguePlayer?.stop();stopMusic();keys.clear();
+ dialoguePlayer?.stop();keys.clear();
  if(typeof dogfightMode!=='undefined')dogfightMode.releaseControls();
  PY=BASE_PY;previousFrame=null;
  state=fresh(ui.difficulty.value);
