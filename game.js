@@ -2993,7 +2993,7 @@ ui.shield.max=p.maxShield;ui.hull.max=p.maxHull;ui.shield.value=p.shield;ui.hull
   const id=element.dataset.weapon;
   let visible=weaponUnlocked(id);
   if(id==='primarySwitch')visible=rebuildStage()>=4&&state.mode!=='briefing';
-  if(id==='specials')visible=Boolean(state.unlocks?.length);
+  if(id==='specials')visible=['target','barrage','spread','overload'].some(weaponUnlocked);
   const display=visible?'':'none';
   if(element.style.display!==display)element.style.display=display;
  }
