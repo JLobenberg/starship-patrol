@@ -26,11 +26,11 @@ const arcadeMode = (() => {
   meridian:{role:'Science cruiser',tip:'Tracks fighters, slower kills on heavy hulls',arc:[-13,29,25],tube:[0,-29],
    guns:{Space:['Adaptive array',.33],E:['Photon torpedo',1.8],R:['Tractor beam',7],Q:['Tricobalt device',8],G:['Shield harmonics',15]}},
   reckoning:{role:'Flagship',tip:'Switch beams and pulses with T',arc:[-28,29,24],tube:[7,-38],
-   guns:{Space:['Dual frontal phasers',.18],E:['Triple photons',3.3],F:['Quantum torpedo',8],R:['Phaser array',8],V:['Phaser fan',17],G:['Weapons overload',45]}},
+   guns:{Space:['Dual frontal phasers',.18],E:['Triple photons',3.3],F:['Quantum torpedo',8],R:['Phaser array',8],V:['Phaser fan',14],G:['Weapons overload',45]}},
   aurelian:{role:'Heavy assault',tip:'Cracks cubes, narrow firing lanes',arc:[-22,21,29],tube:[8,-32],
    guns:{Space:['Type XII phaser',.62],E:['Heavy twin photons',3.8],F:['Heavy quantum',9],X:['Phaser lance',11],Q:['Transphasic torpedo',13]}},
   colossus:{role:'Dreadnought',tip:'Wide coverage, slow to evade',arc:[-20,28,25],tube:[10,-31],
-   guns:{Space:['Quad pulse cannons',.33],E:['Four photons',4],Q:['Torpedo fan',7],V:['Phaser barrage',9],G:['Shield reinforcement',22]}}
+   guns:{Space:['Quad pulse cannons',.33],E:['Four photons',4],Q:['Torpedo fan',7],V:['Phaser barrage',12],G:['Shield reinforcement',22]}}
  };
  const gold='#ffda36',amber='#ff9b33',blue='#60caff',red='#ff3152',orange='#ff6130';
  function mount(ship,bank,tube=false){
@@ -73,13 +73,13 @@ const arcadeMode = (() => {
     const e=active.find(e=>Math.abs(e.x-p.x)<(PY-e.y)*.65+e.r);
     if(!e)return;
     ray(Math.max(-.78,Math.min(.78,(e.x-p.x)/(PY-e.y))),blue,4,17,0,e);tone('adaptive');
-   }else if(heavy){ray(0,red,10,59,0,null,false,.35);tone('heavyBeam');}
+   }else if(heavy){ray(0,red,10,54,0,null,false,.35);tone('heavyBeam');}
    else if(ship==='reckoning'&&!run.pulse){
-    for(const bank of [-.43,.43])ray(bank,amber,4,5.6*boost,0,null,false,.19);
+    for(const bank of [-.43,.43])ray(bank,amber,4,6.4*boost,0,null,false,.19);
     if(now>=(run.voiceAt||0)){tone('dualBeam');run.voiceAt=now+.52;}
    }else{
     for(const bank of tank?[-.86,-.3,.3,.86]:[-.54,.54])
-     launch(bank,tank?bank*.046:0,(tank?9:ship==='resolute'?9:8)*boost,'pulse',tank?orange:gold,930,5);
+     launch(bank,tank?bank*.046:0,(tank?7:ship==='resolute'?9:8)*boost,'pulse',tank?orange:gold,930,5);
     tone(tank?'quadPulse':'dualPulse');
    }
   }else if(key==='E'){
@@ -101,7 +101,7 @@ const arcadeMode = (() => {
   }else if(key==='V'){
    for(let i=0;i<(tank?17:11);i++)later(i*.055,()=>{
     const bank=i/(tank?8:5)-1,a=bank*.74;
-    ray(bank*.75,gold,7,tank?64:30,a,null,true,.18);
+    ray(bank*.75,gold,7,tank?34:40,a,null,true,.18);
     if(i%4===0)tone('barrage');
    });
   }else if(key==='G'){
