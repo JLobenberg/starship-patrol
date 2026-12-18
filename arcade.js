@@ -18,7 +18,8 @@ const arcadeMode = (() => {
  const PAPER_HULL=8,SHIP_LIMIT=22;
 
  // Offsets are in playfield pixels at the rendered Arcade scale. The mirrored
- // Reckoning has its own 144px bitmap; the others use 110px composite art.
+ // Reckoning has its own 144px bitmap; the composites use a 110px baseline.
+ // The Aurelian is enlarged as a heavy assault hull, including its weapon mounts.
  // Each hull defines a forward phaser arc and a separate pair of launch tubes.
  const fleet={
   resolute:{role:'Hit and run',tip:'Fast reloads, fragile hull',arc:[-19,26,23],tube:[11,-30],
@@ -33,9 +34,11 @@ const arcadeMode = (() => {
    guns:{Space:['Quad pulse cannons',.33],E:['Four photons',4],Q:['Torpedo fan',7],V:['Phaser barrage',12],G:['Shield reinforcement',22]}}
  };
  const gold='#ffda36',amber='#ff9b33',blue='#60caff',red='#ff3152',orange='#ff6130';
+ function shipScale(ship){return ship==='aurelian'?1.28:1;}
  function mount(ship,bank,tube=false){
   const {arc:[y,w,h],tube:[x,t]}=fleet[ship];
-  return tube?[bank*x,t]:[w*bank,y-h*Math.sqrt(1-bank*bank)];
+  const scale=shipScale(ship);
+  return (tube?[bank*x,t]:[w*bank,y-h*Math.sqrt(1-bank*bank)]).map(v=>v*scale);
  }
  function targets(){
   return state.enemies.filter(e=>e.hull>0&&e.arrival<=state.time&&e.y>=0&&e.y<PY-30)
@@ -418,5 +421,5 @@ const arcadeMode = (() => {
   meters(run);
  }
 
- return {fleet,shoot,tickWeapons,paint,menu,start,update,defeat,updateHud,formations,bestScore};
+ return {fleet,shipScale,shoot,tickWeapons,paint,menu,start,update,defeat,updateHud,formations,bestScore};
 })();

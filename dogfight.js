@@ -169,19 +169,27 @@ const dogfightMode = (() => {
   hud();
  }
 
+ function portraitUrl(id){return 'assets/ship-portrait-'+id+'.webp';}
+
  function showShipPicker(onSelect,{showLoadout=true,describe}={}){
   const list=document.createElement('div');
   list.id='dogfightShips';
   for(const [id,ship] of Object.entries(SHIPS)){
    const button=document.createElement('button');button.type='button';button.dataset.ship=id;
-   const art=document.createElement('canvas');art.width=150;art.height=190;
-   const c=art.getContext('2d');
-   const paintPreview=()=>paintFederation(c,id,75,95,-Math.PI/2,170/ship.size*(ship.span/660));
-   if(!paintPreview()){
-    for(const image of [flagshipArt,shipAtlas,arrowArt]){
-     if(!image?.naturalWidth)image?.addEventListener('load',paintPreview,{once:true});
+   const art=document.createElement('img');
+   art.className='ship-card-portrait';art.width=960;art.height=540;art.alt='';
+   art.decoding='async';art.src=portraitUrl(id);
+   art.onerror=()=>{
+    const fallback=document.createElement('canvas');fallback.width=150;fallback.height=190;
+    art.replaceWith(fallback);
+    const c=fallback.getContext('2d');
+    const paintPreview=()=>paintFederation(c,id,75,95,-Math.PI/2,170/ship.size*(ship.span/660));
+    if(!paintPreview()){
+     for(const image of [flagshipArt,shipAtlas,arrowArt]){
+      if(!image?.naturalWidth)image?.addEventListener('load',paintPreview,{once:true});
+     }
     }
-   }
+   };
    const name=document.createElement('strong');name.textContent=ship.name;
    const role=document.createElement('b');role.textContent=showLoadout?`${ship.role} · ${ship.style}`:ship.role;
    const stats=document.createElement('span');stats.textContent=`Speed ${ship.speed} · Shields ${ship.shield} · Hull ${ship.hull} · Armor ${Math.round(ship.armor*100)}%`;
@@ -929,5 +937,5 @@ const dogfightMode = (() => {
 
  }
 
- return {menu,begin,update,draw,hud,key,fire,closePicker,showShipPicker,paintFederation,releaseControls,SHIPS,LOOT,WEAPONS};
+ return {menu,begin,update,draw,hud,key,fire,closePicker,showShipPicker,portraitUrl,paintFederation,releaseControls,SHIPS,LOOT,WEAPONS};
 })();

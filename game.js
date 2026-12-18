@@ -3010,11 +3010,55 @@ function syncScreen(){
   document.getElementById('menuSettings').open=false;
  }
 }
+// A portrait is optional: weapons and integrity always take priority.
+let shipRenderObserver=null,shipRenderId=null,shipRenderWeaponPanel=null;
+function fitShipRender(){
+ const panel=document.getElementById('shipRenderPanel');
+ if(!panel?.parentElement)return;
+ const hide=()=>{panel.hidden=true;};
+ if(state.mode==='briefing'||state.dogfight||window.innerWidth<=1080)return hide();
+ const image=document.getElementById('shipRenderImage');
+ if(!image.complete||!image.naturalWidth)return hide();
+ const side=panel.parentElement,rect=side.getBoundingClientRect();
+ const boxes=[...side.querySelectorAll('.panel')].filter(node=>node.getClientRects().length);
+ const viewport=document.querySelector('.viewport');
+ if(!boxes.length||!rect.width||!viewport)return hide();
+ const lastBottom=Math.max(...boxes.map(node=>node.getBoundingClientRect().bottom));
+ const bottom=Math.min(rect.top+window.innerHeight-82,window.innerHeight-12,viewport.getBoundingClientRect().bottom);
+ const space=Math.floor(bottom-lastBottom-side.scrollTop-10);
+ const height=Math.min(space,Math.round(rect.width*9/16)+23,190);
+ if(height<95)return hide();
+ if(panel.style.height!==height+'px')panel.style.height=height+'px';
+ panel.hidden=false;
+}
+function syncShipRender(){
+ const panel=document.getElementById('shipRenderPanel');
+ if(!panel?.parentElement)return;
+ const id=state.mode==='briefing'||state.dogfight?null:state.arcade?.ship??'reckoning';
+ const weapons=document.getElementById('arcadePanels')?.firstElementChild;
+ if(id===shipRenderId&&weapons===shipRenderWeaponPanel)return;
+ shipRenderId=id;shipRenderWeaponPanel=weapons;
+ shipRenderObserver?.disconnect();
+ panel.hidden=true;
+ if(!id)return;
+ const image=document.getElementById('shipRenderImage');
+ image.onload=fitShipRender;image.onerror=fitShipRender;
+ image.src=dogfightMode.portraitUrl(id);
+ document.getElementById('shipRenderCaption').textContent=dogfightMode.SHIPS[id].name;
+ if(typeof ResizeObserver==='function'){
+  shipRenderObserver??=new ResizeObserver(fitShipRender);
+  for(const node of panel.parentElement.querySelectorAll('.panel'))shipRenderObserver.observe(node);
+  const viewport=document.querySelector('.viewport');
+  if(viewport)shipRenderObserver.observe(viewport);
+ }
+ requestAnimationFrame(fitShipRender);
+}
+window.addEventListener('resize',fitShipRender);
 function hud(){const p=state.player;
  syncScreen();
  if(ui.gameShell.dataset)ui.gameShell.dataset.mode=state.dogfight?'dogfight':state.arcade?'arcade':'';
  const shipName=document.querySelector?.('.ship-name');if(shipName&&!state.dogfight)shipName.textContent=state.arcade?dogfightMode.SHIPS[state.arcade.ship].name:'USS Reckoning';
- if(state.dogfight){ui.gameShell.dataset&&(ui.gameShell.dataset.boot='3');dogfightMode.hud();return;}
+ if(state.dogfight){syncShipRender();ui.gameShell.dataset&&(ui.gameShell.dataset.boot='3');dogfightMode.hud();return;}
  document.getElementById('campaignRouteReadouts').hidden=Boolean(state.arcade);
  const boot=leavingVeil()&&state.mode==='playing'?Math.min(3,Math.floor(state.time/0.68)):3;
  if(ui.gameShell.dataset&&ui.gameShell.dataset.boot!==String(boot))ui.gameShell.dataset.boot=String(boot);
@@ -3110,6 +3154,7 @@ ui.shield.max=p.maxShield;ui.hull.max=p.maxHull;ui.shield.value=p.shield;ui.hull
  const waiting=state.enemies.filter(e=>e.arrival>state.time);if(waiting.length&&!state.gate?.fleetDefense)ui.threat.textContent+=` / Enemy wing in ${Math.ceil(Math.min(...waiting.map(e=>e.arrival))-state.time)}s.`;
  ui.status.className=lowShields()?'small critical':'small';ui.shield.className=lowShields()?'critical':'';
  if(state.arcade)arcadeMode.updateHud();
+ syncShipRender();
 }
 function ellipse(x,y,rx,ry,fill,stroke){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}}
 function metal(light,dark){const gradient=ctx.createLinearGradient(-40,-35,40,45);gradient.addColorStop(0,light);gradient.addColorStop(0.45,'#8da3b6');gradient.addColorStop(1,dark);return gradient;}
@@ -3140,7 +3185,8 @@ function paintArcadeShip(c,id,x,y,size){
 }
 function ship(x,y,type,shield,flash=0,impacts=[]){ctx.save();ctx.translate(x,y);
  const arcadeShip=type==='player'&&state.arcade?.ship;
- if(arcadeShip&&arcadeShip!=='reckoning'&&paintArcadeShip(ctx,arcadeShip,0,0,110)){
+ if(arcadeShip&&arcadeShip!=='reckoning'&&paintArcadeShip(ctx,arcadeShip,0,0,110*arcadeMode.shipScale(arcadeShip))){
+  const scale=arcadeMode.shipScale(arcadeShip);ctx.scale(scale,scale);
   shieldEffect(type,shield,flash,impacts);ctx.restore();return;
  }
  if(typeof paintShip==='function'&&paintShip(ctx,type)){shieldEffect(type,shield,flash,impacts);ctx.restore();return;}
@@ -3302,7 +3348,7 @@ function draw(){if(state.dogfight){dogfightMode.draw();return;}
   if(state.arcade)arcadeMode.paint(ctx);
   else if(typeof paintMuzzle==='function')paintMuzzle(ctx,state.player,PY);
   if(leavingVeil()&&typeof paintVeilExit==='function')paintVeilExit(ctx,state.player.x,PY,state.time);
-  paintPlayerMeters(state.player,PY-67);
+  paintPlayerMeters(state.player,PY-67*(state.arcade?arcadeMode.shipScale(state.arcade.ship):1));
   if(state.ultimate){
    ctx.save();ctx.textAlign='center';ctx.fillStyle='#ffe6a3';ctx.font='bold 12px monospace';
    ctx.fillText(state.ultimate.fired?`OVERLOAD ${state.ultimate.fired}/${ULTIMATE_SALVOS}`:'OVERLOAD WINDUP',state.player.x,PY+80);

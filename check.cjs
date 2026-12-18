@@ -1445,7 +1445,7 @@ check('Arcade launch tubes follow moving ships, with independent salvo sizes and
  let ok=true;
  for(const [id,count] of Object.entries({resolute:2,meridian:1,reckoning:3,aurelian:2,colossus:4})){
   arcadeMode.start(id);
-  const run=state.arcade,[dx,dy]=arcadeMode.fleet[id].tube;
+  const run=state.arcade,[dx,dy]=arcadeMode.fleet[id].tube.map(v=>v*arcadeMode.shipScale(id));
   handleKeyDown({code:'KeyE',preventDefault(){}});
   keys.clear();
   ok=ok&&run.rounds[0].x===state.player.x-dx&&run.rounds[0].y===PY+dy;
@@ -1561,4 +1561,30 @@ check('Every Arcade ship moves with real WASD and arrow keydown events', `
   }
  }
  valid
+`);
+
+check('Approved ship art maps to every picker and the optional HUD follows the mode and available space', `
+ const panel=document.getElementById('shipRenderPanel'),image=document.getElementById('shipRenderImage'),caption=document.getElementById('shipRenderCaption');
+ const before={...panel},oldQuery=document.querySelector,oldWidth=window.innerWidth,oldHeight=window.innerHeight;
+ const viewport={getBoundingClientRect:()=>({bottom:900})};let weaponsBottom=685;
+ const box={getClientRects:()=>[{}],getBoundingClientRect:()=>({bottom:weaponsBottom})};
+ const side={scrollTop:0,getBoundingClientRect:()=>({width:260,top:50}),querySelectorAll:()=>[box]};
+ try{
+  panel.parentElement=side;panel.style={};document.querySelector=()=>viewport;
+  window.innerWidth=1920;window.innerHeight=950;
+  image.complete=true;image.naturalWidth=959;
+  state=fresh('medium');state.mode='playing';syncShipRender();fitShipRender();
+  const campaign=!panel.hidden&&caption.textContent==='USS Reckoning'&&image.src.endsWith('reckoning.webp');
+  state.arcade={ship:'aurelian'};syncShipRender();fitShipRender();
+  const arcade=!panel.hidden&&caption.textContent==='USS Aurelian'&&image.src.endsWith('aurelian.webp');
+  weaponsBottom=880;fitShipRender();const tight=panel.hidden;
+  weaponsBottom=685;fitShipRender();const expands=!panel.hidden;
+  window.innerWidth=900;fitShipRender();const narrow=panel.hidden;
+  window.innerWidth=1920;state.mode='briefing';syncShipRender();fitShipRender();const menu=panel.hidden;
+  campaign&&arcade&&tight&&expands&&narrow&&menu&&Object.keys(dogfightMode.SHIPS).every(id=>dogfightMode.portraitUrl(id)==='assets/ship-portrait-'+id+'.webp')
+ }finally{
+  delete panel.parentElement;Object.assign(panel,before);
+  document.querySelector=oldQuery;window.innerWidth=oldWidth;window.innerHeight=oldHeight;
+  shipRenderId=null;shipRenderWeaponPanel=null;
+ }
 `);
