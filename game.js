@@ -8,7 +8,7 @@ let PY=BASE_PY;
 canvas.width=W;canvas.height=H;
 const SHIELD_DELAY=7,SHIELD_RATE=2,LOW_SHIELD=25,TARGET_RECHARGE=8;
 const BLOCKADE_ARENA_Y=35;
-const ULTIMATE_CHARGE_TIME=80,ULTIMATE_WINDUP=0.35,ULTIMATE_SALVO_GAP=0.8,ULTIMATE_SALVOS=5;
+const ULTIMATE_CHARGE_TIME=120,ULTIMATE_WINDUP=0.35,ULTIMATE_SALVO_GAP=1,ULTIMATE_SALVOS=4;
 const OVERLOAD_BEAM_ANGLES=[-0.42,-0.21,0,0.21,0.42],OVERLOAD_BEAM_INTERVAL=0.11;
 const TORPEDO_CAPACITY=3,TORPEDO_FIRE_DELAY=0.2;
 // Arcade carries one extra of each torpedo.
@@ -2058,13 +2058,16 @@ const FORWARD_CHARGE=0.1,FORWARD_BOW=58,FORWARD_DURATION=0.6,FORWARD_CYCLE=1.25;
 const FORWARD_ARC=8*Math.PI/180,FORWARD_TURN_RATE=24*Math.PI/180;
 // Six pulses per discharge. Scale the 80-point total with the player's refits.
 const FORWARD_PULSES=[8,10,12,14,16,20];
-function updateForwardBeam(){
- const beam=state.forwardBeam;
+function startForwardBeam(start, fireState=state){
+ fireState.forwardBeam={start:start+FORWARD_CHARGE,lastTime:state.time,angle:0,pulse:0,ramp:0,hitShips:new Set()};
+}
+function updateForwardBeam(fireState=state){
+ const beam=fireState.forwardBeam;
  if(!beam)return;
  const age=state.time-beam.start;
  if(state.player.hull<=0){
   if(beam.trace)beam.trace.life=0;
-  state.forwardBeam=null;
+  fireState.forwardBeam=null;
   return;
  }
  if(age < -1e-8)return;
@@ -2107,7 +2110,7 @@ function updateForwardBeam(){
   applyPhaserHit(ray,amount,beam);
   if(contact.hull<=0||contact.hp<=0)break;
  }
- if(age+1e-8>=FORWARD_DURATION)state.forwardBeam=null;
+ if(age+1e-8>=FORWARD_DURATION)fireState.forwardBeam=null;
 }
 function updatePrimary(firing){
  updateForwardBeam();
@@ -2118,7 +2121,7 @@ function updatePrimary(firing){
  if(!firing||state.disruptorBurst||state.time+1e-8<p.disruptorReadyAt)return;
  const start=state.time-p.disruptorReadyAt<=0.04?p.disruptorReadyAt:state.time;
  p.disruptorReadyAt=start+FORWARD_CYCLE;
- state.forwardBeam={start:start+FORWARD_CHARGE,lastTime:state.time,angle:0,pulse:0,ramp:0,hitShips:new Set()};
+ startForwardBeam(start);
 }
 function updateDisruptor(firing){
  if(!disruptorOnline()){state.disruptorBurst=null;return;}
@@ -2151,9 +2154,14 @@ function torpedo(){
  tone('torpedo');
  return true;
 }
-function launchPhoton(){
+function launchPhoton(angle=0){
  const p=state.player;
- state.shots.push({x:p.x,y:PY-30,vx:0,vy:-420,r:8,damage:p.torpedoDamage,side:'player',kind:'torpedo',life:2.5});
+ state.shots.push({x:p.x,y:PY-30,vx:Math.sin(angle)*420,vy:-Math.cos(angle)*420,r:8,damage:p.torpedoDamage,side:'player',kind:'torpedo',life:2.5});
+}
+function launchQuantum(angle=0){
+ const p=state.player;
+ state.shots.push({x:p.x,y:PY-32,vx:Math.sin(angle)*470,vy:-Math.cos(angle)*470,r:9,damage:150+p.torpedoDamage-65,side:'player',kind:'torpedo',quantum:true,life:2.5});
+ tone('quantum');
 }
 function reloadTorpedoes(p,dt){
  p.torpedoDelay=Math.max(0,p.torpedoDelay-dt);
@@ -2184,26 +2192,35 @@ function specialWeapon(id){
   if(!fireTargetPhaser(45+p.phaserDamage*3))return false;
   p[field]=TARGET_RECHARGE;
  }
- if(id==='spread'){for(const angle of SPREAD_ANGLES)state.shots.push({x:p.x,y:PY-34,vx:Math.sin(angle)*760,vy:-Math.cos(angle)*760,r:SPREAD_RADIUS,damage:p.phaserDamage*SPREAD_DAMAGE,side:'player',kind:'phaser',pierce:true,struck:[],life:1.5});p[field]=SPREAD_RECHARGE;tone('spread');}
- if(id==='quantum'){state.shots.push({x:p.x,y:PY-32,vx:0,vy:-470,r:9,damage:150+p.torpedoDamage-65,side:'player',kind:'torpedo',quantum:true,life:2.5});p[field]=(p[field]||0)+QUANTUM_RECHARGE;p.quantumFiredAt=state.time;tone('quantum');}
- if(id==='lance'){
-  const endY=state.gate?gateY():0;
-  const hitDamage=180+p.phaserDamage*4;
-  for(const e of state.enemies)if(e.arrival<=state.time&&e.y>=endY&&Math.abs(e.x-p.x)<e.r+28)damage(e,hitDamage,e.x,e.y,'phaser');
-  if(state.gate)hitGate(hitDamage,p.x,endY);
-  state.traces??=[];state.traces.push({kind:'lance',side:'player',damage:hitDamage,x:p.x,y:PY-35,endX:p.x,endY,life:0.23,duration:0.23});p[field]=LANCE_RECHARGE;tone('lance');
- }
- if(id==='barrage'){
-  state.barrage={start:state.time,next:state.time,fired:0};
-  updateBarrage();
- }
+ if(id==='spread'){firePiercingSpread();p[field]=SPREAD_RECHARGE;}
+ if(id==='quantum'){launchQuantum();p[field]=(p[field]||0)+QUANTUM_RECHARGE;p.quantumFiredAt=state.time;}
+ if(id==='lance'){fireHeavyLance();p[field]=LANCE_RECHARGE;}
+ if(id==='barrage')startBarrage();
  return true;
+}
+function firePiercingSpread(){
+ const p=state.player;
+ for(const angle of SPREAD_ANGLES)state.shots.push({x:p.x,y:PY-34,vx:Math.sin(angle)*760,vy:-Math.cos(angle)*760,r:SPREAD_RADIUS,damage:p.phaserDamage*SPREAD_DAMAGE,side:'player',kind:'phaser',pierce:true,struck:[],life:1.5});
+ tone('spread');
+}
+function fireHeavyLance(){
+ const p=state.player;
+ const endY=state.gate?gateY():0;
+ const hitDamage=180+p.phaserDamage*4;
+ for(const e of state.enemies)if(e.arrival<=state.time&&e.y>=endY&&Math.abs(e.x-p.x)<e.r+28)damage(e,hitDamage,e.x,e.y,'phaser');
+ if(state.gate)hitGate(hitDamage,p.x,endY);
+ state.traces??=[];state.traces.push({kind:'lance',side:'player',damage:hitDamage,x:p.x,y:PY-35,endX:p.x,endY,life:0.23,duration:0.23});
+ tone('lance');
 }
 const SPREAD_RECHARGE=5,QUANTUM_RECHARGE=8,LANCE_RECHARGE=10;
 const BARRAGE_RECHARGE=10,BARRAGE_SWEEPS=3,BARRAGE_LANES=11;
 const BARRAGE_SWEEP_GAP=0.23,BARRAGE_BEAM_GAP=0.02;
-function updateBarrage(){
- const barrage=state.barrage;
+function startBarrage(fireState=state){
+ fireState.barrage={start:state.time,next:state.time,fired:0};
+ updateBarrage(fireState);
+}
+function updateBarrage(fireState=state){
+ const barrage=fireState.barrage;
  if(!barrage)return;
  while(state.time+1e-8>=barrage.next){
   const lane=barrage.fired%BARRAGE_LANES;
@@ -2211,15 +2228,15 @@ function updateBarrage(){
   // Three sweeps retain the damage budget of the original four fans.
   firePhaserRay((lane-5)*0.13,(8+state.player.phaserDamage)*4/BARRAGE_SWEEPS,true);
   if(++barrage.fired===BARRAGE_SWEEPS*BARRAGE_LANES){
-   state.barrage=null;
-   state.player.barrageCooldown=BARRAGE_RECHARGE;
+   fireState.barrage=null;
+   if(fireState===state)state.player.barrageCooldown=BARRAGE_RECHARGE;
    return;
   }
   barrage.next=barrage.start+Math.floor(barrage.fired/BARRAGE_LANES)*BARRAGE_SWEEP_GAP+
    (barrage.fired%BARRAGE_LANES)*BARRAGE_BEAM_GAP;
  }
 }
-function fireTargetPhaser(hitDamage){
+function fireTargetPhaser(hitDamage,fireState=state){
  const p=state.player;
  const blockadeY=state.gate?gateY():null;
  const front=Math.max(20,blockadeY===null?20:blockadeY+15);
@@ -2229,8 +2246,8 @@ function fireTargetPhaser(hitDamage){
  if(!targets.length&&!exposedGate)return false;
  state.traces??=[];
  if(targets.length){
-  state.targetSalvo={targets,hitDamage,nextAt:state.time};
-  updateTargetPhaser();
+  fireState.targetSalvo={targets,hitDamage,nextAt:state.time};
+  updateTargetPhaser(fireState);
  }else{
   hitGate(hitDamage,W/2,blockadeY);
   state.traces.push({kind:'targetPhaser',x:p.x,y:PY-35,endX:W/2,endY:blockadeY,damage:hitDamage,side:'player',life:ARRAY_BEAM_DURATION,duration:ARRAY_BEAM_DURATION});
@@ -2241,9 +2258,9 @@ function fireTargetPhaser(hitDamage){
 const TARGET_SHOT_GAP=0.24;
 const ARRAY_BEAM_DURATION=0.34;
 const ARRAY_SHOT_GAP=ARRAY_BEAM_DURATION+0.06;
-function updateTargetPhaser(){
- const salvo=state.targetSalvo;if(!salvo)return;
- if(state.player.hull<=0){state.targetSalvo=null;return;}
+function updateTargetPhaser(fireState=state){
+ const salvo=fireState.targetSalvo;if(!salvo)return;
+ if(state.player.hull<=0){fireState.targetSalvo=null;return;}
  if(state.time+1e-9<salvo.nextAt)return;
  const front=Math.max(20,state.gate?gateY()+15:20);
  let target;
@@ -2257,7 +2274,7 @@ function updateTargetPhaser(){
   state.traces.push({kind:'targetPhaser',x:state.player.x,y:PY-35,endX:target.x,endY:target.y,lockTarget:target,firedAt:state.time,damage:salvo.hitDamage,side:'player',life:ARRAY_BEAM_DURATION,duration:ARRAY_BEAM_DURATION});
   tone('phaserArray');
  }
- if(salvo.targets.length)salvo.nextAt+=ARRAY_SHOT_GAP;else state.targetSalvo=null;
+ if(salvo.targets.length)salvo.nextAt+=ARRAY_SHOT_GAP;else fireState.targetSalvo=null;
 }
 function startUltimate(){
  const p=state.player;
@@ -2275,8 +2292,18 @@ function updateUltimate(dt){
   }
   return;
  }
+ updateForwardBeam(ultimate);
+ updateTargetPhaser(ultimate);
+ updateBarrage(ultimate);
+ if(ultimate.beam===OVERLOAD_BEAM_ANGLES.length){
+  if(!ultimate.forwardBeam&&!ultimate.targetSalvo&&!ultimate.barrage)state.ultimate=null;
+  return;
+ }
  if(state.time+1e-8<ultimate.nextAt)return;
  if(ultimate.beam===0){
+  // Give each volley its full timing even when a frame arrives late.
+  ultimate.nextAt=state.time;
+  fireOverloadArsenal(ultimate);
   fireOverloadSalvo();
   ultimate.fired++;
  }
@@ -2284,18 +2311,26 @@ function updateUltimate(dt){
  ultimate.beam++;
  if(ultimate.beam<OVERLOAD_BEAM_ANGLES.length){
   ultimate.nextAt+=OVERLOAD_BEAM_INTERVAL;
- }else if(ultimate.fired===ULTIMATE_SALVOS){
-  state.ultimate=null;
- }else{
+ }else if(ultimate.fired<ULTIMATE_SALVOS){
   ultimate.beam=0;
   ultimate.nextAt+=ULTIMATE_SALVO_GAP-OVERLOAD_BEAM_INTERVAL*(OVERLOAD_BEAM_ANGLES.length-1);
  }
 }
+function fireOverloadArsenal(ultimate){
+ const torpedoFan=[-0.35,-0.21,-0.07,0.07,0.21,0.35];
+ for(const [index,angle]of torpedoFan.entries()){
+  if(index%2===0)launchPhoton(angle);else launchQuantum(angle);
+ }
+ startForwardBeam(state.time,ultimate);
+ fireTargetPhaser(45+state.player.phaserDamage*3,ultimate);
+ startBarrage(ultimate);
+ firePiercingSpread();
+ fireHeavyLance();
+}
 function fireOverloadSalvo(){
  const p=state.player;
- launchPhoton();
- for(const angle of [-0.12,0,0.12]){
-  state.shots.push({x:p.x,y:PY-35,vx:Math.sin(angle)*780,vy:-Math.cos(angle)*780,r:5,
+ for(const angle of [-0.18,0,0.18]){
+  state.shots.push({x:p.x+12,y:PY-34,vx:Math.sin(angle)*730,vy:-Math.cos(angle)*730,r:5,
    damage:p.phaserDamage*DISRUPTOR_DAMAGE_SCALE,side:'player',kind:'disruptor',life:1.1});
  }
  for(let i=-3;i<=3;i++){
