@@ -1945,7 +1945,7 @@ function updateChargedVolley(enemy,dt){
  const y=enemy.y+weapon.muzzle,aim=Math.atan2(charge.aimY-y,charge.aimX-enemy.x);
  const speedMultiplier=difficultyRules().projectile;
  for(const [index,offset] of weapon.offsets.entries()){
-  const x=enemy.x+(weapon.ports?.[index]??0);
+  const x=enemy.x+(enemy.imperialDestroyer?(weapon.ports?.[index]??(index%2?-20:20))*1.65:weapon.ports?.[index]??0);
   const speed=(offset===0?weapon.centerSpeed:weapon.flankSpeed??weapon.centerSpeed)*speedMultiplier,angle=aim+offset;
   const shot={x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,r:weapon.radius,damage:enemy.damage*(offset===0?1:weapon.flankDamage??1),side:'enemy',kind:weapon.kind,life:weapon.life,source:enemy.type};
   if(weapon.splitAfter)shot.splitAt=state.time+weapon.splitAfter;
@@ -1977,7 +1977,7 @@ function updateSecondaryBattery(enemy,dt){
   const damage=Math.min(battery.maxDamage??7,enemy.damage*(battery.damageScale??0.35));
   const ports=battery.pulsePorts?[battery.pulsePorts[battery.pulsePorts.length-charge.pulsesLeft]]:[-24,24];
   for(const dx of ports){
-   const x=enemy.x+dx,y=enemy.y+18,angle=Math.atan2(charge.aimY-y,charge.aimX-x);
+   const x=enemy.x+dx*(enemy.imperialDestroyer?1.7:1),y=enemy.y+(enemy.imperialDestroyer?-10:18),angle=Math.atan2(charge.aimY-y,charge.aimX-x);
    state.shots.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,r:4,damage,side:'enemy',kind:'disruptor',source:battery.source??'lightBattery',life:5});
   }
   if(--charge.pulsesLeft>0){charge.remaining=battery.spacing;return;}
@@ -2062,7 +2062,7 @@ function enemyVolley(e,aim){
  const a=Math.atan2(aimY-aimOriginY,aimX-e.x),speed=(e.type==='fighter'?210:e.type==='scout'?175:e.type==='raider'?245:e.type==='cruiser'?200:155)*difficultyRules().projectile;
  for(const [index,offset] of offsets.entries()){
   const lightFlank=source!=='crossfire'&&offsets.length>1&&(index===0||index===offsets.length-1);
-  state.shots.push({x:e.x,y:e.y+20,vx:Math.cos(a+offset)*speed,vy:Math.sin(a+offset)*speed,
+  state.shots.push({x:e.x+(e.imperialDestroyer?(index-(offsets.length-1)/2)*20:0),y:e.y+(e.imperialDestroyer?5:20),vx:Math.cos(a+offset)*speed,vy:Math.sin(a+offset)*speed,
    r:e.type==='cruiser'?7:5,damage:e.damage*(lightFlank?0.68:1),side:'enemy',kind:'disruptor',life:6,source,launcher:e.type});
  }
  return true;
@@ -3185,12 +3185,13 @@ function paintArcadeShip(c,id,x,y,size){
  if(state.arcade?.theme==='starfighter')return starfighterMode.paint(c,id,x,y,size);
  return dogfightMode.paintFederation(c,id,x,y,-Math.PI/2,size/dogfightMode.SHIPS[id].size);
 }
-function ship(x,y,type,shield,flash=0,impacts=[],radius){ctx.save();ctx.translate(x,y);
+function ship(x,y,type,shield,flash=0,impacts=[],radius,spriteLength){ctx.save();ctx.translate(x,y);
  const arcadeShip=type==='player'&&state.arcade?.ship;
  if(state.arcade?.theme==='starfighter'){
-  const length=arcadeShip?starfighterMode.size(arcadeShip):type==='cube'?220:radius?radius*2:(ELITE_SHIPS[type]??VETERAN_SHIPS[type])?.r*2||({fighter:29,swarm:40,scout:65,raider:93,cruiser:145,corvette:96,gunship:90,sphere:60}[type]??75);
+  const length=arcadeShip?starfighterMode.size(arcadeShip):type==='cube'?220:spriteLength|| (radius?radius*2:(ELITE_SHIPS[type]??VETERAN_SHIPS[type])?.r*2||({fighter:29,swarm:40,scout:65,raider:93,cruiser:145,corvette:96,gunship:90,sphere:60}[type]??75));
   starfighterMode.paint(ctx,arcadeShip||type,0,0,length,!arcadeShip);
   if(arcadeShip&&typeof paintShieldPhase==='function'){ctx.scale(length/120,length/120);paintShieldPhase(ctx,impacts,shield);}
+  else if(spriteLength&&typeof paintShield==='function'){ctx.save();ctx.scale(.68,.92);paintShield(ctx,spriteLength*.53,shield,impacts,state.time);ctx.restore();}
   else shieldEffect(type,shield,flash,impacts);
   ctx.restore();return;
  }
@@ -3325,9 +3326,9 @@ function draw(){if(state.dogfight){dogfightMode.draw();return;}
   const shield=e.shield/e.maxShield;
   if(hiddenByNebula(e)){
    ctx.save();ctx.globalAlpha=state.next===3?0.65:0.1;
-   ship(e.x,e.y,e.type,0,0,[],e.r);ctx.restore();continue;
+   ship(e.x,e.y,e.type,0,0,[],e.r,e.spriteLength);ctx.restore();continue;
   }
-  ship(e.x,e.y,e.type,shield,e.flash,e.impacts,e.r);
+  ship(e.x,e.y,e.type,shield,e.flash,e.impacts,e.r,e.spriteLength);
   paintPatrolCharge(e);
   if(e.phase==='lock'&&!state.gate?.fleetDefense){ctx.save();ctx.strokeStyle='#ff5555aa';ctx.lineWidth=3;ctx.setLineDash([12,10]);ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.x+(e.aimX-e.x)*2,e.y+(e.aimY-e.y)*2);ctx.stroke();ctx.restore();}
   if(e.healFlash>0){ctx.save();ctx.strokeStyle='#7dffb0';ctx.lineWidth=2;for(const ally of e.healing){if(ally.hull<=0)continue;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(ally.x,ally.y);ctx.stroke();}ctx.restore();}
@@ -3340,15 +3341,15 @@ function draw(){if(state.dogfight){dogfightMode.draw();return;}
    ctx.restore();
   }
   if(e.shieldRecharging&&typeof paintEnemyRecharge==='function')paintEnemyRecharge(ctx,e,state.time);
-  if(e.secondaryShield>0&&typeof paintSecondaryShield==='function'){ctx.save();ctx.translate(e.x,e.y);paintSecondaryShield(ctx,e.r+7,e.secondaryShield/e.maxSecondaryShield,e.impacts);ctx.restore();}
+  if(e.secondaryShield>0&&typeof paintSecondaryShield==='function'){ctx.save();ctx.translate(e.x,e.y);if(e.imperialDestroyer)ctx.scale(.7,1);paintSecondaryShield(ctx,e.imperialDestroyer?e.spriteLength*.56:e.r+7,e.secondaryShield/e.maxSecondaryShield,e.impacts);ctx.restore();}
   const secondary=e.maxSecondaryShield>0?e.secondaryShield/e.maxSecondaryShield:null;
-  paintShipMeters(e.x,e.y-e.r-20,e.type==='bajork'?140:e.type==='fighter'?30:50,e.hull/e.hp,shield,secondary);
+  paintShipMeters(e.x,e.y-(e.spriteLength?e.spriteLength/2:e.r)-20,e.type==='bajork'?140:e.type==='fighter'?30:50,e.hull/e.hp,shield,secondary);
   if(e.type==='bajork'&&e.volleyCharge&&typeof paintCommanderCharge==='function')paintCommanderCharge(ctx,e);
   if(e.name){
    ctx.save();ctx.textAlign='center';ctx.font='bold 11px monospace';
    const adapted=e.adaptation?.hits>=3&&(e.shield+e.secondaryShield)>0;
    ctx.fillStyle=adapted?'#9dff92':Object.hasOwn(ELITE_SHIPS,e.type)?'#ffd29e':'#d4e4ee';
-   ctx.fillText(adapted?`${e.name} / ADAPTED`:e.name,e.x,e.y-e.r-34);
+   ctx.fillText(adapted?`${e.name} / ADAPTED`:e.name,e.x,e.y-(e.spriteLength?e.spriteLength/2:e.r)-34);
    ctx.restore();
   }
  }

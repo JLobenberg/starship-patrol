@@ -1630,3 +1630,60 @@ check('Starfighter wave five substitutes a Death Star while retaining Arcade pro
  }
  run.wave===5&&state.enemies.some(e=>e.type==='cube'&&e.name==='DEATH STAR')&&state.notice.text.includes('IMPERIAL')
 `);
+check('Every advertised Star Wars Arcade weapon activates through its actual keyboard control', `
+ let ok=true;
+ for(const id of starfighterMode.ids){
+  for(const key of Object.keys(starfighterMode.ships[id].guns)){
+   arcadeMode.start(id,'starfighter');const run=state.arcade;
+   state.enemies=[];spawn('cruiser',state.player.x);const enemy=state.enemies[0];
+   Object.assign(enemy,{arrival:0,y:PY-180,shield:150,maxShield:150,secondaryShield:0,hull:1000,hp:1000});
+   state.player.shield=10;
+   handleKeyDown({code:key==='Space'?key:'Key'+key,preventDefault(){}});keys.clear();
+   ok=ok&&run.ready[key]>state.time;
+   if(key==='G'){
+    if(id==='reckoning')ok=ok&&run.overload?.fired===0;
+    else if(id==='meridian')ok=ok&&enemy.shield<150;
+    else if(id==='colossus')ok=ok&&state.player.shield===65;
+    else ok=ok&&run.armor>state.time;
+   }else if(key==='R'&&id==='meridian')ok=ok&&run.held===enemy;
+   else ok=ok&&(run.rounds.length>0||run.queue.length>0);
+   const cooldown=run.ready[key];arcadeMode.shoot(key);ok=ok&&run.ready[key]===cooldown;
+  }
+ }
+ ok
+`);
+check('X-wing G fires two complete overload salvos, ignores ordinary weapon cooldowns and does not merely boost damage', `
+ arcadeMode.start('reckoning','starfighter');const run=state.arcade;
+ state.enemies=[];spawn('cruiser',state.player.x+220);Object.assign(state.enemies[0],{arrival:0,y:PY-200,hull:5000,hp:5000,shield:1000,maxShield:1000});
+ for(const k of ['Space','E','F','R','V'])run.ready[k]=99;
+ arcadeMode.shoot('G');
+ const windup=run.overload?.fired===0&&run.ready.G===45&&!run.boost;
+ state.time=.35;arcadeMode.tickWeapons(0);state.time=1.2;arcadeMode.tickWeapons(0);
+ const first=run.overload.fired===1;
+ const count=kind=>run.rounds.filter(s=>s.kind===kind).length;
+ const firstArsenal=count('photon')===3&&count('concussion')===1&&count('pulse')===16;
+ state.time=1.4;arcadeMode.tickWeapons(0);state.time=2.2;arcadeMode.tickWeapons(0);
+ const second=run.overload?.fired===2&&count('photon')===6&&count('concussion')===2&&count('pulse')===32;
+ state.time=2.4;arcadeMode.tickWeapons(0);
+ windup&&first&&firstArsenal&&second&&!run.overload&&run.ready.E===99&&run.ready.G===45&&run.rounds.every(s=>s.cubeDamage instanceof WeakMap)
+`);
+check('Star Destroyers are more than 1.7 times X-wing length, heavily shielded and armored only in Star Wars Arcade', `
+ arcadeMode.start('reckoning','starfighter');let run=state.arcade;
+ state.enemies=[];arcadeMode.update();state.time=run.nextWaveAt;arcadeMode.update();
+ const imperial=state.enemies.find(e=>e.imperialDestroyer);
+ const durability=imperial&&imperial.spriteLength>=starfighterMode.size('reckoning')*1.7&&imperial.armor>=.28&&imperial.shield>=imperial.hp*.85&&imperial.r>=75&&imperial.name==='STAR DESTROYER';
+ const shield=imperial.shield;damage(imperial,20);const absorbed=imperial.shield===shield-20;
+ imperial.shield=imperial.secondaryShield=0;const hull=imperial.hull;damage(imperial,20);const armored=imperial.hull>hull-20&&imperial.hull<hull;
+ arcadeMode.start('reckoning');run=state.arcade;state.enemies=[];arcadeMode.update();state.time=run.nextWaveAt;arcadeMode.update();
+ const original=state.enemies.find(e=>e.type===imperial.type);
+ durability&&absorbed&&armored&&original&&!original.imperialDestroyer&&original.r<imperial.r&&original.hp<imperial.hp
+`);
+check('Concussion missiles track an off-axis target; ion cannon strips shields before hull', `
+ arcadeMode.start('reckoning','starfighter');state.enemies=[];spawn('cruiser',state.player.x+140);
+ Object.assign(state.enemies[0],{arrival:0,y:PY-250,r:30,hull:500,shield:0,secondaryShield:0});
+ arcadeMode.shoot('F');const missile=state.arcade.rounds[0];arcadeMode.tickWeapons(.1);const homing=missile.tracking&&missile.vx>0&&missile.vy<0;
+ arcadeMode.start('meridian','starfighter');state.enemies=[];spawn('cruiser',state.player.x);
+ const target=state.enemies[0];Object.assign(target,{arrival:0,y:PY-125,r:40,hull:500,shield:100,secondaryShield:0});
+ arcadeMode.shoot('Space');arcadeMode.tickWeapons(.2);
+ homing&&target.hull===500&&target.shield===69&&target.fire>=.65
+`);

@@ -4,7 +4,7 @@ const starfighterMode=(()=>{
  const ships={
   resolute:{name:'A-wing Interceptor',role:'Interceptor',style:'Hit and run',length:100,arc:[-18,32,15],tube:[12,-27],guns:{Space:['Twin laser cannons',.19],E:['Twin proton torpedoes',2.25],F:['Concussion missile',6],Q:['Laser scatter',6],G:['Deflector boost',19]}},
   meridian:{name:'Y-wing Starfighter',role:'Multirole fighter',style:'Shield suppression',length:110,arc:[-17,29,18],tube:[0,-30],guns:{Space:['Ion cannon',.33],E:['Proton torpedo',1.8],R:['Tractor beam',7],Q:['Heavy proton bomb',8],G:['Ion shockwave',15]}},
-  reckoning:{name:'X-wing Starfighter',role:'Strike fighter',style:'All-rounder',length:120,arc:[-22,32,20],tube:[12,-34],guns:{Space:['Dual laser cannons',.18],E:['Triple proton torpedoes',3.3],F:['Concussion missile',8],R:['Targeted laser volley',8],V:['Laser barrage',14],G:['Weapons overcharge',45]}},
+  reckoning:{name:'X-wing Starfighter',role:'Strike fighter',style:'All-rounder',length:120,arc:[-22,32,20],tube:[12,-34],guns:{Space:['Dual laser cannons',.18],E:['Triple proton torpedoes',3.3],F:['Concussion missile',8],R:['Targeted laser volley',8],V:['Laser barrage',14],G:['Weapons overload',45]}},
   aurelian:{name:'B-wing Heavy Assault',role:'Heavy assault',style:'Capital ship hunter',length:135,arc:[-24,36,24],tube:[15,-39],guns:{Space:['Heavy turbolasers',.62],E:['Heavy twin proton torpedoes',3.8],F:['Heavy concussion missile',9],X:['Siege turbolaser',11],Q:['Assault proton bomb',13]}},
   colossus:{name:'CR90 Corvette',role:'Corvette',style:'Wide coverage',length:150,arc:[-27,39,24],tube:[13,-42],guns:{Space:['Quad laser cannons',.33],E:['Four proton torpedoes',4],Q:['Proton torpedo fan',7],V:['Turbolaser barrage',12],G:['Deflector reinforcement',22]}},
   falcon:{name:'Millennium Falcon',role:'Modified light freighter',style:'Agile turret platform',length:125,speed:305,hull:105,shield:110,armor:.1,recharge:2.1,guns:{Space:['Twin quad laser turrets',.26],E:['Twin concussion missiles',3],Q:['360° laser scatter',7],R:['Targeted turret salvo',8],G:['Deflector boost',18]}}
@@ -16,6 +16,7 @@ const starfighterMode=(()=>{
  const url=(id)=>id==='falcon'?null:'assets/starfighter-'+id+'.webp';
  if(typeof Image==='function')for(const id of [...ids,...enemyNames.map((_,i)=>'enemy-'+i)]){if(!url(id))continue;art[id]=new Image();art[id].src=url(id);}
  function active(){return typeof state!=='undefined'&&state.arcade?.theme==='starfighter';}
+ function isDestroyer(type){return (enemyIndex[type]??3)===3;}
  function enemyName(type){return enemyNames[enemyIndex[type]??3];}
  function size(id){return ships[id]?.length??110;}
  function mount(id,bank,tube=false){
@@ -58,5 +59,5 @@ const starfighterMode=(()=>{
   c.strokeStyle=color;c.shadowColor=color;c.shadowBlur=11;c.lineCap='round';c.lineWidth=s.r>8?7:4;
   c.beginPath();c.moveTo(0,-13);c.lineTo(0,18);c.stroke();c.shadowBlur=0;c.strokeStyle='#ecfff1';c.lineWidth=1.6;c.stroke();c.restore();
  }
- return {ships,ids,url,active,paint,size,mount,enemyName,paintShot};
+ return {ships,ids,url,active,paint,size,mount,isDestroyer,enemyName,paintShot};
 })();

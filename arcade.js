@@ -71,9 +71,9 @@ const arcadeMode = (() => {
   }
   effect(port,color,duration,{width,hit,angle});
  }
- function launch(bank,angle,power,kind='photon',color='#ff4930',speed=570,r=8){
+ function launch(bank,angle,power,kind='photon',color='#ff4930',speed=570,r=8,options={}){
   const run=state.arcade,port=mount(run.ship,bank,kind!=='pulse'&&kind!=='ion');
-  run.rounds.push({x:state.player.x+port[0],y:PY+port[1],vx:Math.sin(angle)*speed,vy:-Math.cos(angle)*speed,power,kind,color,r});
+  run.rounds.push({x:state.player.x+port[0],y:PY+port[1],vx:Math.sin(angle)*speed,vy:-Math.cos(angle)*speed,power,kind,color,r,...options});
   effect(port,color,.09);
  }
  function later(delay,fn){state.arcade.queue.push({at:state.time+delay,fn});}
@@ -136,6 +136,35 @@ const arcadeMode = (() => {
   }
   run.ready[key]=now+gun[1];
  }
+ const X_WING_BANKS=[-.7,.7,-.35,.35];
+ function aimAt(bank,e,speed=900,tube=false){
+  const [dx,dy]=mount(state.arcade.ship,bank,tube);
+  return Math.atan2(e.x-state.player.x-dx,PY+dy-e.y);
+ }
+ function launchConcussion(bank,power,r=10,cubeDamage){
+  const lock=targets()[0]??null;
+  // Keep the initial launch pointed forward; the missile acquires and steers in flight.
+  launch(bank,0,power,'concussion','#fff2ba',600,r,{lock,cubeDamage,tracking:true});
+ }
+ function fireXWingOverload(run){
+  const o=run.overload,now=state.time;
+  if(!o)return;
+  if(o.fired>=2){if(now>=o.until)run.overload=null;return;}
+  if(now+1e-8<o.nextAt)return;
+  o.fired++;o.nextAt=now+1.05;o.until=now+.85;
+  const opts={cubeDamage:o.cubeDamage};
+  const laser=(bank,angle,power=18)=>launch(bank,angle,power,'pulse','#ff6253',900,6,opts);
+  // Full arsenal each pass: front and rear S-foil banks, torpedo spread,
+  // guided concussion missile, independently aimed volley and sweeping barrage.
+  for(const [i,bank] of X_WING_BANKS.entries())later(i*.055,()=>laser(bank,0));
+  for(const [i,angle] of [-.22,0,.22].entries())later(i*.10,()=>launch(i===1?0:i===0?-1:1,angle,42,'photon','#ffb455',585,8,opts));
+  later(.12,()=>launchConcussion(0,135,10,o.cubeDamage));
+  const locked=targets().slice(0,3);
+  if(locked.length)for(const [i,e] of locked.entries())later(.13+i*.08,()=>{const bank=X_WING_BANKS[i];if(e.hull>0)laser(bank,aimAt(bank,e),47);else laser(bank,(i-1)*.18,47);});
+  else for(const [i,angle] of [-.25,0,.25].entries())later(.13+i*.08,()=>laser(X_WING_BANKS[i],angle,47));
+  for(let i=0;i<11;i++)later(.20+i*.055,()=>{laser(X_WING_BANKS[i%4],(i-5)*.148,34);if(i%4===0)tone('turbolaser');});
+  tone('ultimateSalvo');tone('protonLaunch');
+ }
  // Lasers are moving bolts; ions damage shields and briefly inhibit guns.
  function shootStarfighter(key,gun){
   const run=state.arcade,ship=run.ship,now=state.time,p=state.player,heavy=ship==='aurelian',tank=ship==='colossus',science=ship==='meridian',falcon=ship==='falcon';
@@ -154,35 +183,36 @@ const arcadeMode = (() => {
    }
   }else if(key==='E'){
    const [count,power]=({resolute:[2,44],meridian:[1,66],reckoning:[3,36],aurelian:[2,75],colossus:[4,36],falcon:[2,60]})[ship];
-   const fire=i=>{launch(count===1?0:i%2?1:-1,0,power*boost,falcon?'concussion':'photon',falcon?'#fff2ba':protonColor,heavy?500:585,heavy?10:8);if(!i||count>2)tone('protonLaunch');};
+   const fire=i=>{const bank=count===1?0:i%2?1:-1;if(falcon)launchConcussion(bank,power*boost,8);else launch(bank,0,power*boost,'photon',protonColor,heavy?500:585,heavy?10:8);if(!i||count>2)tone('protonLaunch');};
    for(let i=0;i<count;i++)if(count>2&&i)later(i*.14,()=>fire(i));else fire(i);
   }else if(key==='F'){
-   launch(0,0,heavy?220:135,'concussion','#fff2ba',600,heavy?14:10);tone('protonLaunch');
+   launchConcussion(0,heavy?220:135,heavy?14:10);tone('protonLaunch');
   }else if(key==='X'){
    for(const bank of [-.5,0,.5])laser(bank,bank*.025,82);tone('turbolaser');
   }else if(key==='R'){
    const enemies=targets();if(!enemies.length)return;
    if(science){run.held=enemies[0];run.holdUntil=now+3;run.hum=now;}
-   else{enemies.slice(0,3).forEach((e,i)=>{const bank=[0,-.7,.7][i],port=mount(ship,bank);laser(bank,Math.atan2(e.x-p.x-port[0],PY+port[1]-e.y),47);});tone('starLaser');}
+   else{enemies.slice(0,3).forEach((e,i)=>{const bank=(ship==='reckoning'?X_WING_BANKS:[-.5,.5,-.5])[i];laser(bank,aimAt(bank,e),47);});tone('starLaser');}
   }else if(key==='Q'){
    if(science||heavy){launch(0,0,heavy?160:145,'tricobalt',protonColor,395,13);tone('protonLaunch');}
    else if(falcon){for(let i=0;i<12;i++)laser(i%2?-.5:.5,i*Math.PI/6,26);tone('starLaser');}
    else if(tank){for(let i=0;i<6;i++)launch(i<3?-1:1,(i-2.5)*.15,44,'photon',protonColor);tone('protonLaunch');}
    else{for(let i=-4;i<=4;i++)laser(i*.19,i*.12,28);tone('starLaser');}
   }else if(key==='V'){
-   for(let i=0;i<(tank?17:11);i++)later(i*.055,()=>{const bank=i/(tank?8:5)-1;laser(bank*.85,bank*.74,tank?34:40);if(i%4===0)tone('turbolaser');});
+   for(let i=0;i<(tank?17:11);i++)later(i*.055,()=>{const bank=i/(tank?8:5)-1;laser(ship==='reckoning'?X_WING_BANKS[i%4]:bank*.85,bank*.74,tank?34:40);if(i%4===0)tone('turbolaser');});
   }else if(key==='G'){
    if(science){
     const nearby=targets().filter(e=>Math.hypot(e.x-p.x,e.y-PY)<650&&(e.shield||e.secondaryShield));if(!nearby.length)return;
     for(const e of nearby)damage(e,Math.min(110,e.shield+(e.secondaryShield||0)),p.x,PY,'ion');effect([0,0],ionColor,.72,{ring:650});tone('ionCannon');
    }else if(tank){if(p.shield>=p.maxShield)return;p.shield=Math.min(p.maxShield,p.shield+55);effect([0,0],ionColor,.65,{ring:88});tone('reinforce');}
-   else if(ship==='resolute'||falcon){run.armor=now+4;tone('reinforce');}else{run.boost=now+7;tone('turbolaser');}
+   else if(ship==='resolute'||falcon){run.armor=now+4;tone('reinforce');}else if(ship==='reckoning'){if(run.overload)return;run.overload={fired:0,nextAt:now+.35,until:now+2.25,cubeDamage:new WeakMap()};tone('ultimateCharge');}
   }
   run.ready[key]=now+gun[1];
  }
  function tickWeapons(dt){
   const run=state.arcade,now=state.time;
   run.fx=run.fx.filter(f=>now-f.start<f.duration);
+  if(run.overload)fireXWingOverload(run);
   if(run.held&&(run.held.hull<=0||now>=run.holdUntil))run.held=null;
   if(run.held&&now>=run.hum){tone('tractor');run.hum=now+.41;}
   for(const key of ['Space','E','F','X','Q'])if(keys.has(key==='Space'?key:'Key'+key))shoot(key);
@@ -191,6 +221,10 @@ const arcadeMode = (() => {
   }
   const enemies=run.rounds.length?state.enemies.filter(e=>e.arrival<=now&&e.y>=0&&e.hull>0):[];
   run.rounds=run.rounds.filter(s=>{
+   if(s.tracking){
+    if(!s.lock||s.lock.hull<=0||s.lock.arrival>now||s.lock.y>s.y+25)s.lock=enemies.filter(e=>e.hull>0&&e.y<s.y+25).sort((a,b)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y))[0]??null;
+    if(s.lock){const angle=Math.atan2(s.vx,-s.vy),desired=Math.atan2(s.lock.x-s.x,s.y-s.lock.y),delta=Math.atan2(Math.sin(desired-angle),Math.cos(desired-angle)),next=angle+Math.max(-2.2*dt,Math.min(2.2*dt,delta)),speed=Math.hypot(s.vx,s.vy);s.vx=Math.sin(next)*speed;s.vy=-Math.cos(next)*speed;}
+   }
    const dx=s.vx*dt,dy=s.vy*dt;
    let first=Infinity,hit;
    for(const e of enemies){
@@ -202,7 +236,7 @@ const arcadeMode = (() => {
    if(s.kind==='ion'){const shields=hit.shield+(hit.secondaryShield||0);damage(hit,shields>0?Math.min(s.power,shields):7,s.x,s.y,'ion');hit.fire=Math.max(hit.fire||0,.65);burst(hit.x,hit.y,s.color,10);return false;}
    const bypass=s.kind==='transphasic'&&(hit.shield||hit.secondaryShield)?s.power*.55:0;
    if(bypass)hit.hull=Math.max(0,hit.hull-bypass*(1-(hit.armor||0)));
-   damage(hit,s.power-bypass,s.x,s.y,s.kind);
+   damage(hit,s.power-bypass,s.x,s.y,s.kind,false,s.cubeDamage);
    burst(hit.x,hit.y,s.color,s.kind==='pulse'?4:19);
    if(s.kind!=='pulse'&&s.kind!=='ion'){
     const tri=s.kind==='tricobalt',radius=tri?225:s.kind==='photon'?105:0;
@@ -211,7 +245,7 @@ const arcadeMode = (() => {
      run.fx.push({x:hit.x,y:hit.y,color:s.color,start:now,duration:.32,ring:radius});
      for(const e of enemies)if(e!==hit&&e.hull>0){
       const fraction=1-Math.hypot(e.x-hit.x,e.y-hit.y)/radius;
-      if(fraction>0)damage(e,s.power*(tri?.85:.45)*fraction,hit.x,hit.y,s.kind);
+      if(fraction>0)damage(e,s.power*(tri?.85:.45)*fraction,hit.x,hit.y,s.kind,false,s.cubeDamage);
      }
     }
    }
@@ -252,6 +286,7 @@ const arcadeMode = (() => {
    c.shadowBlur=10;c.shadowColor=f.color;c.fillStyle=f.color;c.beginPath();c.arc(x,y,4,0,7);c.fill();c.shadowBlur=0;
   }
   c.globalAlpha=.7;
+  if(run.overload){c.globalAlpha=.55+.25*Math.sin(t*24);ring(p.x,PY,65+5*Math.sin(t*15),'#ffba6a');}
   if(run.armor>t||run.boost>t)ring(p.x,PY,58,run.armor>t?'#b7dcff':amber);
   c.restore();
  }
@@ -300,7 +335,7 @@ const arcadeMode = (() => {
   for(const [key,{bar,label,status}] of Object.entries(run.meters)){
    const left=Math.max(0,(run.ready[key]||0)-state.time);
    const active=key==='G'?Math.max(run.armor||0,run.boost||0):key==='R'&&run.held?run.holdUntil:0;
-   let text=active>state.time?'ON '+Math.ceil(active-state.time)+'s':left?(Math.ceil(left*10)/10).toFixed(1)+'s':'READY';
+   let text=key==='G'&&run.overload?(run.overload.fired?`SALVO ${run.overload.fired}/2`:'WINDUP'):active>state.time?'ON '+Math.ceil(active-state.time)+'s':left?(Math.ceil(left*10)/10).toFixed(1)+'s':'READY';
    if(run.ship==='meridian'&&key==='Space'){
     // magazine meter, same read-out as the photon torpedoes: shots left, plus time to the next reload
     arrayRefill(run,state.time);
@@ -363,7 +398,17 @@ const arcadeMode = (() => {
    const enemy=state.enemies.at(-1);
    enemy.arrival=state.time+(slot<opening?slot*0.14:2.4+(slot-opening)*0.75);
    soften(enemy,borgShieldScale);
-   if(run.theme==='starfighter')enemy.name=enemy.type==='cube'?'DEATH STAR':undefined;
+   if(run.theme==='starfighter'){
+    enemy.name=enemy.type==='cube'?'DEATH STAR':undefined;
+    if(starfighterMode.isDestroyer(enemy.type)){
+     enemy.imperialDestroyer=true;enemy.spriteLength=Math.min(254,Math.max(210,enemy.r*4.4));
+     enemy.r=Math.round(enemy.spriteLength*.36);
+     enemy.name='STAR DESTROYER';enemy.hp*=1.35;enemy.hull=enemy.hp;
+     enemy.maxShield=Math.max(enemy.maxShield*1.65,enemy.hp*.85);enemy.shield=enemy.maxShield;
+     enemy.armor=Math.max(enemy.armor??0,Math.min(.38,.28+run.wave*.006));
+     enemy.speed*=.72;
+    }
+   }
    if(enemy.type==='cube'&&run.wave===BORG_WAVE_INTERVAL)enemy.hull=enemy.hp*=FIRST_CUBE_HULL_BOOST;
   }
   // Borg assaults bring a thinner swarm.
