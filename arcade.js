@@ -194,7 +194,8 @@ const arcadeMode = (() => {
    if(science){run.held=enemies[0];run.holdUntil=now+3;run.hum=now;}
    else{enemies.slice(0,3).forEach((e,i)=>{const bank=(ship==='reckoning'?X_WING_BANKS:[-.5,.5,-.5])[i];laser(bank,aimAt(bank,e),47);});tone('starLaser');}
   }else if(key==='Q'){
-   if(science||heavy){launch(0,0,heavy?160:145,'tricobalt',protonColor,395,13);tone('protonLaunch');}
+   if(science){launch(0,0,250,'protonBomb',protonColor,395,16);tone('protonLaunch');}
+   else if(heavy){launch(0,0,160,'tricobalt',protonColor,395,13);tone('protonLaunch');}
    else if(falcon){for(let i=0;i<12;i++)laser(i%2?-.5:.5,i*Math.PI/6,26);tone('starLaser');}
    else if(tank){for(let i=0;i<6;i++)launch(i<3?-1:1,(i-2.5)*.15,44,'photon',protonColor);tone('protonLaunch');}
    else{for(let i=-4;i<=4;i++)laser(i*.19,i*.12,28);tone('starLaser');}
@@ -239,13 +240,13 @@ const arcadeMode = (() => {
    damage(hit,s.power-bypass,s.x,s.y,s.kind,false,s.cubeDamage);
    burst(hit.x,hit.y,s.color,s.kind==='pulse'?4:19);
    if(s.kind!=='pulse'&&s.kind!=='ion'){
-    const tri=s.kind==='tricobalt',radius=tri?225:s.kind==='photon'?105:0;
-    if(tri||now>=(run.impactAt||0)){tone(tri?'tricobaltHit':'torpedoImpact');run.impactAt=now+.09;}
+    const bomb=s.kind==='protonBomb',tri=s.kind==='tricobalt',radius=bomb?330:tri?225:s.kind==='photon'?105:0;
+    if(bomb||tri||now>=(run.impactAt||0)){tone(bomb||tri?'tricobaltHit':'torpedoImpact');run.impactAt=now+.09;}
     if(radius){
-     run.fx.push({x:hit.x,y:hit.y,color:s.color,start:now,duration:.32,ring:radius});
+     run.fx.push({x:hit.x,y:hit.y,color:s.color,start:now,duration:bomb?.55:.32,ring:radius});
      for(const e of enemies)if(e!==hit&&e.hull>0){
       const fraction=1-Math.hypot(e.x-hit.x,e.y-hit.y)/radius;
-      if(fraction>0)damage(e,s.power*(tri?.85:.45)*fraction,hit.x,hit.y,s.kind,false,s.cubeDamage);
+      if(fraction>0)damage(e,s.power*(bomb?.95:tri?.85:.45)*(bomb?fraction**.65:fraction),hit.x,hit.y,s.kind,false,s.cubeDamage);
      }
     }
    }

@@ -1687,3 +1687,13 @@ check('Concussion missiles track an off-axis target; ion cannon strips shields b
  arcadeMode.shoot('Space');arcadeMode.tickWeapons(.2);
  homing&&target.hull===500&&target.shield===69&&target.fire>=.65
 `);
+check('Y-wing heavy proton bomb hits harder and clears ships beyond the old blast radius without changing other bombs', `
+ arcadeMode.start('meridian','starfighter');state.enemies=[];
+ for(const dx of [0,110,270,345]){spawn('cruiser',state.player.x+dx);Object.assign(state.enemies.at(-1),{arrival:0,y:PY-160,r:20,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});}
+ arcadeMode.shoot('Q');const payload=state.arcade.rounds[0];arcadeMode.tickWeapons(.5);
+ const [center,near,far,outside]=state.enemies;
+ const blast=payload.kind==='protonBomb'&&payload.power===250&&center.hull===750&&near.hull<850&&far.hull<940&&outside.hull===1000&&state.arcade.fx.some(f=>f.ring===330);
+ arcadeMode.start('aurelian','starfighter');arcadeMode.shoot('Q');const bwing=state.arcade.rounds[0];
+ arcadeMode.start('meridian');arcadeMode.shoot('Q');const original=state.arcade.rounds[0];
+ blast&&bwing.kind==='tricobalt'&&bwing.power===160&&original.kind==='tricobalt'&&original.power===145
+`);
