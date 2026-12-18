@@ -2,7 +2,17 @@
 
 ## Current Playtest
 
-Choose **Campaign** or **Arcade** on the opening screen. Each Arcade wave is padded with paper-thin ships that one bolt destroys. Arcade carries four photon torpedoes and two quantum torpedoes, one more of each than Campaign. Arcade lets you choose any of the five Battle Arena ships, with their own defenses and speeds and the same forward-facing Arcade arsenal. It runs through increasingly dense waves, with a Borg assault every fifth wave. Clearing a wave earns bonus points and gives the ship a short repair break. High scores are saved on the current browser by difficulty.
+Arcade uses five independent loadouts. Hold Space for the primary, E for the photon launchers and Q/F/X for equipped repeat-fire weapons. Tap R, V or G for the equipped special. Select a ship to see its recharge meters. Best scores are stored per ship and difficulty, with previous records retained in the overall best. Every fifth wave brings a Borg assault. Clear a wave for a repair break.
+
+| Ship | Space | E | Other systems |
+|---|---|---|---|
+| Resolute | Dual pulses | Twin | F quantum, Q scatter, G ablative armor for 4s |
+| Meridian | Auto-tracking forward array | Single | R tractor for 3s, Q tricobalt blast, G nearby shield drain |
+| Reckoning | Dual beams, T switches to pulses | Triple salvo | F quantum, R multi-target, V fan, G boosts phasers and photons for 7s |
+| Aurelian | Type XII beam | Heavy twin | F heavy quantum, X piercing lance, Q transphasic with partial shield bypass |
+| Colossus | Quad pulses | Four-shot salvo | Q six-photon fan, V sweeping barrage, G shield reinforcement |
+
+## Campaign
 
 The mission now names the civilian convoy you are freeing, its next antagonist, and the number of routes opened. Bajork introduces himself during sector 1; named boss identities and exposed-emitter windows remain visible. Each fourth blockade opens a convoy route and triggers a cosmetic friendly-ship flyby, not an escort mission. Campaign saves before the sector midpoint resume at its entrance. Saves at or after the midpoint resume halfway with the earlier patrols cleared. Older checkpoints still load.
 
@@ -123,7 +133,7 @@ Every selected refit now includes routine service: repair 15 hull, restore 20 sh
 
 Ship destruction plays a 1.4-second explosion before Mission Failed. Continue restores the current sector's entry checkpoint, full hull/shields, and prior upgrades/unlocks; it rolls back current-sector gains and resets enemies/gate. Restart Mission starts over. To keep a run after closing the tab, press P and select **Save sector checkpoint**. On the briefing screen, select **Load patrol**. Loading starts the saved sector with full hull and shields, the saved difficulty, and the refits, unlocks, and kill count recorded at sector entry. Saving between sectors records the upcoming sector. The browser stores one slot for this copy of the game. Saving again replaces that slot.
 
-Sound is the master mute; Music and Engine have separate toggles. Music has an independent 0-100% slider. Two downloaded Suno orchestral recordings play A -> B -> A; they continue through play, pauses, and menus, with the volume lowered during dialogue and refits. See MUSIC_NOTICE.md for personal/non-commercial restrictions. Missing recordings fall back to local synthesis.
+Sound is the master mute; Music and Engine have separate toggles. Music has an independent 0-100% slider. Four Suno orchestral tracks repeat in order (Veil A, Battle for the Halcyon Corridor, Veil B, The Silent Flank); they continue through play, pauses, and menus, with the volume lowered during dialogue and refits. See MUSIC_NOTICE.md for personal/non-commercial restrictions. Missing recordings fall back to local synthesis.
 
 Phaser bolts use a sharp onset and descending spring chirps. Beams use a sustained, pitched buzz. Disruptors sound lower and rougher, with a chopped tail. The game synthesizes these effects locally and reuses the generated waveforms during combat. The imported CC0 weapon-sample trial was reverted after playtesting; no third-party weapon recordings remain in the game. See SOUND_DESIGN.md for the current design and references.
 

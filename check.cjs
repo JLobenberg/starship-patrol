@@ -7,8 +7,16 @@ const sandbox = {
   console,
   document: {
     getElementById(id) {
+      if(id==='dogfightShips')return null;
       if (!elements.has(id)) elements.set(id, { getContext: () => context2d, blur() {}, focus() {} });
       return elements.get(id);
+    },
+    querySelectorAll(selector){
+      if(selector!=='[data-weapon]')return [];
+      return [...fs.readFileSync(`${__dirname}/index.html`,'utf8').matchAll(/<[^>]+data-weapon="([^"]+)"[^>]*>/g)].map(([tag,weapon])=>{
+        const id=tag.match(/ id="([^"]+)"/)?.[1];
+        return Object.assign(id?this.getElementById(id):{},{style:{},dataset:{weapon}});
+      });
     },
     addEventListener() {},
   },
@@ -17,6 +25,7 @@ const sandbox = {
   requestAnimationFrame() {},
 };
 vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(`${__dirname}/dogfight.js`, 'utf8'), sandbox);
 vm.runInContext(fs.readFileSync(`${__dirname}/arcade.js`, 'utf8'), sandbox);
 vm.runInContext(fs.readFileSync(`${__dirname}/game.js`, 'utf8'), sandbox);
 vm.runInContext(`function reachFinalDefenders(){
@@ -38,10 +47,10 @@ check('Arcade clears waves, scores points and saves its best separately from Cam
  const prior=window.localStorage;
  try{
   window.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
-  document.getElementById('gameMode').value='arcade';ui.difficulty.value='medium';start();
+  document.getElementById('gameMode').value='arcade';ui.difficulty.value='medium';arcadeMode.start('reckoning');
   const fleet=state.enemies.length;
   const opened=state.arcade.wave===1&&state.enemies.filter(e=>!e.paper).length===5&&fleet===14&&!state.journey&&
-   WEAPON_SCHEDULE.every(([id])=>weaponUnlocked(id));
+   state.arcade.ship==="reckoning"&&state.unlocks.length===0;
   state.player.hull=50;state.player.shield=40;
   for(const enemy of state.enemies)enemy.hull=0;
   update(0);
@@ -51,7 +60,7 @@ check('Arcade clears waves, scores points and saves its best separately from Cam
   pause();update(3);const next=state.arcade.wave===2&&state.enemies.length>0;
   state.player.hull=0;update(0);update(1.4);
   opened&&repaired&&checkpointPreserved&&frozen&&next&&state.mode==='lost'&&
-   storage.get('starship-patrol.arcade-best.medium')==='1000'
+   storage.get('starship-patrol.arcade-best.medium.reckoning')===String(500+100*fleet)&&arcadeMode.bestScore('medium','resolute')===0
  }finally{window.localStorage=prior;document.getElementById('gameMode').value='campaign';}
 `);
 check('shields absorb hits and overflow reaches hull', `state=fresh(); damage(state.player,125); state.player.shield===0 && state.player.hull===75`);
@@ -302,12 +311,12 @@ check('a new weapon pauses for its briefing and prompts until it is fired', `
  waiting&&briefed&&prompting&&state.weaponHint===null
 `);
 check('music keeps playing, quieter, under character pop-ups', `
- const calls=[],previous=recordedMusic,was=[soundOn,musicOn,musicVolume];soundOn=true;musicOn=true;musicVolume=0.4;
+ const priorAudio=audio;audio={};const calls=[],previous=recordedMusic,was=[soundOn,musicOn,musicVolume];soundOn=true;musicOn=true;musicVolume=0.4;
  recordedMusic={failed:false,player:{},update(on,critical,volume){calls.push([on,volume]);},pause(){calls.push('pause');}};
- state=fresh();state.mode='playing';state.story={seen:new Set()};showStory('entry-1');tickPopupMusic();
+ state=fresh();state.mode='playing';state.story={seen:new Set()};showStory('entry-1');tickMusic();
  const kept=!calls.includes('pause')&&calls.at(-1)[0]===true&&Math.abs(calls.at(-1)[1]-0.4*POPUP_MUSIC_LEVEL)<1e-9;
  dismissStory();tickMusic();const restored=calls.at(-1)[1]===0.4;
- recordedMusic=previous;[soundOn,musicOn,musicVolume]=was;kept&&restored
+ audio=priorAudio;recordedMusic=previous;[soundOn,musicOn,musicVolume]=was;kept&&restored
 `);
 check('Wayfarer forcefield blocks enemy fire and ships while player weapons pass through until it expires', `
  state=fresh('hard');state.mode='playing';state.next=4;state.time=10;
@@ -479,7 +488,7 @@ check('weapons unlock at their scheduled sector and patrol', `
  have(10)==='torpedo,target,barrage,spread,overload'&&have(15)==='torpedo,target,barrage,spread,overload,quantum,lance'
 `);
 check('refits no longer offer weapons', `let ok=true;for(const n of[4,8,16]){state=fresh();state.next=n;offerUpgrades();ok=ok&&!state.offers.some(o=>o.startsWith('unlock'));}ok`);
-check('V sweeps left to right three times over 0.66s, then recharges for ten seconds', `
+check('V sweeps left to right three times over 0.66s, then recharges for twenty seconds', `
  state=fresh();state.unlocks=['target','barrage'];state.mode='playing';soundOn=false;PY=BASE_PY;
  const keyV={code:'KeyV',preventDefault(){}};handleKeyDown(keyV);hud();
  const first=state.traces.length===1&&state.shots.length===0&&!state.player.barrageCooldown&&
@@ -492,8 +501,8 @@ check('V sweeps left to right three times over 0.66s, then recharges for ten sec
   if(i<32)timing=timing&&!state.player.barrageCooldown;
  }
  hud();
- const last=!state.barrage&&Math.abs(state.time-0.66)<1e-8&&state.player.barrageCooldown===10&&ui.barrageChargeText.textContent==='10.0s';
- update(9.99);handleKeyDown(keyV);const blocked=!state.barrage;update(0.02);
+ const last=!state.barrage&&Math.abs(state.time-0.66)<1e-8&&state.player.barrageCooldown===20&&ui.barrageChargeText.textContent==='20.0s';
+ update(19.99);handleKeyDown(keyV);const blocked=!state.barrage;update(0.02);
  handleKeyDown({...keyV,repeat:true});const held=!state.barrage;handleKeyDown(keyV);
  first&&timing&&last&&blocked&&held&&state.barrage?.fired===1
 `);
@@ -511,40 +520,41 @@ check('V hits on contact, keeps the total damage budget, and stops at wreckage',
  firePhaserRay(0,20,true);
  immediate&&total&&wreck.hp===wreck.maxHp-20&&blockedCube.shield===blockedCube.maxShield
 `);
-check('Weapons Overload charges in combat and unlocks no sooner than 80 active seconds', `
+check('Weapons Overload charges in combat and unlocks no sooner than 120 active seconds', `
  state=fresh();state.unlocks=['torpedo','target','overload','barrage'];state.mode='playing';const p=state.player;
  const key={code:'KeyG',preventDefault(){}};
- updateUltimate(80);handleKeyDown(key);const idle=p.ultimateCharge===0&&!state.ultimate;
+ updateUltimate(120);handleKeyDown(key);const idle=p.ultimateCharge===0&&!state.ultimate;
  spawn('gunship',500);const e=state.enemies[0];e.y=200;e.arrival=1;
  updateUltimate(10);const queued=p.ultimateCharge===0;
- state.time=1;updateUltimate(79.99);handleKeyDown(key);const early=!state.ultimate;
+ state.time=1;updateUltimate(119.99);handleKeyDown(key);const early=!state.ultimate;
  updateUltimate(0.02);hud();const ready=ui.ultimateChargeText.textContent==='READY';
  handleKeyDown(key);hud();idle&&queued&&early&&ready&&state.ultimate&&p.ultimateCharge===0&&ui.ultimateChargeText.textContent==='WINDUP'
 `);
-check('Weapons Overload fires five aimed salvos without spending normal weapon charge', `
+check('Weapons Overload fires two aimed salvos without spending normal weapon charge', `
  state=fresh();state.unlocks=['torpedo','target','overload','barrage'];state.mode='playing';PY=BASE_PY;
  spawn('cruiser',500);state.enemies[0].y=200;
- const p=state.player;p.ultimateCharge=80;
+ const p=state.player;p.ultimateCharge=120;
  const key={code:'KeyG',preventDefault(){}};
  handleKeyDown(key);state.time=0.34;updateUltimate(0.34);
- const winding=state.shots.length===0&&!torpedo()&&!specialWeapon('target');
+ const winding=state.shots.length===0&&p.torpedoAmmo===3&&!p.targetCooldown;
  let timing=true;
- for(const [i,x] of [410,520,630,300,450].entries()){
+ for(const [i,x] of [410,520].entries()){
   p.x=x;
-  const started=0.35+0.8*i;
+  const started=0.35+i;
   for(let beam=0;beam<5;beam++){
    state.time=started+beam*0.11;updateUltimate(0);
    const ray=state.traces.at(-1),slope=(ray.endX-ray.x)/(ray.y-ray.endY);
-   timing=timing&&state.shots.length===(i+1)*11&&state.shots.at(-1).x===x&&
+   timing=timing&&state.shots.length===6+(i+1)*17&&state.shots.at(-1).x===x&&
     Math.abs(slope-Math.tan((beam-2)*0.21))<0.001;
-   if(i===4&&beam<4)timing=timing&&Boolean(state.ultimate);
+   if(i===1&&beam<4)timing=timing&&Boolean(state.ultimate);
    state.time+=0.05;updateUltimate(0);
-   timing=timing&&state.traces.length===i*5+beam+1;
+   timing=timing&&state.traces.filter(t=>t.barrage===false).length===i*5+beam+1;
   }
  }
+ state.time=3;updateUltimate(0);
  const count=kind=>state.shots.filter(s=>s.kind===kind).length;
  winding&&timing&&!state.ultimate&&p.ultimateCharge===0&&p.torpedoAmmo===3&&!p.targetCooldown&&
- count('torpedo')===5&&count('disruptor')===15&&count('phaser')===35&&state.traces.length===25
+ count('torpedo')===6&&count('disruptor')===6&&count('phaser')===28&&state.traces.filter(t=>t.barrage===false).length===10
 `);
 check('Overload beams hit the nearest ship in their lane and respect the blockade forcefield', `
  state=fresh();state.mode='playing';PY=BASE_PY;
@@ -560,7 +570,7 @@ check('Overload beams hit the nearest ship in their lane and respect the blockad
  fireOverloadBeam(0);
  aimed&&gate.hp===gate.maxHp&&gate.fieldHit?.x===500&&far.shield===far.maxShield
 `);
-check('new weapon keys and cooldowns appear only after selection', `state=fresh();hud();const meter=document.getElementById('spreadCharge');const locked=meter.style.display==='none';state.unlocks=['spread'];state.player.spreadCooldown=4.5;hud();locked&&meter.style.display===''&&document.getElementById('spreadChargeText').textContent==='4.5s'&&meter.value===0.5`);
+check('new weapon keys and cooldowns appear only after selection', `state=fresh();hud();const meter=document.getElementById('spreadCharge');const locked=meter.style.display==='none';state.unlocks=['spread'];state.player.spreadCooldown=4.5;hud();locked&&meter.style.display===''&&document.getElementById('spreadChargeText').textContent==='4.5s'&&meter.value===SPREAD_RECHARGE-4.5`);
 check('a photon direct hit splashes nearby active enemies once', `
  state=fresh();state.mode='playing';
  for(const x of [500,550,620,450])spawn('fighter',x);
@@ -1429,4 +1439,38 @@ check('damaged ships stop for a quick repair before the Bajork encounter', `
   keys.clear();
   held&&docked&&repaired&&state.mode==='cutscene'&&state.bajorkIntro.flagship.hull>0&&!state.station
  }
+`);
+
+check('Arcade launch tubes follow moving ships, with independent salvo sizes and no disruptors', `
+ let ok=true;
+ for(const [id,count] of Object.entries({resolute:2,meridian:1,reckoning:3,aurelian:2,colossus:4})){
+  arcadeMode.start(id);
+  const run=state.arcade,[dx,dy]=arcadeMode.fleet[id].tube;
+  handleKeyDown({code:'KeyE',preventDefault(){}});
+  keys.clear();
+  ok=ok&&run.rounds[0].x===state.player.x-dx&&run.rounds[0].y===PY+dy;
+  state.player.x+=40;state.time=.6;arcadeMode.tickWeapons(0);
+  ok=ok&&run.rounds.length===count&&run.rounds.every(s=>s.kind==='photon');
+  if(count>2)ok=ok&&run.rounds[1].x===state.player.x+dx;
+  switchPrimary();ok=ok&&Boolean(run.pulse)===(id==='reckoning');
+  arcadeMode.shoot('Space');ok=ok&&!state.shots.some(s=>s.side==='player');
+ }
+ ok
+`);
+check('Arcade special systems honor hull limits, cooldowns and ship selection', `
+ arcadeMode.start('meridian');state.enemies=[];spawn('cruiser',500);
+ const e=state.enemies[0];e.y=PY-200;e.arrival=0;e.shield=50;e.secondaryShield=0;
+ const hp=e.hull;arcadeMode.shoot('G');arcadeMode.shoot('R');arcadeMode.shoot('X');
+ const science=e.shield===0&&e.hull===hp&&state.arcade.held===e&&!state.arcade.ready.X;
+ arcadeMode.start('colossus');state.player.shield=0;arcadeMode.shoot('G');arcadeMode.shoot('G');
+ const tank=state.player.shield===55;
+ arcadeMode.start('resolute');arcadeMode.shoot('G');damage(state.player,20);
+ science&&tank&&state.player.shield===73
+`);
+check('Arcade beam origins match port and starboard, with independent targets', `
+ arcadeMode.start('reckoning');state.enemies=[];
+ for(const x of [487.53,512.47]){spawn('fighter',x);Object.assign(state.enemies.at(-1),{y:300,arrival:0,r:7,shield:0,hull:100});}
+ arcadeMode.shoot('Space');
+ const beams=state.arcade.fx;
+ beams.length===2&&beams[0].port[0]<0&&beams[1].port[0]>0&&beams[0].hit!==beams[1].hit&&state.enemies.every(e=>e.hull<100)
 `);

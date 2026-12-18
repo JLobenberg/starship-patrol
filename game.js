@@ -12,9 +12,9 @@ const ULTIMATE_CHARGE_TIME=120,ULTIMATE_WINDUP=0.35,ULTIMATE_SALVO_GAP=1,ULTIMAT
 const OVERLOAD_CUBE_SHIELD_SHARE=0.85;
 const OVERLOAD_BEAM_ANGLES=[-0.42,-0.21,0,0.21,0.42],OVERLOAD_BEAM_INTERVAL=0.11;
 const TORPEDO_CAPACITY=3,TORPEDO_FIRE_DELAY=0.2;
-// Arcade carries one extra of each torpedo.
-const torpedoCapacity=()=>state.arcade?TORPEDO_CAPACITY+1:TORPEDO_CAPACITY;
-const quantumCapacity=()=>state.arcade?2:1;
+// Campaign magazines. Arcade uses independent launcher cooldowns.
+const torpedoCapacity=()=>TORPEDO_CAPACITY;
+const quantumCapacity=()=>1;
 const QUANTUM_GAP=0.35;
 const DISRUPTOR_BURST_SIZE=5,DISRUPTOR_SHOT_SPACING=0.075,DISRUPTOR_RECOVERY=0.42;
 const DISRUPTOR_CYCLE=(DISRUPTOR_BURST_SIZE-1)*DISRUPTOR_SHOT_SPACING+DISRUPTOR_RECOVERY;
@@ -850,6 +850,7 @@ function updateArcadeMenuScore(){
  if(!score)return;
  const arcade=document.getElementById('gameMode').value==='arcade'&&typeof arcadeMode!=='undefined';
  score.hidden=!arcade;
+ if(arcade)for(const node of document.querySelectorAll?.('[data-fleet-score]')??[])node.textContent='Best '+arcadeMode.bestScore(ui.difficulty.value,node.dataset.fleetScore).toLocaleString();
  if(arcade)score.textContent=`Arcade high score · ${arcadeMode.bestScore(ui.difficulty.value).toLocaleString()}`;
 }
 // The how-to panel follows the selected mode and shows only before a game starts.
@@ -1301,6 +1302,11 @@ function handleKeyDown(e){
   if(!e.repeat)switchPrimary();
   return;
  }
+ if(state.arcade){
+  if(!e.repeat)arcadeMode.shoot(e.code==='Space'?'Space':e.code.slice(3));
+  if(['Space','KeyE','KeyF','KeyX','KeyQ'].includes(e.code))keys.add(e.code);
+  return;
+ }
  if(e.code==='KeyC'){if(!e.repeat)requestDock();return;}
  if(e.code!=='KeyR'&&e.code!=='KeyV'&&e.code!=='KeyG')keys.add(e.code);
  if(e.repeat)return;
@@ -1667,6 +1673,7 @@ function dropHullSalvage(enemy){
 function damage(target,n,hitX=target.x,hitY=target===state.player?PY-45:target.y+30,weapon,continuing=false,cubeDamage){
  if(n<=0)return;
  if(target===state.player){if(state.time-(target.lastDamageAt??-Infinity)<difficultyRules().hitGrace)return;target.lastDamageAt=state.time;n*=target.damageFactor;
+ if(state.arcade?.armor>state.time)n*=.35;
  if(weapon==='shieldBreaker')n+=Math.min(n*0.35,Math.max(0,target.shield-n));}
  if(weapon&&(target.type==='adapter'||(target.type==='cube'&&target.sector>=12))&&(target.shield+target.secondaryShield)>0){
   if(target.adaptation?.weapon!==weapon)target.adaptation={weapon,hits:0};
@@ -2071,6 +2078,10 @@ function updateCrossfire(){
 }
 function switchPrimary(){
  if(state.mode!=='playing'||state.station?.docking||rebuildStage()<4)return;
+ if(state.arcade){
+  if(state.arcade.ship==='reckoning'){state.arcade.pulse=!state.arcade.pulse;hud();}
+  return;
+ }
  state.player.forwardPhaser=!state.player.forwardPhaser;
  hud();
 }
@@ -2757,10 +2768,13 @@ function update(dt,syncHud=true){
  // Only recharge the part of this simulation step beyond the damage delay.
  const rechargeTime=Math.min(dt,Math.max(0,state.time-p.lastHit-SHIELD_DELAY));
  p.shield=Math.min(p.maxShield,p.shield+p.recharge*rechargeTime);
+ if(state.arcade)arcadeMode.tickWeapons(dt);
+ else{
  updatePrimary(keys.has('Space'));if(keys.has('KeyE')||p.torpedoQueued)torpedo();
  for(const[key,id]of[['KeyQ','spread'],['KeyF','quantum'],['KeyX','lance']])if(keys.has(key))specialWeapon(id);
  updateBarrage();
- if(!state.arcade)updateJourney();
+ updateJourney();
+ }
  updateRebuild();
  if(state.mode!=='playing')return;
  announceWeapons();updateScenery(dt);updateEscortAlly(dt);
@@ -2778,7 +2792,8 @@ function update(dt,syncHud=true){
  state.attackBudget=Math.min(2,(state.attackBudget??1)+dt*difficultyRules().attackRate);
  for(const e of state.enemies){
   if(e.hull<=0||state.time<e.arrival)continue;
-  if(e.type==='dreadnought')e.y=Math.min(e.formationY,e.y+e.speed*dt);
+  if(state.arcade?.held===e){ /* Position locked. Weapons and shields still update below. */ }
+  else if(e.type==='dreadnought')e.y=Math.min(e.formationY,e.y+e.speed*dt);
   else if(Object.hasOwn(HAZARD_SHIPS,e.type))moveHazard(e,dt);
   else if(e.type==='turret'){
    const mountY=e.base<W/2?170:208;
@@ -2935,7 +2950,7 @@ gameModeSelector.onchange=()=>{
  ui.message.textContent=dogfight
   ?'Pick a Federation ship and duel enemy vessels in open space. Fly with the mouse, fire Q, W, E and R weapons, and manage heavy shields.'
   :arcade
-  ?'Survive escalating waves with the full arsenal. Clear waves to earn points and recover hull and shields.'
+  ?'Choose a loadout and survive escalating waves. Clear waves to earn points and recover hull and shields.'
   :'Cross six deep-space regions and 24 hostile sectors. Reopen the Halcyon Veil evacuation corridor. Salvage a module or refit after every second blockade.';
 };
 const shieldRings=document.querySelector?.('.shield-rings');
@@ -2951,7 +2966,7 @@ function updateShieldRings(player){
  }
 }
 function hud(){const p=state.player;
- if(ui.gameShell.dataset)ui.gameShell.dataset.mode=state.dogfight?'dogfight':'';
+ if(ui.gameShell.dataset)ui.gameShell.dataset.mode=state.dogfight?'dogfight':state.arcade?'arcade':'';
  const shipName=document.querySelector?.('.ship-name');if(shipName&&!state.dogfight)shipName.textContent=state.arcade?dogfightMode.SHIPS[state.arcade.ship].name:'USS Reckoning';
  if(state.dogfight){ui.gameShell.dataset&&(ui.gameShell.dataset.boot='3');dogfightMode.hud();return;}
  document.getElementById('campaignRouteReadouts').hidden=Boolean(state.arcade);
@@ -3238,7 +3253,8 @@ function draw(){if(state.dogfight){dogfightMode.draw();return;}
  }
  for(const s of state.shots){if(typeof paintWeapon==='function'){paintWeapon(ctx,s,state.time);continue;}ctx.save();ctx.shadowBlur=12;ctx.shadowColor=ctx.fillStyle=s.side==='enemy'?'#b5f07c':s.kind==='torpedo'?'#ffb066':s.kind==='disruptor'?'#a6ffc7':'#86dfff';if(s.kind==='phaser')ctx.fillRect(s.x-1.5,s.y-13,3,24);else{ellipse(s.x,s.y,s.r,s.r,ctx.fillStyle);if(s.kind==='torpedo'){ctx.fillStyle='#fff1cc';ctx.fillRect(s.x-2,s.y-9,4,18);ctx.fillRect(s.x-9,s.y-2,18,4);}}ctx.restore();}
  if(state.player.hull>0){ship(state.player.x,PY,'player',state.player.shield/state.player.maxShield,state.player.flash,state.player.impacts);
-  if(typeof paintMuzzle==='function')paintMuzzle(ctx,state.player,PY);
+  if(state.arcade)arcadeMode.paint(ctx);
+  else if(typeof paintMuzzle==='function')paintMuzzle(ctx,state.player,PY);
   if(leavingVeil()&&typeof paintVeilExit==='function')paintVeilExit(ctx,state.player.x,PY,state.time);
   paintPlayerMeters(state.player,PY-67);
   if(state.ultimate){

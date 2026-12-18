@@ -13,7 +13,7 @@ $files = @(
 )
 $files += Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'assets/dialogue') -Filter '*.wav' -File | ForEach-Object { 'assets/dialogue/' + $_.Name }
 if ($IncludePersonalMusic) {
-    $files += @('assets/halcyon-veil-a.mp3', 'assets/halcyon-veil-b.mp3', 'MUSIC_NOTICE.md')
+    $files += @('assets/halcyon-veil-a.mp3', 'assets/halcyon-veil-b.mp3', 'assets/halcyon-battle.mp3', 'assets/silent-flank.mp3', 'MUSIC_NOTICE.md')
 }
 foreach ($relative in $files) {
     if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $relative) -PathType Leaf)) {

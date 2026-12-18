@@ -1,5 +1,5 @@
 'use strict';
-const GENERATED_TRACKS=['assets/halcyon-veil-a.mp3','assets/halcyon-veil-b.mp3'];
+const GENERATED_TRACKS=['assets/halcyon-veil-a.mp3','assets/halcyon-battle.mp3','assets/halcyon-veil-b.mp3','assets/silent-flank.mp3'];
 function createRecordedPlaylist(tracks=GENERATED_TRACKS){
  const player=new Audio();player.preload='auto';player.volume=0.25;
  const playlist={player,index:0,requested:false,failed:false,errors:0,
@@ -267,6 +267,22 @@ function createSoundstage(a){
   const note=themes[phrase][Math.floor(step/2)];if(step%2===0&&note)instrument(note,1.55,combat?0.035:0.028,'horn',0.12,registry);
   if(combat&&step%4===0)instrument(chord[0],1.15,0.025,'bass',-0.1,registry);
  },play(kind){
+  // Group simultaneous banks into a single cue to keep dense volleys legible.
+  if(kind==='dualBeam'){playWeaponVoice('phaserForward',phaserGain*.11);playWeaponVoice('phaserForward',phaserGain*.09,1.035,.018);}
+  if(kind==='adaptive')playWeaponVoice('phaserArray',phaserGain*.14,1.24);
+  if(kind==='heavyBeam'){playWeaponVoice('phaserForward',phaserGain*.2,.77);sweep(155,54,.4,.06);}
+  if(kind==='dualPulse'||kind==='quadPulse'){
+   playWeaponVoice('phaserArray',phaserGain*.13,2.25);
+   if(kind==='quadPulse')playWeaponVoice('phaserArray',phaserGain*.12,1.85,.075);
+  }
+  if(kind==='salvo')playPhotonLaunch(.155);
+  if(kind==='heavyQuantum'){playWeaponVoice('photon',.34,.65);energyPulse(880,120,.64,.1,45);sweep(154,38,.6,.1);}
+  if(kind==='transphasic'){playWeaponVoice('photon',.27,.88);energyPulse(1150,245,.82,.105,21);}
+  if(kind==='tricobalt'){playWeaponVoice('photon',.29,.55);sweep(230,73,.62,.095);}
+  if(kind==='tricobaltHit'){hiss(320,.92,.23);sweep(115,28,.94,.22);}
+  if(kind==='tractor')energyPulse(171,164,.48,.06,7);
+  if(kind==='armor')playWeaponVoice('hull',.14,.72);
+  if(kind==='harmonics'||kind==='reinforce'){playWeaponVoice('shield',.15,.86);sweep(148,kind==='reinforce'?625:990,.6,.09);}
   if(kind==='playerDisruptor')playWeaponVoice('disruptor',0.245);
   if(kind==='enemyBolt')playWeaponVoice('hostile',0.145);
   if(kind==='turretShell')playWeaponVoice('turret',0.18);

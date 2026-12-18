@@ -169,7 +169,7 @@ const dogfightMode = (() => {
   hud();
  }
 
- function showShipPicker(onSelect,{showLoadout=true}={}){
+ function showShipPicker(onSelect,{showLoadout=true,describe}={}){
   const list=document.createElement('div');
   list.id='dogfightShips';
   for(const [id,ship] of Object.entries(SHIPS)){
@@ -191,6 +191,7 @@ const dogfightMode = (() => {
     guns.textContent=ship.guns.map((gun,i)=>`${KEYS[i].slice(-1)} ${WEAPONS[gun].name}`).join('\n');
     guns.style.whiteSpace='pre-line';button.append(guns);
    }
+   describe?.(id,button,role);
    button.onclick=()=>onSelect(id);
    list.append(button);
   }
