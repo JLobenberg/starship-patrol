@@ -695,7 +695,7 @@ const storyCards={
  'weapon-target':['Phaser Array','Engineering / New weapon','“Captain, the Phaser Array is online. Press R to lock onto the three enemies closest to your ship. The array tracks and hits each one in turn. Ready again in eight seconds.”'],
  'weapon-barrage':['Phaser fan','Engineering / New weapon','“Captain, we have more weapon systems back online. Our phaser fan is now operational. Press V to sweep the whole field three times. Use it when they crowd you. It takes ten seconds to recharge.”'],
  'weapon-spread':['Piercing spread','Engineering / New weapon','“Captain, we have more weapon systems back online. Our piercing spread is now operational. Press Q for seven heavy pulses that pass through every ship in their path. Line them up.”'],
- 'weapon-overload':['Weapons Overload','Engineering / New weapon','“Captain, we have more weapon systems back online. Our Weapons Overload is now operational. It is charged now. Press G to unleash everything at once. After that it recharges while you fight.”'],
+ 'weapon-overload':['Weapons Overload','Engineering / New weapon','“Captain, we have more weapon systems back online. Our Weapons Overload is now operational. It is charged now. Press G to unleash two salvos and a torpedo fan. After that it recharges while you fight.”'],
  'weapon-quantum':['Quantum torpedoes','Engineering / New weapon','“Captain, we have more weapon systems back online. Our quantum torpedo launcher is now operational. Press F. One hit does the work of several photons, so put it where it counts.”'],
  'weapon-lance':['Heavy phaser lance','Engineering / New weapon','“Captain, we have more weapon systems back online. Our heavy phaser lance is now operational. Press X to fire a single piercing beam. Use it when ships are stacked in front of you.”'],
  'entry-1':['Out of the nebula','Ship\'s log / The Halcyon Veil','We made it out of the nebula, Captain, but it cost us. Shields are down and every weapon is offline. Engineering has a hull, a pile of salvage and a lot of improvising to do. Convoy One is trapped behind Captain Bajork\'s gates in sectors 1-4, and Admiral Venn holds five more behind them. We rebuild this ship as we fly.'],
@@ -2303,6 +2303,7 @@ function updateUltimate(dt){
  if(ultimate.beam===0){
   // Give each volley its full timing even when a frame arrives late.
   ultimate.nextAt=state.time;
+  if(ultimate.fired===0)fireOverloadTorpedoFan();
   fireOverloadArsenal(ultimate);
   fireOverloadSalvo();
   ultimate.fired++;
@@ -2316,16 +2317,17 @@ function updateUltimate(dt){
   ultimate.nextAt+=ULTIMATE_SALVO_GAP-OVERLOAD_BEAM_INTERVAL*(OVERLOAD_BEAM_ANGLES.length-1);
  }
 }
-function fireOverloadArsenal(ultimate){
+function fireOverloadTorpedoFan(){
  const torpedoFan=[-0.35,-0.21,-0.07,0.07,0.21,0.35];
  for(const [index,angle]of torpedoFan.entries()){
   if(index%2===0)launchPhoton(angle);else launchQuantum(angle);
  }
+}
+function fireOverloadArsenal(ultimate){
  startForwardBeam(state.time,ultimate);
  fireTargetPhaser(45+state.player.phaserDamage*3,ultimate);
  startBarrage(ultimate);
  firePiercingSpread();
- fireHeavyLance();
 }
 function fireOverloadSalvo(){
  const p=state.player;
