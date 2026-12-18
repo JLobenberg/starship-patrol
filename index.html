@@ -145,7 +145,30 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
 #dogfightShips:has(.fleet-info){width:min(900px,100%);grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr))}
 #dogfightShips:has(.fleet-info) button{min-width:0;overflow-wrap:anywhere}
 @media(min-width:1210px) and (min-height:810px){#dogfightShips:has(.fleet-info){grid-template-columns:repeat(5,minmax(0,1fr))}}
-</style></head><body><main id="gameShell">
+
+/* The briefing and ship picker are menus; live telemetry belongs to a patrol. */
+#menuSettings{display:none}
+#gameShell[data-screen="menu"] .flight-hud,
+#gameShell[data-screen="menu"] .console,
+#gameShell[data-screen="menu"] #pause,
+#gameShell[data-screen="menu"]:not(:has(#dogfightShips)) #menuButton{display:none}
+#gameShell[data-screen="menu"] .layout{grid-template-columns:minmax(0,1000px);grid-template-rows:auto}
+#gameShell[data-screen="menu"] .viewport{grid-column:1;grid-row:1;position:relative;top:auto;width:100%;height:max(480px,calc(100dvh - 110px));}
+#gameShell[data-screen="menu"] #game{width:100%;height:100%;opacity:0}
+#gameShell[data-screen="menu"] #overlay{padding:clamp(12px,3vw,32px)}
+#gameShell[data-screen="menu"] #menuSettings{display:block;width:min(620px,100%);margin:10px auto 0}
+#menuSettings summary{cursor:pointer;color:var(--blue);font-size:13px}
+#menuSettingsPanels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;text-align:left}
+#menuSettingsPanels .panel{min-width:0;padding:12px}
+#menuSettingsPanels select{margin:6px 0 10px}
+#menuSettingsPanels .audio-controls{display:flex;flex-wrap:wrap;gap:6px}
+#gameShell[data-screen="menu"] #dogfightShips{width:min(900px,100%)}
+#gameShell[data-screen="menu"] #dogfightShips canvas{max-height:18vh}
+@media(max-width:640px){
+ #menuSettingsPanels{grid-template-columns:1fr}
+ #gameShell[data-screen="menu"] .viewport{height:max(480px,calc(100dvh - 125px))}
+}
+</style></head><body><main id="gameShell" data-screen="menu">
 <header>
   <div><div class="eyebrow">Halcyon Veil</div><h1>Starship Patrol <span style="font:700 11px Arial;letter-spacing:2px;text-transform:uppercase;color:#f3c78c;white-space:nowrap">Beta · in development</span></h1></div>
   <div class="toolbar">
@@ -154,7 +177,39 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
   </div>
   <p id="viewStatus" class="small view-status" role="status"></p>
 </header>
-<div class="layout"><section class="viewport"><canvas id="game" width="1000" height="950" tabindex="0" aria-label="Space combat playfield"></canvas><div class="overlay" id="overlay"><div class="eyebrow" id="label">Command briefing</div><img id="storyPortrait" width="512" height="512" alt="" hidden><h2 id="title">Take the conn.</h2><p id="message">Cross six deep-space regions and 24 hostile sectors. Reopen the Halcyon Veil evacuation corridor. Salvage a module or refit after every second blockade.</p><div class="choices" id="choices" hidden role="group" aria-label="Choose one sector upgrade"><button id="choice0"></button><button id="choice1"></button><button id="choice2"></button></div><div id="gameModeField"><label for="gameMode">Game mode</label><select id="gameMode" autocomplete="off"><option value="campaign">Campaign</option><option value="arcade">Arcade</option><option value="dogfight">Battle Arena (beta)</option></select><p id="arcadeMenuScore" role="status" hidden></p></div><section id="howToPlay" aria-label="How to play"><h3>How to play</h3><div data-how="campaign"><p>Push forward, clear each patrol and break the blockades. New weapons come online as you advance.</p><dl><dt>W / S</dt><dd>Advance / fall back</dd><dt>A / D</dt><dd>Move left and right</dd><dt>Space</dt><dd>Fire main weapon (hold)</dd><dt>E</dt><dd>Photon torpedoes</dd><dt>F X</dt><dd>Quantum torpedoes / heavy phaser lance, once unlocked</dd><dt>R Q V G</dt><dd>Special weapons, once unlocked</dd><dt>C</dt><dd>Dock at a repair station</dd><dt>P</dt><dd>Pause</dd><dt>1 2 3</dt><dd>Choose a refit</dd></dl></div><div data-how="arcade" hidden><p>Clear each wave to repair. Every fifth wave brings a Borg cube.</p><dl><dt>W A S D</dt><dd>Move</dd><dt>Space</dt><dd>Hold to fire</dd><dt>E</dt><dd>Fire photons</dd><dt>P</dt><dd>Pause</dd></dl></div><div data-how="dogfight" hidden><p>Arcade in all directions: clear wave after wave. Every fifth wave brings a Borg cube.</p><dl><dt>Left click</dt><dd>Fly there (hold to keep flying)</dd><dt>Mouse</dt><dd>Point to aim</dd><dt>Space</dt><dd>Hold for the main gun (or hold right click)</dd><dt>Q W E R</dt><dd>Press or hold to fire that weapon at the pointer</dd><dt>P</dt><dd>Pause</dd><dt>Tip</dt><dd>Torpedoes fly straight, so aim ahead of moving ships. Phasers strip shields, torpedoes break hulls. Break off to recharge.</dd><dt>Salvage</dt><dd>Fly over wreck drops to upgrade. Gold is rare and counts twice.</dd><dt>Corner map</dt><dd>Red: enemies. Yellow: salvage</dd></dl></div></section><button id="start">Begin patrol</button><button id="storySkip" hidden>Skip</button><button id="continue" hidden style="margin-top:12px">Continue from sector</button><button id="save" hidden style="margin-top:12px">Save sector checkpoint</button><button id="load" hidden style="margin-top:12px">Load patrol</button><details id="playtestMenu"><summary>Playtest shortcuts</summary><button type="button" id="testForward">Test forward phaser</button><button type="button" id="bajorkShortcut">Jump to Bajork’s fight</button><button type="button" data-playtest="sector4">Test from start of Sector 4</button><button type="button" data-playtest="magpie">Mini-boss: Magpie</button><button type="button" data-playtest="needle">Mini-boss: The Needle</button><button type="button" data-playtest="anvil">Mini-boss: Old Anvil</button><button type="button" data-playtest="asteroids">Asteroid field</button><button type="button" data-playtest="nebula">Nebula</button><button type="button" data-playtest="bajorkAlly">Bajork returns</button><button type="button" data-playtest="flock">Mini-boss: Hollow Flock</button><button type="button" data-playtest="rook">Mini-boss: Iron Rook</button><button type="button" data-playtest="echo">Mini-boss: The Echo</button><button type="button" data-playtest="sable">Boss: Sable (sector 20)</button><button type="button" data-playtest="core">Finale: Halcyon Core</button></details><p class="small" id="saveStatus" role="status" hidden></p></div></section>
+<div class="layout"><section class="viewport"><canvas id="game" width="1000" height="950" tabindex="0" aria-label="Space combat playfield"></canvas><div class="overlay" id="overlay"><div class="eyebrow" id="label">Command briefing</div><img id="storyPortrait" width="512" height="512" alt="" hidden><h2 id="title">Take the conn.</h2><p id="message">Cross six deep-space regions and 24 hostile sectors. Reopen the Halcyon Veil evacuation corridor. Salvage a module or refit after every second blockade.</p><div class="choices" id="choices" hidden role="group" aria-label="Choose one sector upgrade"><button id="choice0"></button><button id="choice1"></button><button id="choice2"></button></div><div id="gameModeField"><label for="gameMode">Game mode</label><select id="gameMode" autocomplete="off"><option value="campaign">Campaign</option><option value="arcade">Arcade</option><option value="dogfight">Battle Arena (beta)</option></select><p id="arcadeMenuScore" role="status" hidden></p></div><section id="howToPlay" aria-label="How to play"><h3>How to play</h3><div data-how="campaign"><p>Push forward, clear each patrol and break the blockades. New weapons come online as you advance.</p><dl><dt>W / S</dt><dd>Advance / fall back</dd><dt>A / D</dt><dd>Move left and right</dd><dt>Space</dt><dd>Fire main weapon (hold)</dd><dt>E</dt><dd>Photon torpedoes</dd><dt>F X</dt><dd>Quantum torpedoes / heavy phaser lance, once unlocked</dd><dt>R Q V G</dt><dd>Special weapons, once unlocked</dd><dt>C</dt><dd>Dock at a repair station</dd><dt>P</dt><dd>Pause</dd><dt>1 2 3</dt><dd>Choose a refit</dd></dl></div><div data-how="arcade" hidden><p>Clear each wave to repair. Every fifth wave brings a Borg cube.</p><dl><dt>W A S D</dt><dd>Move</dd><dt>Space</dt><dd>Hold to fire</dd><dt>E</dt><dd>Fire photons</dd><dt>P</dt><dd>Pause</dd></dl></div><div data-how="dogfight" hidden><p>Arcade in all directions: clear wave after wave. Every fifth wave brings a Borg cube.</p><dl><dt>Left click</dt><dd>Fly there (hold to keep flying)</dd><dt>Mouse</dt><dd>Point to aim</dd><dt>Space</dt><dd>Hold for the main gun (or hold right click)</dd><dt>Q W E R</dt><dd>Press or hold to fire that weapon at the pointer</dd><dt>P</dt><dd>Pause</dd><dt>Tip</dt><dd>Torpedoes fly straight, so aim ahead of moving ships. Phasers strip shields, torpedoes break hulls. Break off to recharge.</dd><dt>Salvage</dt><dd>Fly over wreck drops to upgrade. Gold is rare and counts twice.</dd><dt>Corner map</dt><dd>Red: enemies. Yellow: salvage</dd></dl></div></section><button id="start">Begin patrol</button><button id="storySkip" hidden>Skip</button><button id="continue" hidden style="margin-top:12px">Continue from sector</button><button id="save" hidden style="margin-top:12px">Save sector checkpoint</button><button id="load" hidden style="margin-top:12px">Load patrol</button><details id="menuSettings"><summary>Settings</summary><div id="menuSettingsPanels">    <section class="panel" id="missionSettingsPanel">
+      <h2>MISSION SETTINGS</h2>
+      <label for="difficulty">Difficulty</label>
+      <select id="difficulty">
+        <option value="easy">Easy / relaxed patrol</option>
+        <option value="medium" selected>Medium / standard patrol</option>
+        <option value="hard">Hard / timed reinforcements</option>
+        <option value="q">Q Thinks This Is Funny / extreme</option>
+      </select>
+
+      <label for="frameRate">Frame rate</label>
+      <select id="frameRate" aria-describedby="frameRateText">
+        <option value="standard" selected>60 FPS cap</option>
+        <option value="auto">Auto (up to 120 FPS)</option>
+      </select>
+      <p class="small" id="frameRateText" hidden>Measures browser timing during play.</p>
+    </section>
+    <section class="panel" id="audioSettingsPanel">
+      <h2>AUDIO</h2>
+      <div class="audio-controls">
+        <button id="sound">Sound: ON</button>
+        <button id="music">Music: ON</button>
+        <button id="engine">Engine: ON</button>
+        <button type="button" id="loadSoundtrack">Load local soundtrack</button>
+        <input type="file" id="soundtrackFiles" accept="audio/*,.mp3,.wav,.m4a,.ogg" multiple hidden>
+      </div>
+      <p class="small" id="soundtrackStatus" role="status"></p>
+      <div class="small volume-control">
+        <label for="musicVolume">Music volume</label>
+        <input id="musicVolume" type="range" min="0" max="100" step="1" value="25">
+        <output id="musicLevel" for="musicVolume">25%</output>
+      </div>
+    </section></div></details><details id="playtestMenu"><summary>Playtest shortcuts</summary><button type="button" id="testForward">Test forward phaser</button><button type="button" id="bajorkShortcut">Jump to Bajork’s fight</button><button type="button" data-playtest="sector4">Test from start of Sector 4</button><button type="button" data-playtest="magpie">Mini-boss: Magpie</button><button type="button" data-playtest="needle">Mini-boss: The Needle</button><button type="button" data-playtest="anvil">Mini-boss: Old Anvil</button><button type="button" data-playtest="asteroids">Asteroid field</button><button type="button" data-playtest="nebula">Nebula</button><button type="button" data-playtest="bajorkAlly">Bajork returns</button><button type="button" data-playtest="flock">Mini-boss: Hollow Flock</button><button type="button" data-playtest="rook">Mini-boss: Iron Rook</button><button type="button" data-playtest="echo">Mini-boss: The Echo</button><button type="button" data-playtest="sable">Boss: Sable (sector 20)</button><button type="button" data-playtest="core">Finale: Halcyon Core</button></details><p class="small" id="saveStatus" role="status" hidden></p></div></section>
 <aside class="flight-hud" aria-label="Ship and weapons">
     <section class="panel systems">
       <h2>Ship integrity</h2>
@@ -219,23 +274,7 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
       <div id="commsSpeaker" class="comms-speaker">FLEET OPS</div>
       <p id="commsMessage" class="small comms-copy">Six civilian convoys are trapped. Break the quarantine gates and open their escape routes.</p>
     </section>
-    <section class="panel">
-      <h2>MISSION SETTINGS</h2>
-      <label for="difficulty">Difficulty</label>
-      <select id="difficulty">
-        <option value="easy">Easy / relaxed patrol</option>
-        <option value="medium" selected>Medium / standard patrol</option>
-        <option value="hard">Hard / timed reinforcements</option>
-        <option value="q">Q Thinks This Is Funny / extreme</option>
-      </select>
-
-      <label for="frameRate">Frame rate</label>
-      <select id="frameRate" aria-describedby="frameRateText">
-        <option value="standard" selected>60 FPS cap</option>
-        <option value="auto">Auto (up to 120 FPS)</option>
-      </select>
-      <p class="small" id="frameRateText" hidden>Measures browser timing during play.</p>
-    </section>
+    <span id="missionSettingsSlot" hidden></span>
     <section class="panel">
       <h2>FLIGHT CONTROLS</h2>
       <dl>
@@ -258,22 +297,7 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
       <h2>INSTALLED REFITS</h2>
       <p class="small build" id="build">No refits installed. First refit: sector 4.</p>
     </section>
-    <section class="panel">
-      <h2>AUDIO</h2>
-      <div class="audio-controls">
-        <button id="sound">Sound: ON</button>
-        <button id="music">Music: ON</button>
-        <button id="engine">Engine: ON</button>
-        <button type="button" id="loadSoundtrack">Load local soundtrack</button>
-        <input type="file" id="soundtrackFiles" accept="audio/*,.mp3,.wav,.m4a,.ogg" multiple hidden>
-      </div>
-      <p class="small" id="soundtrackStatus" role="status"></p>
-      <div class="small volume-control">
-        <label for="musicVolume">Music volume</label>
-        <input id="musicVolume" type="range" min="0" max="100" step="1" value="25">
-        <output id="musicLevel" for="musicVolume">25%</output>
-      </div>
-    </section>
+    <span id="audioSettingsSlot" hidden></span>
   </div>
 </aside></div>
-<footer>Unofficial fan-inspired prototype. Generated painted artwork and synthesized sound. Original Suno score: Beyond the Halcyon Veil, Battle for the Halcyon Corridor and The Silent Flank (personal, non-commercial use).</footer><dialog id="quitDialog" aria-labelledby="quitTitle"><form method="dialog"><h2 id="quitTitle">Return to the main menu?</h2><p>Are you sure you’d like to go back to the main menu? Any progress you haven’t saved will be lost.</p><div><button value="stay" autofocus>Keep playing</button><button value="quit">Quit to main menu</button></div></form></dialog></main><script src="graphics.js?v=fleet-combat-1"></script><script src="assets/phaser-array.js?v=texture-1"></script><script src="sound.js?v=fleet-combat-1"></script><script src="arcade.js?v=fleet-combat-1"></script><script src="dogfight.js?v=fleet-combat-1"></script><script src="game.js?v=fleet-combat-1"></script></body></html>
+<footer>Unofficial fan-inspired prototype. Generated painted artwork and synthesized sound. Original Suno score: Beyond the Halcyon Veil, Battle for the Halcyon Corridor and The Silent Flank (personal, non-commercial use).</footer><dialog id="quitDialog" aria-labelledby="quitTitle"><form method="dialog"><h2 id="quitTitle">Return to the main menu?</h2><p>Are you sure you’d like to go back to the main menu? Any progress you haven’t saved will be lost.</p><div><button value="stay" autofocus>Keep playing</button><button value="quit">Quit to main menu</button></div></form></dialog></main><script src="graphics.js?v=fleet-combat-1"></script><script src="assets/phaser-array.js?v=texture-1"></script><script src="sound.js?v=fleet-combat-1"></script><script src="arcade.js?v=fleet-combat-1"></script><script src="dogfight.js?v=fleet-combat-1"></script><script src="game.js?v=menu-layout-2"></script></body></html>

@@ -1474,3 +1474,27 @@ check('Arcade beam origins match port and starboard, with independent targets', 
  const beams=state.arcade.fx;
  beams.length===2&&beams[0].port[0]<0&&beams[1].port[0]>0&&beams[0].hit!==beams[1].hit&&state.enemies.every(e=>e.hull<100)
 `);
+
+check('Main menu keeps settings accessible and hides telemetry without resetting settings', `
+ const shell=ui.gameShell,priorDataset=shell.dataset;
+ shell.dataset={};
+ const menu=document.getElementById('menuSettingsPanels'),settings=document.getElementById('missionSettingsPanel'),audioPanel=document.getElementById('audioSettingsPanel');
+ const missionSlot=document.getElementById('missionSettingsSlot'),audioSlot=document.getElementById('audioSettingsSlot'),details=document.getElementById('menuSettings');
+ const consoleDetails={};
+ const difficulty=ui.difficulty.value,volume=ui.musicVolume.value;
+ const parent=(node,element)=>{node.parentElement=element;};
+ parent(settings,menu);parent(audioPanel,menu);
+ menu.append=(...nodes)=>nodes.forEach(node=>parent(node,menu));
+ missionSlot.before=node=>parent(node,consoleDetails);
+ audioSlot.before=node=>parent(node,consoleDetails);
+ const checkScreen=(mode,screen,holder)=>{
+  state.mode=mode;syncScreen();
+  return shell.dataset.screen===screen&&settings.parentElement===holder&&audioPanel.parentElement===holder;
+ };
+ state=fresh();
+ const result=checkScreen('briefing','menu',menu)&&checkScreen('playing','game',consoleDetails)&&
+  ['story','paused','upgrade','dying','lost','won'].every(mode=>checkScreen(mode,'game',consoleDetails))&&
+  checkScreen('briefing','menu',menu)&&ui.difficulty.value===difficulty&&ui.musicVolume.value===volume;
+ delete settings.parentElement;delete audioPanel.parentElement;delete menu.append;delete missionSlot.before;delete audioSlot.before;
+ shell.dataset=priorDataset;state=fresh();result
+`);

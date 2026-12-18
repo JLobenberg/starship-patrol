@@ -2965,7 +2965,23 @@ function updateShieldRings(player){
   if(rings[i].style.opacity!==opacity)rings[i].style.opacity=opacity;
  }
 }
+// Keep the same settings controls (and their listeners/values) in both screens.
+function syncScreen(){
+ const menu=state.mode==='briefing',screen=menu?'menu':'game';
+ if(ui.gameShell.dataset)ui.gameShell.dataset.screen=screen;
+ const menuPanels=document.getElementById('menuSettingsPanels');
+ const settings=document.getElementById('missionSettingsPanel'),audioPanel=document.getElementById('audioSettingsPanel');
+ if(!menuPanels?.append||!settings?.parentElement||!audioPanel?.parentElement)return;
+ if(menu){
+  if(settings.parentElement!==menuPanels)menuPanels.append(settings,audioPanel);
+ }else if(settings.parentElement===menuPanels){
+  document.getElementById('missionSettingsSlot').before(settings);
+  document.getElementById('audioSettingsSlot').before(audioPanel);
+  document.getElementById('menuSettings').open=false;
+ }
+}
 function hud(){const p=state.player;
+ syncScreen();
  if(ui.gameShell.dataset)ui.gameShell.dataset.mode=state.dogfight?'dogfight':state.arcade?'arcade':'';
  const shipName=document.querySelector?.('.ship-name');if(shipName&&!state.dogfight)shipName.textContent=state.arcade?dogfightMode.SHIPS[state.arcade.ship].name:'USS Reckoning';
  if(state.dogfight){ui.gameShell.dataset&&(ui.gameShell.dataset.boot='3');dogfightMode.hud();return;}
