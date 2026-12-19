@@ -90,7 +90,7 @@ const mobileControls=(()=>{
    setText(document.getElementById('mobile'+id+'Text'),Math.ceil(val)+'/'+max);
   }
   const run=state.arcade||state.dogfight;
-  setText(document.getElementById('mobileMission'),run?'Wave '+Math.max(1,run.wave)+' · '+(run.score||0).toLocaleString()+' pts':'Sector '+Math.max(1,state.next)+' / '+encounters.length);
+  setText(document.getElementById('mobileMission'),run?'Wave '+Math.max(1,run.wave)+' · '+(run.score||0).toLocaleString()+' pts'+(run.theme==='arcade'?' · '+arcadeMode.rankAt(run.score).name:''):'Sector '+Math.max(1,state.next)+' / '+encounters.length);
   let status=state.notice&&state.time<state.notice.until?state.notice.text:
    state.rebuild&&state.rebuild.stage<2?'Emergency power · weapons offline':
    state.counterattack?counterattackStatus():run?(run.foes?.length??state.enemies.length)+' hostiles':state.gate?'Blockade ahead':state.journey?.inCombat?'Clear the patrol':'Push joystick up to advance';

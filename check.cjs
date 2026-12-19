@@ -2368,3 +2368,32 @@ check('Controller modal navigation stays inside dialog and B cancels instead of 
   focused&&result==='stay'&&state.mode==='paused'
  }finally{controllerSupport.step(null);Object.assign(dialog,saved);document.querySelectorAll=originalQuery;document.activeElement=originalFocus;}
 `);
+
+check('Arcade rank milestones have exact increasing boundaries and a meaningful first promotion', `
+ const ranks=arcadeMode.ranks;
+ ranks[0].name==='Cadet'&&ranks[1].score===20000&&arcadeMode.rankAt(19999).name==='Cadet'&&
+ ranks.slice(1).every((rank,i)=>rank.score>ranks[i].score&&arcadeMode.rankAt(rank.score-1)===ranks[i]&&arcadeMode.rankAt(rank.score)===rank&&arcadeMode.nextRank(rank.score-1)===rank)&&
+ arcadeMode.rankAt(5000000).name==='Fleet Admiral'&&!arcadeMode.nextRank(5000000)
+`);
+check('Arcade promotion updates HUD and persists immediately without transferring rank to a new run or alternate theme', `
+ const storage=new Map(),prior=window.localStorage;
+ try{
+  window.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
+  ui.difficulty.value='medium';arcadeMode.start('reckoning');
+  const run=state.arcade;run.score=19900;state.kills=1;
+  arcadeMode.update();hud();
+  const earned=run.score===20000&&run.promotion.name==='Ensign'&&run.promotion.until===state.time+5&&
+   missionUI.missionTarget.textContent.includes('Ensign')&&missionUI.missionProgress.textContent.includes('30,000 pts to go')&&
+   arcadeMode.bestScore('medium','reckoning')===20000&&arcadeMode.bestScore('medium','meridian')===0;
+  const firstPromotion=run.promotion;state.time+=6;arcadeMode.update();const noRepeat=run.promotion===firstPromotion;
+  arcadeMode.start('reckoning');hud();const newRun=state.arcade.score===0&&state.arcade.best===20000&&missionUI.missionTarget.textContent.includes('Cadet');
+  arcadeMode.start('reckoning','starfighter');state.arcade.score=19900;state.kills=1;arcadeMode.update();hud();
+  earned&&noRepeat&&newRun&&!state.arcade.promotion&&!missionUI.missionTarget.textContent.includes('Ensign')
+ }finally{window.localStorage=prior;}
+`);
+check('Arcade wave-clear bonus can promote exactly at threshold and final results show current rank', `
+ arcadeMode.start('meridian');state.arcade.score=49500;state.enemies=[];state.horde=null;
+ arcadeMode.update();const promoted=state.arcade.score===50000&&state.arcade.promotion.name==='Lieutenant Junior Grade';
+ state.mode='lost';arcadeMode.defeat();
+ promoted&&ui.message.textContent.includes('Rank achieved: Lieutenant Junior Grade')
+`);

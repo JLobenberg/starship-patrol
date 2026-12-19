@@ -905,8 +905,14 @@ function updateArcadeMenuScore(){
  if(!score)return;
  const theme=document.getElementById('gameMode').value,arcade=['arcade','starfighter'].includes(theme)&&typeof arcadeMode!=='undefined';
  score.hidden=!arcade;
- if(arcade)for(const node of document.querySelectorAll?.('[data-fleet-score]')??[])node.textContent='Best '+arcadeMode.bestScore(ui.difficulty.value,node.dataset.fleetScore,theme).toLocaleString();
- if(arcade)score.textContent=`${theme==='starfighter'?'Star Wars Arcade':'Arcade'} high score · ${arcadeMode.bestScore(ui.difficulty.value,undefined,theme).toLocaleString()}`;
+ if(arcade)for(const node of document.querySelectorAll?.('[data-fleet-score]')??[])node.textContent=arcadeMode.bestLabel(arcadeMode.bestScore(ui.difficulty.value,node.dataset.fleetScore,theme),theme);
+ if(arcade){
+  const best=arcadeMode.bestScore(ui.difficulty.value,undefined,theme);
+  score.textContent=`${theme==='starfighter'?'Star Wars Arcade':'Arcade'} high score · ${best.toLocaleString()}`+(theme==='arcade'?' · '+arcadeMode.rankAt(best).name:'');
+ }
+ const ladder=document.getElementById('arcadeRankLadder'),list=document.getElementById('arcadeRankList');
+ if(ladder)ladder.hidden=theme!=='arcade';
+ if(list&&theme==='arcade')list.textContent=arcadeMode.ranks.map(rank=>rank.name+' · '+(rank.score?rank.score.toLocaleString():'Starting status')).join('\n');
 }
 // The how-to panel follows the selected mode and shows only before a game starts.
 function showHowToPlay(){
@@ -3614,7 +3620,12 @@ function draw(){
  if(state.notice&&state.time<state.notice.until){ctx.save();ctx.font='11px monospace';ctx.textAlign='center';ctx.fillStyle='#b2e8db';ctx.fillText(state.notice.text,W/2,H-53);ctx.restore();}
  if(state.arcade){
   ctx.save();ctx.textAlign='right';ctx.fillStyle='#c0d7dc';ctx.font='bold 13px monospace';
-  ctx.fillText(`SCORE ${state.arcade.score.toLocaleString()}`,W-24,53);
+  const run=state.arcade;
+  ctx.fillText(`SCORE ${run.score.toLocaleString()}`+(run.theme==='arcade'?' / '+arcadeMode.rankAt(run.score).name.toUpperCase():''),W-24,53);
+  if(run.theme==='arcade'&&run.promotion&&state.time<run.promotion.until){
+   ctx.textAlign='center';ctx.font='bold 17px monospace';ctx.fillStyle='#ffd27d';
+   ctx.fillText('PROMOTION / '+run.promotion.name.toUpperCase(),W/2,H-80);
+  }
   ctx.restore();
  }else{
   const mission=missionStatus();ctx.save();ctx.textAlign='right';ctx.fillStyle='#c0d7dc';ctx.font='bold 13px monospace';ctx.fillText(mission.opened===6?'ALL CONVOYS CLEAR / REACH EXTRACTION':`${mission.goal.toUpperCase()} / ${mission.opened}/6 ROUTES OPEN`,W-24,53);ctx.font='11px monospace';ctx.fillStyle='#c7a883';ctx.fillText(`TARGET: ${mission.target.toUpperCase()}`,W-24,73);ctx.restore();

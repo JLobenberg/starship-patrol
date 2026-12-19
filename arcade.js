@@ -10,6 +10,33 @@ const arcadeMode = (() => {
   ['skirmisher','specter','bomber','mortar','gunship']
  ];
  const breakTime = 3;
+ // Promotions are based on a single Arcade run, not accumulated points.
+ // A normal medium-difficulty run needs roughly seven cleared waves for Ensign.
+ const ranks=[
+  {name:'Cadet',score:0},
+  {name:'Ensign',score:20000},
+  {name:'Lieutenant Junior Grade',score:50000},
+  {name:'Lieutenant',score:100000},
+  {name:'Lieutenant Commander',score:200000},
+  {name:'Commander',score:400000},
+  {name:'Captain',score:750000},
+  {name:'Rear Admiral',score:1250000},
+  {name:'Vice Admiral',score:2000000},
+  {name:'Admiral',score:3500000},
+  {name:'Fleet Admiral',score:5000000}
+ ];
+ function rankAt(score){return ranks.findLast(rank=>score>=rank.score)??ranks[0];}
+ function nextRank(score){return ranks.find(rank=>rank.score>score);}
+ function bestLabel(score,theme){return 'Best '+score.toLocaleString()+(theme==='arcade'?' · '+rankAt(score).name:'');}
+ function awardRank(run){
+  if(run.theme!=='arcade')return;
+  const rank=rankAt(run.score);
+  if(rank.score<=(run.rankScore??0))return;
+  run.rankScore=rank.score;
+  run.promotion={name:rank.name,until:state.time+5};
+  // Record earned ranks immediately, even if the player leaves mid-wave.
+  saveBest(run);
+ }
  // Arcade tuning, as shares of the Campaign values. Every ship hits softer, and
  // heavy ships carry much less shield so no single wave is a wall.
  const HIT_DAMAGE=0.7,HEAVY_SHIELDS=0.3,CUBE_HULL=0.6,BORG_RELOAD=1.8;
@@ -360,7 +387,7 @@ const arcadeMode = (() => {
   const info=document.createElement('span');info.className='fleet-info';
   info.textContent=Object.entries(spec.guns).map(([key,[name]])=>key+' · '+name).join('\n');
   const tip=document.createElement('span');tip.textContent=spec.tip??spec.style;
-  const score=document.createElement('b');score.textContent='Best '+bestScore(ui.difficulty.value,id,theme).toLocaleString();
+  const score=document.createElement('b');score.textContent=bestLabel(bestScore(ui.difficulty.value,id,theme),theme);
   score.dataset.fleetScore=id;button.append(info,tip,score);
  }
  let keyHint=key=>key;
@@ -655,6 +682,7 @@ const arcadeMode = (() => {
   const run=state.arcade;
   run.score+=(state.kills-run.countedKills)*(100+20*(run.wave-1));
   run.countedKills=state.kills;
+  awardRank(run);
   if(state.player.hull<=0)return;
   updateAmbush(run);
   updateDistress(run);
@@ -662,6 +690,7 @@ const arcadeMode = (() => {
   if(run.nextWaveAt===null){
    run.cleared++;
    run.score+=500;
+   awardRank(run);
    saveBest(run);
    run.nextWaveAt=state.time+breakTime;
    if(state.horde?.arcade)state.horde.at=Math.max(state.horde.at,run.nextWaveAt+AMBUSH_WARNING_TIME);
@@ -679,15 +708,19 @@ const arcadeMode = (() => {
  function defeat(){
   const run=state.arcade;
   saveBest(run);
-  overlay(run.theme==='starfighter'?'Star Wars Arcade results':'Arcade results','Run complete',`Waves cleared ${run.cleared} · Score ${run.score.toLocaleString()} · Best ${run.best.toLocaleString()}`,'Play again');
+  overlay(run.theme==='starfighter'?'Star Wars Arcade results':'Arcade results','Run complete',`Waves cleared ${run.cleared} · Score ${run.score.toLocaleString()} · ${bestLabel(run.best,run.theme)}`+(run.theme==='arcade'?' · Rank achieved: '+rankAt(run.score).name:''),'Play again');
   hud();
  }
 
  function updateHud(){
   const run=state.arcade;
   missionUI.missionGoal.textContent=`${run.theme==='starfighter'?'Star Wars Arcade':'Arcade'} · Wave ${run.wave}`;
-  missionUI.missionTarget.textContent=`Score ${run.score.toLocaleString()}`;
+  missionUI.missionTarget.textContent=`Score ${run.score.toLocaleString()}`+(run.theme==='arcade'?' · '+rankAt(run.score).name:'');
   missionUI.missionProgress.textContent=`Best ${Math.max(run.best,run.score).toLocaleString()} · ${run.cleared} waves cleared`;
+  if(run.theme==='arcade'){
+   const next=nextRank(run.score);
+   missionUI.missionProgress.textContent+=next?' · Next: '+next.name+' at '+next.score.toLocaleString()+' ('+(next.score-run.score).toLocaleString()+' pts to go)':' · Highest rank achieved';
+  }
   missionUI.commsSpeaker.textContent='FLIGHT CONTROL';
   missionUI.commsMessage.textContent=run.theme==='starfighter'?'Clear the wave to repair hull and deflectors. The Death Star arrives every fifth wave. Watch for 30-ship Imperial ambushes.':'Clear the wave to patch hull and shields. Every fifth wave brings a Borg cube. Watch for 30-ship ambushes.';
   ui.threat.textContent=run.nextWaveAt===null
@@ -702,5 +735,5 @@ const arcadeMode = (() => {
  }
 
  function resolveHeavyBeam(){updateHeavyBeam(state.arcade);}
- return {fleet,shipScale,shoot,tickWeapons,resolveHeavyBeam,paint,menu,start,update,defeat,updateHud,refreshPrompts,setKeyHints,formations,bestScore,arcadeAmbushPlan,distressCountdown};
+ return {fleet,shipScale,shoot,tickWeapons,resolveHeavyBeam,paint,menu,start,update,defeat,updateHud,refreshPrompts,setKeyHints,formations,bestScore,bestLabel,ranks,rankAt,nextRank,arcadeAmbushPlan,distressCountdown};
 })();

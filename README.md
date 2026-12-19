@@ -12,6 +12,23 @@ Arcade uses five independent loadouts. Hold Space for the primary, E for the pho
 | Aurelian | Sweeping Type XII beam (damage throughout the discharge, narrow aim assist) | Heavy twin | F heavy quantum, X piercing lance, Q transphasic with partial shield bypass and a wide blast radius |
 | Colossus | Quad pulses | Four-shot salvo | Q six-photon fan, V sweeping barrage, G shield reinforcement |
 
+### Arcade promotions
+
+Cadet is the starting status. Ranks are earned from a single standard Arcade run, not cumulative points; stored personal-best scores determine the highest rank for each ship and difficulty. Promotions appear immediately during play and are recorded when earned. Starfighter and Battle Arena are unchanged.
+
+| Rank | Score |
+|---|---:|
+| Ensign | 20,000 |
+| Lieutenant Junior Grade | 50,000 |
+| Lieutenant | 100,000 |
+| Lieutenant Commander | 200,000 |
+| Commander | 400,000 |
+| Captain | 750,000 |
+| Rear Admiral | 1,250,000 |
+| Vice Admiral | 2,000,000 |
+| Admiral | 3,500,000 |
+| Fleet Admiral | 5,000,000 |
+
 ## Campaign
 
 The mission now names the civilian convoy you are freeing, its next antagonist, and the number of routes opened. Bajork introduces himself during sector 1; named boss identities and exposed-emitter windows remain visible. Each fourth blockade opens a convoy route and triggers a cosmetic friendly-ship flyby, not an escort mission. Campaign saves before the sector midpoint resume at its entrance. Saves at or after the midpoint resume halfway with the earlier patrols cleared. Older checkpoints still load in Slot 1. Campaign has three independent save slots, each with its own difficulty and sector progress. Save manually from Pause; deleting a slot requires confirmation.
