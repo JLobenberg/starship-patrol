@@ -672,19 +672,35 @@ function paintGate(c,gate,y,time,locked=false){
  }
  c.font='11px monospace';c.textAlign='center';c.fillStyle='#e1c9a9';c.fillText(`SECTOR ${String(gate.sector).padStart(2,'0')} / ARMED BLOCKADE`,400,y-61);if(!gate.boss||locked)c.fillText(locked?'FORCEFIELD ACTIVE / DESTROY DEFENDERS':gate.overdrive?'TURRET OVERDRIVE / FIRE TO BREACH':'FIELD DOWN / TURRETS ONLINE / FIRE TO BREACH',400,y+48);c.restore();
 }
-function paintAmbushWarning(c,countdown,size,time){
- c.save();
+function paintAmbushWarning(c,remaining,size,warningTime=5){
+ // Four individual red pulses, followed by a steady sign until arrival.
+ const elapsed=Math.max(0,warningTime-remaining);
  const reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
- c.globalAlpha=reducedMotion?0.8:0.5+0.42*Math.sin(time*Math.PI*3.2);
- c.strokeStyle='#ff3c46';c.lineWidth=12;
- c.strokeRect(6,6,c.canvas.width-12,c.canvas.height-12);
- c.globalAlpha=1;c.fillStyle='#251015f5';
- const center=c.canvas.width/2,boxWidth=460;
- c.fillRect(center-boxWidth/2,116,boxWidth,55);
- c.strokeStyle='#ff6970';c.lineWidth=1;c.strokeRect(center-boxWidth/2,116,boxWidth,55);
- c.textAlign='center';c.fillStyle='#ffd4d4';c.font='bold 14px monospace';
- c.fillText('WARNING / ENEMY AMBUSH INCOMING',center,138);
- c.font='12px monospace';c.fillText(`${countdown}s / ${size} HOSTILES`,center,158);
+ const bright=reducedMotion||elapsed<4&&elapsed%1<.5;
+ const red=bright?'#ff4149':'#ad252d';
+ const center=c.canvas.width/2,top=112;
+ c.save();
+ c.translate(center,top);
+ // Oversized red and black caution triangle; no full-screen strobe.
+ c.lineJoin='round';
+ c.beginPath();c.moveTo(0,0);c.lineTo(76,132);c.lineTo(-76,132);c.closePath();
+ c.fillStyle='#080609';c.fill();
+ c.strokeStyle='#080609';c.lineWidth=21;c.stroke();
+ c.strokeStyle=red;c.lineWidth=10;
+ c.shadowColor=red;c.shadowBlur=bright&&!reducedMotion?16:0;c.stroke();
+ c.shadowBlur=0;
+ // Exclamation mark, thick enough to read even on a scaled-down canvas.
+ c.fillStyle=red;
+ c.beginPath();c.moveTo(-9,44);c.lineTo(9,44);c.lineTo(5,91);c.lineTo(-5,91);c.closePath();c.fill();
+ c.beginPath();c.arc(0,108,7,0,Math.PI*2);c.fill();
+ // The caption and arrival countdown remain readable between flashes.
+ const width=Math.min(440,c.canvas.width-24);
+ c.fillStyle='#080609ed';c.fillRect(-width/2,149,width,65);
+ c.strokeStyle='#ad252d';c.lineWidth=2;c.strokeRect(-width/2,149,width,65);
+ c.textAlign='center';c.fillStyle='#fff2f2';c.font='bold 22px monospace';
+ c.fillText('ENEMY AMBUSH INCOMING',0,175,width-12);
+ c.fillStyle='#ff9a9e';c.font='bold 14px monospace';
+ c.fillText(`${Math.ceil(Math.max(0,remaining))}s / ${size} HOSTILES`,0,199);
  c.restore();
 }
 function paintPlayerExplosion(c,x,y,age){c.save();c.globalCompositeOperation='screen';const life=Math.max(0,1-age/1.4),radius=20+age*135,g=c.createRadialGradient(x,y,0,x,y,radius);g.addColorStop(0,`rgba(255,244,215,${life*life})`);g.addColorStop(0.15,`rgba(255,172,80,${life*0.65})`);g.addColorStop(0.5,`rgba(183,67,25,${life*0.25})`);g.addColorStop(1,'#0000');c.fillStyle=g;c.fillRect(x-radius,y-radius,radius*2,radius*2);c.globalAlpha=life*0.6;c.strokeStyle='#ffc695';c.lineWidth=2;c.beginPath();c.ellipse(x,y,radius,radius*0.45,0,0,Math.PI*2);c.stroke();c.restore();}

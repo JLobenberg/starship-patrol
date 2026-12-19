@@ -1405,8 +1405,9 @@ function spawn(type,x,sector=Math.max(1,state.next)){
  state.enemies.push({...s,type,sector,hp,damage:s.damage*d.damage*(1+rank*d.damageGrowth)*(heavyCruiser?1.18:1)*(type==='cube'?1.06+borgTier*0.04:type==='sphere'?1.04+borgTier*0.025:1),interval:s.interval*d.interval*0.9*(heavyCruiser?0.8:1)/(1+rank*d.cadenceGrowth),x,base:x,y:-80,hull:hp,shield:maxShield,maxShield,secondaryShield:maxSecondaryShield,maxSecondaryShield,shieldRecharge:enemyRechargeProfile(type),lastShieldHit:state.time,fire:type==='turret'?(x<W/2?2.2:2.8):type==='fighter'?2+Math.abs(x-W/2)*0.008:2,flash:0,impacts:[],arrival:state.time});
 }
 function hasPatrolShips(){return state.enemies.some(e=>e.hull>0&&!e.ambusher);}
-function reinforcementCountdown(){const d=difficultyRules();return !state.respawnsSuppressed&&!miniBossAlive()&&!openingPatrolActive()&&state.hadEnemies&&hasPatrolShips()&&state.reinforcements<d.reinforceLimit?Math.max(0,d.reinforceAfter+state.reinforcements*d.reinforceEvery-(state.time-state.sectorStarted)):null;}
+function reinforcementCountdown(){if(state.arcade)return arcadeMode.distressCountdown();const d=difficultyRules();return !state.respawnsSuppressed&&!miniBossAlive()&&!openingPatrolActive()&&state.hadEnemies&&hasPatrolShips()&&state.reinforcements<d.reinforceLimit?Math.max(0,d.reinforceAfter+state.reinforcements*d.reinforceEvery-(state.time-state.sectorStarted)):null;}
 function reinforce(){
+ if(state.arcade)return; // Arcade independently processes both enemy-event timers.
  if(reinforcementCountdown()!==0||state.enemies.length>=ENEMY_POPULATION_CAP)return;
  const size=difficultyRules().reinforceSize,progress=size*ENEMY_FLEET_GROWTH;
  // Carry fractional growth into the next reinforcement wave.
@@ -3387,7 +3388,7 @@ function draw(){if(state.dogfight){dogfightMode.draw();return;}
   ctx.globalAlpha=0.65+Math.sin(state.time*3)*0.2;ctx.strokeStyle='#b8ead3';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(W/2-17,218);ctx.lineTo(W/2,201);ctx.lineTo(W/2+17,218);ctx.stroke();ctx.restore();
  }
  if(ambush&&typeof paintAmbushWarning==='function')
-  paintAmbushWarning(ctx,Math.max(0,Math.ceil(ambush.at-state.time)),ambushShipsRemaining(ambush),state.time);
+  paintAmbushWarning(ctx,Math.max(0,ambush.at-state.time),ambushShipsRemaining(ambush),AMBUSH_WARNING_TIME);
  if(state.crossfire.some(e=>e.hull>0)){
   ctx.save();ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.fillStyle='#ffbc8d';
   ctx.fillText('CROSSFIRE INCOMING',W/2,101);ctx.restore();

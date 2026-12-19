@@ -1739,7 +1739,7 @@ check('Both Arcade modes repeatedly warn of and deploy exactly 30 diverse ambush
  let ok=true;
  const light=new Set(['fighter','swarm','scout','skirmisher','viper']);
  for(const theme of ['arcade','starfighter']){
-  ui.difficulty.value='medium';arcadeMode.start('reckoning',theme);const h=state.horde;
+  ui.difficulty.value='medium';arcadeMode.start('reckoning',theme);const h=state.horde;state.reinforcements=difficultyRules().reinforceLimit;
   const count=h.groups.flat().length;
   state.time=h.at-5;ok=ok&&count===30&&ambushWarning()===h&&ambushShipsRemaining(h)===30;
   state.enemies=[];
@@ -1753,7 +1753,7 @@ check('Both Arcade modes repeatedly warn of and deploy exactly 30 diverse ambush
  ok
 `);
 check('Ambush population limit queues squadrons, preserves every arrival and cannot prematurely clear a wave', `
- arcadeMode.start('reckoning');const run=state.arcade,h=state.horde;
+ arcadeMode.start('reckoning');const run=state.arcade,h=state.horde;state.reinforcements=difficultyRules().reinforceLimit;
  for(let i=0;i<27;i++)spawn('fighter',200);
  state.time=h.at;arcadeMode.update();const blocked=h.nextGroup===0&&h.waitingForRoom&&state.enemies.length===34;
  state.enemies=[];state.time=h.at;arcadeMode.update();const first=h.nextGroup===1&&state.enemies.length===5&&!h.waitingForRoom;
@@ -1800,3 +1800,46 @@ check('Regular Arcade wave size scales by difficulty in both modes and retains t
  }
  ui.difficulty.value='medium';ok
 `);
+
+check('Arcade distress calls scale by difficulty, overlap the ambush and reset every wave', `
+ let ok=true;
+ for(const theme of ['arcade','starfighter'])for(const [difficulty,size] of [['easy',3],['medium',4],['hard',5],['q',6]]){
+  ui.difficulty.value=difficulty;arcadeMode.start('reckoning',theme);
+  const run=state.arcade,d=difficultyRules(),h=state.horde;
+  h.at=state.sectorStarted+d.reinforceAfter;
+  state.time=h.at-1;arcadeMode.updateHud();
+  ok=ok&&reinforcementCountdown()===1&&ui.threat.textContent.includes('Distress call in 1s')&&ambushWarning()===h;
+  state.time=h.at;arcadeMode.update();
+  ok=ok&&state.reinforcements===1&&state.enemies.filter(e=>e.distressReinforcement).length===size&&
+   state.enemies.filter(e=>e.ambusher).length===5&&state.notice.text.includes('AMBUSH + DISTRESS');
+  reinforce();ok=ok&&state.reinforcements===1&&reinforcementCountdown()===d.reinforceEvery;
+  state.mode='paused';ok=ok&&reinforcementCountdown()===null;state.mode='playing';
+  state.time+=d.reinforceEvery;arcadeMode.update();
+  ok=ok&&state.reinforcements===2&&state.enemies.filter(e=>e.distressReinforcement).length===size*2;
+  state.respawnsSuppressed=true;state.time+=100;ok=ok&&reinforcementCountdown()===null;
+  state.horde=null;state.enemies=[];arcadeMode.update();state.time=run.nextWaveAt;arcadeMode.update();
+  ok=ok&&state.reinforcements===0&&reinforcementCountdown()===difficultyRules().reinforceAfter;
+  state.enemies=[];state.time+=difficultyRules().reinforceAfter;arcadeMode.update();
+  ok=ok&&state.reinforcements===0&&reinforcementCountdown()===null;
+ }
+ ui.difficulty.value='medium';ok
+`);
+
+// Test the actual warning painter without replacing the simplified combat-render stub.
+{
+ const graphics=vm.createContext({document:sandbox.document,Image:class{addEventListener(){}}});
+ vm.runInContext(fs.readFileSync(`${__dirname}/graphics.js`,'utf8'),graphics);
+ try{
+  const samples=[];
+  for(let i=0;i<50;i++){
+   const strokes=[],captions=[];
+   const c=new Proxy({canvas:{width:1280,height:950},stroke(){strokes.push(this.strokeStyle)},fillText(t){captions.push(t)}},{get:(o,k)=>k in o?o[k]:(()=>{})});
+   graphics.paintAmbushWarning(c,5-i/10,30,5);
+   samples.push(strokes.includes('#ff4149'));
+   assert(captions.includes('ENEMY AMBUSH INCOMING'));
+  }
+  assert.equal(samples.filter((on,i)=>on&&!samples[i-1]).length,4);
+  assert.equal(samples.at(-1),false);
+  console.log('PASS Shared caution triangle flashes exactly four times and keeps the caption visible');
+ }catch(e){console.error('FAIL Shared caution triangle: '+e.message);process.exitCode=1;}
+}

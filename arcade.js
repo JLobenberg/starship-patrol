@@ -399,6 +399,7 @@ const arcadeMode = (() => {
   run.nextWaveAt=null;
   state.next=Math.min(run.wave,encounters.length);
   state.respawnsSuppressed=false;
+  state.sectorStarted=state.time;state.reinforcements=0;
   state.repairDrops=0;
   state.attackBudget=1;
   state.crossfire=[];
@@ -519,6 +520,33 @@ const arcadeMode = (() => {
   if(h.nextGroup<h.groups.length){h.at=state.time+1.15;return;}
   state.horde=arcadeAmbushPlan(h.number+1);
  }
+ // Distress calls are separate from the recurring 30-ship ambush timer.
+ function distressCountdown(){
+  const run=state.arcade,d=difficultyRules();
+  if(!run||state.mode!=='playing'||state.player.hull<=0||run.nextWaveAt!==null||state.respawnsSuppressed||
+    state.reinforcements>=d.reinforceLimit||!state.enemies.some(e=>e.hull>0))return null;
+  return Math.max(0,d.reinforceAfter+state.reinforcements*d.reinforceEvery-(state.time-state.sectorStarted));
+ }
+ function updateDistress(run){
+  if(distressCountdown()!==0)return;
+  const d=difficultyRules(),imperial=run.theme==='starfighter';
+  const size=Math.min(12,d.reinforceSize+({easy:0,medium:1,hard:2,q:3})[state.difficulty]+Math.min(4,Math.floor((run.wave-1)/5)));
+  // Separate reserve capacity allows simultaneous ambush and distress arrivals.
+  const limit=Math.max(34,waveRoster(run).total+12)+8;
+  const count=Math.min(size,limit-state.enemies.length);
+  if(count<=0)return;
+  const roster=['fighter','swarm','scout','raider','skirmisher','lancer','fighter','gunship'];
+  for(let i=0;i<count;i++){
+   const type=roster[(i+state.reinforcements)%roster.length];
+   spawn(type,W*(.12+.76*(i+.5)/count),state.next);
+   const e=state.enemies.at(-1);soften(e,1);if(imperial)outfitImperial(e,run);
+   e.hp*=.8;e.hull=e.hp;e.maxShield*=.8;e.shield=e.maxShield;e.maxSecondaryShield*=.8;e.secondaryShield=e.maxSecondaryShield;e.damage*=.85;
+   e.distressReinforcement=true;e.arrival=state.time+i*.22;
+  }
+  state.reinforcements++;
+  const simultaneous=state.notice?.text?.includes('AMBUSH')&&state.notice.until>state.time;
+  state.notice={text:simultaneous?'AMBUSH + DISTRESS REINFORCEMENTS / HOSTILES INBOUND':`DISTRESS CALL ANSWERED / ${count} REINFORCEMENTS INBOUND`,until:state.time+4};
+ }
  function menu(theme='arcade'){
   dialoguePlayer?.stop();
   enableAudio();
@@ -560,6 +588,7 @@ const arcadeMode = (() => {
   run.countedKills=state.kills;
   if(state.player.hull<=0)return;
   updateAmbush(run);
+  updateDistress(run);
   if(state.enemies.length||state.horde?.nextGroup>0)return;
   if(run.nextWaveAt===null){
    run.cleared++;
@@ -595,11 +624,13 @@ const arcadeMode = (() => {
   ui.threat.textContent=run.nextWaveAt===null
    ?`${difficultyRules().name} · ${state.enemies.length} hostiles remaining`
    :`Next wave in ${Math.max(0,Math.ceil(run.nextWaveAt-state.time))}s`;
+  const countdown=distressCountdown();
+  if(countdown!==null)ui.threat.textContent+=` / Distress call in ${Math.ceil(countdown)}s`;
   const h=state.horde;
   if(h?.arcade&&run.nextWaveAt===null)ui.threat.textContent+=h.nextGroup>0?` / AMBUSH: ${ambushShipsRemaining(h)} inbound`:h.waitingForRoom?' / Ambush queued':` / Ambush in ${Math.ceil(Math.max(0,h.at-state.time))}s`;
   const spec=themeFleet(run.theme)[run.ship];ui.build.textContent=spec.role+' · '+(spec.tip??spec.style);
   meters(run);
  }
 
- return {fleet,shipScale,shoot,tickWeapons,paint,menu,start,update,defeat,updateHud,formations,bestScore,arcadeAmbushPlan};
+ return {fleet,shipScale,shoot,tickWeapons,paint,menu,start,update,defeat,updateHud,formations,bestScore,arcadeAmbushPlan,distressCountdown};
 })();
