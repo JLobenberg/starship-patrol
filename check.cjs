@@ -1709,3 +1709,22 @@ check('Y-wing ion cannon has 18 charges and faster cooling while Meridian rechar
  arcadeMode.shoot('Space');const old=original.arrayAmmo===5&&original.arrayNext===1.5;
  first&&quick&&sustained&&cooled&&old
 `);
+check('Imperial Arcade begins with more than twice the ships, grows to 52, and leaves Trek fleets unchanged', `
+ arcadeMode.start('reckoning','starfighter');const r=state.arcade;
+ const first=state.enemies.length===30&&state.enemies.filter(e=>!e.paper).length===10;
+ let largest=state.enemies.length,limited=true,bossWave=false;
+ for(let i=1;i<20;i++){state.enemies=[];arcadeMode.update();state.time=r.nextWaveAt;arcadeMode.update();largest=Math.max(largest,state.enemies.length);limited=limited&&state.enemies.length<=52;if(r.wave===5)bossWave=state.enemies.length===42;}
+ arcadeMode.start('reckoning');
+ first&&limited&&bossWave&&largest===52&&state.enemies.length===14&&state.enemies.filter(e=>!e.paper).length===5
+`);
+check('Death Star has a dramatically larger hull, layered shields, armor and weapons than the original Borg boss', `
+ ui.difficulty.value='medium';
+ const advance=theme=>{arcadeMode.start('reckoning',theme);const run=state.arcade;for(let i=1;i<5;i++){state.enemies=[];arcadeMode.update();state.time=run.nextWaveAt;arcadeMode.update();}return state.enemies.find(e=>e.type==='cube');};
+ const cube=advance('arcade'),station=advance('starfighter');
+ const stats=station.imperialDeathStar&&station.spriteLength===350&&station.r>cube.r&&station.hp>=cube.hp*3.39&&station.maxShield>=cube.maxShield*2.79&&station.maxSecondaryShield>=cube.maxSecondaryShield*2.29&&station.armor===.32&&station.damage>=cube.damage*1.49&&station.interval<cube.interval;
+ station.y=210;station.arrival=state.time;station.fire=99;state.shots=[];state.beams=[];enemyVolley(station);
+ const superlaser=state.beams.length===3&&state.beams.every(b=>b.owner===station&&b.originY>90)&&state.shots.length===4;
+ station.secondaryCharge={remaining:0,pulsesLeft:5,aimX:state.player.x,aimY:PY};updateSecondaryBattery(station,0);
+ const battery=state.shots.some(s=>s.source==='imperialBattery'&&s.damage>4)&&station.secondaryCharge.pulsesLeft===4;
+ stats&&superlaser&&battery
+`);

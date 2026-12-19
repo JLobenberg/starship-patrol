@@ -36,7 +36,7 @@ function difficultyRules(){
  return cached[act]={...base,...knobs,attackRate:{easy:1.4,medium:2.2,hard:early?2.65:3,q:early?3.15:3.5}[state.difficulty],beamCharge:{easy:1.6,medium:1.3,hard:1.1,q:0.9}[state.difficulty],reinforceAfter:early?{easy:35,medium:32,hard:32,q:28}[state.difficulty]:mid?{easy:35,medium:28,hard:26,q:22}[state.difficulty]:base.reinforceAfter,reinforceEvery:early?{easy:30,medium:25,hard:24,q:20}[state.difficulty]:mid?{easy:30,medium:22,hard:20,q:16}[state.difficulty]:base.reinforceEvery,reinforceSize:early?3:mid?4:5};
 }
 function enemyShotRoom(count=1){
- let remaining=difficultyRules().projectileCap-count;
+ let remaining=Math.floor(difficultyRules().projectileCap*(state.arcade?.theme==='starfighter'?1.3:1))-count;
  for(const shot of state.shots)if(shot.side==='enemy'&&shot.life>0&&--remaining<0)return false;
  return remaining>=0;
 }
@@ -1963,8 +1963,9 @@ function updateChargedVolley(enemy,dt){
 }
 const SECONDARY_BATTERIES={gunship:{interval:0.6,windup:0.25,initialDelay:0.9,speed:255},cruiser:{interval:1.7,windup:0.65,speed:260}};
 const ARCADE_CUBE_BATTERY={interval:3.2,windup:0.45,initialDelay:1.6,speed:300,spacing:0.13,pulsePorts:[-36,0,36],damageScale:0.2,maxDamage:4,source:'borgBattery'};
+const DEATH_STAR_BATTERY={interval:2.3,windup:.55,initialDelay:1.2,speed:320,spacing:.13,pulsePorts:[-90,-45,0,45,90],damageScale:.30,maxDamage:10,source:'imperialBattery'};
 function updateSecondaryBattery(enemy,dt){
- const battery=state.arcade&&enemy.type==='cube'?ARCADE_CUBE_BATTERY:SECONDARY_BATTERIES[enemy.type];
+ const battery=enemy.imperialDeathStar?DEATH_STAR_BATTERY:state.arcade&&enemy.type==='cube'?ARCADE_CUBE_BATTERY:SECONDARY_BATTERIES[enemy.type];
  if(!battery)return;
  const shotsPerPulse=battery.pulsePorts?1:2;
  if(enemy.hull<=0){enemy.secondaryCharge=null;return;}
@@ -1977,7 +1978,7 @@ function updateSecondaryBattery(enemy,dt){
   const damage=Math.min(battery.maxDamage??7,enemy.damage*(battery.damageScale??0.35));
   const ports=battery.pulsePorts?[battery.pulsePorts[battery.pulsePorts.length-charge.pulsesLeft]]:[-24,24];
   for(const dx of ports){
-   const x=enemy.x+dx*(enemy.imperialDestroyer?1.7:1),y=enemy.y+(enemy.imperialDestroyer?-10:18),angle=Math.atan2(charge.aimY-y,charge.aimX-x);
+   const x=enemy.x+dx*(enemy.imperialDestroyer?1.7:1),y=enemy.y+(enemy.imperialDeathStar?enemy.r*.60:enemy.imperialDestroyer?-10:18),angle=Math.atan2(charge.aimY-y,charge.aimX-x);
    state.shots.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,r:4,damage,side:'enemy',kind:'disruptor',source:battery.source??'lightBattery',life:5});
   }
   if(--charge.pulsesLeft>0){charge.remaining=battery.spacing;return;}
@@ -2041,7 +2042,7 @@ function enemyVolley(e,aim){
  }
  const aimX=aim?.x??state.player.x,aimY=aim?.y??PY,source=aim?.source;
  const aimOriginY=e.y+(source==='crossfire'?20:0);
- const ports=e.type==='cube'?(e.sector>=12?[-72,-38,38,72]:[-55,55]):[];
+ const ports=e.imperialDeathStar?[-105,-52,52,105]:e.type==='cube'?(e.sector>=12?[-72,-38,38,72]:[-55,55]):[];
  const offsets=e.type==='dreadnought'?[-0.18,0,0.18]:
   e.type==='cruiser'?(source==='crossfire'?[-0.23,0,0.23]:[-0.4,-0.2,0,0.2,0.4]):
   e.type==='raider'?(source==='crossfire'?[-0.055,0.055]:[-0.11,0,0.11]):
@@ -2053,8 +2054,8 @@ function enemyVolley(e,aim){
   const chargingOwners=new Set(state.beams.filter(b=>b.owner.hull>0).map(b=>b.owner));if(!chargingOwners.has(e)&&chargingOwners.size>=(aggressiveMode()?2:1))return;
   const lead=state.difficulty==='q'?0.55:state.difficulty==='easy'?0.25:state.difficulty==='hard'?0.45:0.35;
   const aim=Math.max(120,Math.min(W-120,state.player.x+(state.player.vx||0)*lead));
-  for(let i=0;i<3;i++){const fan=(i-1)*95,offset=(i-1)*(e.type==='cube'?40:6);state.beams.push({x:e.x+offset,y:e.y+20,offset,fan,aimX:aim+fan,aimY:PY,age:0,charge:difficultyRules().beamCharge+(e.type==='cube'?0.35:0)+i*0.18,damage:e.damage,fired:false,owner:e});}
-  if(e.type==='cube'){for(const dx of ports){const x=e.x+dx,y=e.y+90,a=Math.atan2(PY-y,state.player.x-x),speed=85*difficultyRules().projectile;state.shots.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r:10,damage:e.damage*0.65,side:'enemy',kind:'borgPlasma',launcher:e.type,life:10});}tone('borgPlasma');}
+  for(let i=0;i<3;i++){const fan=(i-1)*(e.imperialDeathStar?125:95),offset=(i-1)*(e.imperialDeathStar?70:e.type==='cube'?40:6),originY=e.imperialDeathStar?e.r*.68:20;state.beams.push({x:e.x+offset,y:e.y+originY,offset,originY,fan,aimX:aim+fan,aimY:PY,age:0,charge:difficultyRules().beamCharge+(e.imperialDeathStar?.65:e.type==='cube'?.35:0)+i*.18,damage:e.damage,fired:false,owner:e});}
+  if(e.type==='cube'){for(const dx of ports){const x=e.x+dx,y=e.y+(e.imperialDeathStar?e.r*.78:90),a=Math.atan2(PY-y,state.player.x-x),speed=(e.imperialDeathStar?125:85)*difficultyRules().projectile;state.shots.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r:10,damage:e.damage*0.65,side:'enemy',kind:'borgPlasma',launcher:e.type,life:10});}tone('borgPlasma');}
   tone('enemyCharge');return;
  }
  if(e.type==='bomber'){const a=Math.atan2(aimY-aimOriginY,aimX-e.x),speed=120*difficultyRules().projectile;for(const offset of offsets)state.shots.push({x:e.x,y:e.y+20,vx:Math.cos(a+offset)*speed,vy:Math.sin(a+offset)*speed,r:9,damage:e.damage*(offset===0?1:0.65),side:'enemy',kind:'plasma',life:7,source,launcher:e.type});tone('enemyPlasma');return true;}
@@ -2818,7 +2819,7 @@ function update(dt,syncHud=true){
   // Keep the supply schedule moving even when an opening pickup is skipped.
   state.supply+=2300;
  }
- state.attackBudget=Math.min(2,(state.attackBudget??1)+dt*difficultyRules().attackRate);
+ state.attackBudget=Math.min(state.arcade?.theme==='starfighter'?3:2,(state.attackBudget??1)+dt*difficultyRules().attackRate*(state.arcade?.theme==='starfighter'?1.30:1));
  for(const e of state.enemies){
   if(e.hull<=0||state.time<e.arrival)continue;
   if(state.arcade?.held===e){ /* Position locked. Weapons and shields still update below. */ }
@@ -2832,7 +2833,7 @@ function update(dt,syncHud=true){
   }else if(e.type==='gunship'||e.type==='corvette'){
    movePatrolShip(e,dt);
   }else{
-   const guardLine=state.gate?gateY()+e.r+55:-Infinity,cruiseY=e.type==='cube'?150:e.type==='swarm'||e.type==='sphere'?155+(Math.floor(e.base)%4)*40:230;
+   const guardLine=state.gate?gateY()+e.r+55:-Infinity,cruiseY=e.imperialDeathStar?e.r+42:e.type==='cube'?150:e.type==='swarm'||e.type==='sphere'?155+(Math.floor(e.base)%4)*40:230;
    const wander=e.type==='bajork'||Object.hasOwn(MINIBOSSES,e.type)?{x:0,y:0}:roam(e),lineY=cruiseY+wander.y;
    // Final defenders stay on the player's side of the anchored forcefield.
    e.y=Math.max(guardLine,Math.min(Math.max(lineY,guardLine),e.y+(e.speed+(forward?45:0))*dt+(state.gate?advance:0)));
@@ -2889,7 +2890,7 @@ function update(dt,syncHud=true){
   if(s.side==='enemy'){if(splitMortar(s))continue;if(projectileOverlaps(s,p.x,PY,30+s.r)){damage(p,Math.min(s.damage,difficultyRules().maxHit),s.x,s.y,s.shieldPressure?'shieldBreaker':undefined);s.life=0;burst(s.x,s.y,p.shield>0?'#79dfff':'#ffb067',6);}else hitWayfarer(s);}else{for(const e of state.enemies){if(state.time>=e.arrival&&e.hull>0&&!s.struck?.includes(e)&&projectileOverlaps(s,e.x,e.y,e.r+s.r)){damage(e,s.damage,s.x,s.y,s.kind,false,s.cubeDamage);if(s.kind==='torpedo')detonateTorpedo(s,e);if(!s.pierce)s.life=0;burst(s.x,s.y,typeof weaponVisual==='function'?weaponVisual(s).color:s.quantum?'#9cddff':s.kind==='torpedo'?'#ff664b':'#ff9b42',s.kind==='torpedo'?25:5);if(s.pierce){s.struck.push(e);continue;}break;}}}}
  for(const beam of state.beams){beam.age+=dt;if(beam.owner.hull<=0&&!beam.fired){beam.age=99;continue;}
   const lock=state.difficulty==='q'?0.35:state.difficulty==='easy'?0.55:state.difficulty==='hard'?0.4:0.45;
-  if(!beam.fired&&beam.age<beam.charge-lock){const lead=state.difficulty==='q'?0.55:state.difficulty==='easy'?0.25:state.difficulty==='hard'?0.45:0.35,target=Math.max(120,Math.min(W-120,p.x+(p.vx||0)*lead))+(beam.fan||0);beam.aimX+=(target-beam.aimX)*(1-Math.exp(-dt*(aggressiveMode()?5:3)));beam.aimY=PY;beam.x=beam.owner.x+(beam.offset||0);beam.y=beam.owner.y+20;}
+  if(!beam.fired&&beam.age<beam.charge-lock){const lead=state.difficulty==='q'?0.55:state.difficulty==='easy'?0.25:state.difficulty==='hard'?0.45:0.35,target=Math.max(120,Math.min(W-120,p.x+(p.vx||0)*lead))+(beam.fan||0);beam.aimX+=(target-beam.aimX)*(1-Math.exp(-dt*(aggressiveMode()?5:3)));beam.aimY=PY;beam.x=beam.owner.x+(beam.offset||0);beam.y=beam.owner.y+(beam.originY??20);}
   if(!beam.fired&&beam.age>=beam.charge){
    beam.fired=true;
    // Start the reload after the last beam and give the bridge a brief reprieve.
@@ -2905,7 +2906,7 @@ function update(dt,syncHud=true){
     markWayfarerBarrierHit(beam.blockedX);
    }else{
     const hitX=beam.x+slope*(PY-beam.y);
-    if((!state.gate||beam.y>=gateY())&&Math.abs(p.x-hitX)<35)damage(p,Math.min(beam.damage,difficultyRules().maxHit),beam.x,beam.y);
+    if((!state.gate||beam.y>=gateY())&&Math.abs(p.x-hitX)<(beam.owner.imperialDeathStar?45:35))damage(p,Math.min(beam.damage,difficultyRules().maxHit*(beam.owner.imperialDeathStar?1.35:1)),beam.x,beam.y);
    }
   }
  }
@@ -3188,10 +3189,10 @@ function paintArcadeShip(c,id,x,y,size){
 function ship(x,y,type,shield,flash=0,impacts=[],radius,spriteLength){ctx.save();ctx.translate(x,y);
  const arcadeShip=type==='player'&&state.arcade?.ship;
  if(state.arcade?.theme==='starfighter'){
-  const length=arcadeShip?starfighterMode.size(arcadeShip):type==='cube'?220:spriteLength|| (radius?radius*2:(ELITE_SHIPS[type]??VETERAN_SHIPS[type])?.r*2||({fighter:29,swarm:40,scout:65,raider:93,cruiser:145,corvette:96,gunship:90,sphere:60}[type]??75));
+  const length=arcadeShip?starfighterMode.size(arcadeShip):spriteLength||(type==='cube'?220: (radius?radius*2:(ELITE_SHIPS[type]??VETERAN_SHIPS[type])?.r*2||({fighter:29,swarm:40,scout:65,raider:93,cruiser:145,corvette:96,gunship:90,sphere:60}[type]??75)));
   starfighterMode.paint(ctx,arcadeShip||type,0,0,length,!arcadeShip);
   if(arcadeShip&&typeof paintShieldPhase==='function'){ctx.scale(length/120,length/120);paintShieldPhase(ctx,impacts,shield);}
-  else if(spriteLength&&typeof paintShield==='function'){ctx.save();ctx.scale(.68,.92);paintShield(ctx,spriteLength*.53,shield,impacts,state.time);ctx.restore();}
+  else if(spriteLength&&typeof paintShield==='function'){ctx.save();ctx.scale(type==='cube'?1:.68,type==='cube'?.87:.92);paintShield(ctx,spriteLength*.53,shield,impacts,state.time);ctx.restore();}
   else shieldEffect(type,shield,flash,impacts);
   ctx.restore();return;
  }
@@ -3341,9 +3342,9 @@ function draw(){if(state.dogfight){dogfightMode.draw();return;}
    ctx.restore();
   }
   if(e.shieldRecharging&&typeof paintEnemyRecharge==='function')paintEnemyRecharge(ctx,e,state.time);
-  if(e.secondaryShield>0&&typeof paintSecondaryShield==='function'){ctx.save();ctx.translate(e.x,e.y);if(e.imperialDestroyer)ctx.scale(.7,1);paintSecondaryShield(ctx,e.imperialDestroyer?e.spriteLength*.56:e.r+7,e.secondaryShield/e.maxSecondaryShield,e.impacts);ctx.restore();}
+  if(e.secondaryShield>0&&typeof paintSecondaryShield==='function'){ctx.save();ctx.translate(e.x,e.y);if(e.imperialDestroyer)ctx.scale(.7,1);paintSecondaryShield(ctx,e.spriteLength?e.spriteLength*.56:e.r+7,e.secondaryShield/e.maxSecondaryShield,e.impacts);ctx.restore();}
   const secondary=e.maxSecondaryShield>0?e.secondaryShield/e.maxSecondaryShield:null;
-  paintShipMeters(e.x,e.y-(e.spriteLength?e.spriteLength/2:e.r)-20,e.type==='bajork'?140:e.type==='fighter'?30:50,e.hull/e.hp,shield,secondary);
+  paintShipMeters(e.x,e.y-(e.spriteLength?e.spriteLength/2:e.r)-20,e.imperialDeathStar?200:e.imperialDestroyer?105:e.type==='bajork'?140:e.type==='fighter'?30:50,e.hull/e.hp,shield,secondary);
   if(e.type==='bajork'&&e.volleyCharge&&typeof paintCommanderCharge==='function')paintCommanderCharge(ctx,e);
   if(e.name){
    ctx.save();ctx.textAlign='center';ctx.font='bold 11px monospace';

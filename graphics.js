@@ -713,7 +713,7 @@ function paintTargetPhaser(c,trace){
 }
 function paintBeam(c,beam,playerY){
 
- const power=weaponVisual({...beam,side:'enemy'}),color=power.color;
+ const power=weaponVisual({...beam,side:'enemy'}),color=beam.owner?.imperialDeathStar?'#63ff8d':power.color;
  c.save();const dx=beam.aimX-beam.x,dy=(beam.aimY??playerY)-beam.y,length=Math.hypot(dx,dy)||1,endX=beam.blockedX??(beam.x+dx/length*1300),endY=beam.blockedY??(beam.y+dy/length*1300);
  if(!beam.fired){
   const progress=Math.min(1,beam.age/beam.charge);
@@ -722,9 +722,9 @@ function paintBeam(c,beam,playerY){
   c.beginPath();c.moveTo(beam.x,beam.y);c.lineTo(endX,endY);c.stroke();
   c.restore();return;
  }
- c.globalCompositeOperation='screen';c.strokeStyle=color;c.lineWidth=4*power.scale;c.shadowColor=color;c.shadowBlur=16;
+ c.globalCompositeOperation='screen';c.strokeStyle=color;c.lineWidth=(beam.owner?.imperialDeathStar?16:4)*power.scale;c.shadowColor=color;c.shadowBlur=beam.owner?.imperialDeathStar?28:16;
  c.beginPath();c.moveTo(beam.x,beam.y);c.lineTo(endX,endY);c.stroke();
- c.lineWidth=power.coreWidth;c.strokeStyle='#fff1ff';c.stroke();c.restore();
+ c.lineWidth=beam.owner?.imperialDeathStar?5*power.scale:power.coreWidth;c.strokeStyle='#fff1ff';c.stroke();c.restore();
 }
 function paintParticle(c,p){
  c.save();c.globalCompositeOperation='screen';c.globalAlpha=Math.min(0.85,p.life*1.6);c.strokeStyle=p.color;c.lineWidth=0.7;

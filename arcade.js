@@ -15,7 +15,7 @@ const arcadeMode = (() => {
  const HIT_DAMAGE=0.7,HEAVY_SHIELDS=0.3,CUBE_HULL=0.6,BORG_RELOAD=1.8;
  const BORG_WAVE_INTERVAL=5,BORG_SHIELD_GROWTH=0.2,FIRST_CUBE_HULL_BOOST=1.2;
  // Paper ships fill out each wave: one bolt destroys them and few shoot back.
- const PAPER_HULL=8,SHIP_LIMIT=22;
+ const PAPER_HULL=8,SHIP_LIMIT=22,IMPERIAL_SHIP_LIMIT=52;
 
  // Offsets are in playfield pixels at the rendered Arcade scale. The mirrored
  // Reckoning has its own 144px bitmap; the composites use a 110px baseline.
@@ -391,21 +391,34 @@ const arcadeMode = (() => {
   const borg=run.wave%BORG_WAVE_INTERVAL===0;
   const borgShieldScale=borg?1+(run.wave/BORG_WAVE_INTERVAL-1)*BORG_SHIELD_GROWTH:1;
   const formation=formations[(run.wave-1)%formations.length];
-  const count=Math.min(11,5+Math.floor((run.wave-1)/2));
-  const opening=Math.min(5,count),center=Math.floor(opening/2);
+  const imperial=run.theme==='starfighter';
+  const count=imperial?Math.min(20,10+Math.floor((run.wave-1)/2)):Math.min(11,5+Math.floor((run.wave-1)/2));
+  const opening=Math.min(imperial?6:5,count),center=Math.floor(opening/2);
   for(let slot=0;slot<count;slot++){
-   const rank=slot<opening?opening:count-opening;
-   const lane=slot<opening?slot:slot-opening;
-   const x=W*(0.13+0.74*(lane+0.5)/rank);
+   const rankStart=imperial?Math.floor(slot/opening)*opening:slot<opening?0:opening;
+   const rank=imperial?Math.min(opening,count-rankStart):slot<opening?opening:count-opening;
+   const lane=slot-rankStart;
+   let x=W*(0.13+0.74*(lane+0.5)/rank);
+   if(imperial&&borg&&slot<opening){
+    x=slot===center?W/2:slot<center?W*(.10+.15*(slot+.5)/center):W*(.75+.15*(slot-center-.5)/Math.max(1,opening-center-1));
+   }
    let type=formation[slot%formation.length];
    if(borg)type=slot===center?'cube':slot%2===0?'sphere':type;
    spawn(type,x,state.next);
    const enemy=state.enemies.at(-1);
-   enemy.arrival=state.time+(slot<opening?slot*0.14:2.4+(slot-opening)*0.75);
+   enemy.arrival=state.time+(imperial?Math.floor(slot/opening)*2.0+lane*.16:slot<opening?slot*.14:2.4+(slot-opening)*.75);
    soften(enemy,borgShieldScale);
-   if(run.theme==='starfighter'){
+   if(imperial){
     enemy.name=enemy.type==='cube'?'DEATH STAR':undefined;
-    if(starfighterMode.isDestroyer(enemy.type)){
+    if(enemy.type==='cube'){
+     const tier=Math.floor(run.wave/BORG_WAVE_INTERVAL)-1;
+     enemy.imperialDeathStar=true;enemy.spriteLength=Math.min(400,350+tier*8);enemy.r=Math.round(enemy.spriteLength*.46);
+     enemy.hp*=3.4*(1+tier*.15);enemy.hull=enemy.hp;
+     enemy.maxShield*=2.8*(1+tier*.10);enemy.shield=enemy.maxShield;
+     enemy.maxSecondaryShield*=2.3*(1+tier*.10);enemy.secondaryShield=enemy.maxSecondaryShield;
+     enemy.armor=Math.min(.45,.32+tier*.025);enemy.damage*=1.5;enemy.interval*=.75;
+     enemy.shieldRecharge={...enemy.shieldRecharge,cap:(enemy.shieldRecharge?.cap??2.5)*2};
+    }else if(starfighterMode.isDestroyer(enemy.type)){
      enemy.imperialDestroyer=true;enemy.spriteLength=Math.min(254,Math.max(210,enemy.r*4.4));
      enemy.r=Math.round(enemy.spriteLength*.36);
      enemy.name='STAR DESTROYER';enemy.hp*=1.35;enemy.hull=enemy.hp;
@@ -417,7 +430,7 @@ const arcadeMode = (() => {
    if(enemy.type==='cube'&&run.wave===BORG_WAVE_INTERVAL)enemy.hull=enemy.hp*=FIRST_CUBE_HULL_BOOST;
   }
   // Borg assaults bring a thinner swarm.
-  launchSwarm(run,Math.min(SHIP_LIMIT-count,borg?6:8+run.wave));
+  launchSwarm(run,imperial?Math.min(IMPERIAL_SHIP_LIMIT-count,(borg?20:18)+run.wave*2):Math.min(SHIP_LIMIT-count,borg?6:8+run.wave));
   state.notice={text:borg?`WAVE ${run.wave} / ${run.theme==='starfighter'?'IMPERIAL SIEGE':'BORG ASSAULT'}`:`WAVE ${run.wave}`,until:state.time+2.5};
  }
 
@@ -435,13 +448,14 @@ const arcadeMode = (() => {
 
  // Paper ships arrive in groups of four through the fight.
  function launchSwarm(run,total){
+  const imperial=run.theme==='starfighter',groupSize=imperial?6:4;
   for(let i=0;i<total;i++){
-   const group=Math.floor(i/4),x=W*(0.14+0.72*((i%4+0.5*(group%2))/4));
+   const group=Math.floor(i/groupSize),x=W*(0.14+0.72*((i%groupSize+0.5*(group%2))/groupSize));
    spawn(group%3===2?'swarm':'fighter',x,state.next);
    const enemy=state.enemies.at(-1);
    Object.assign(enemy,{paper:true,hp:PAPER_HULL,hull:PAPER_HULL,shield:0,maxShield:1,secondaryShield:0,maxSecondaryShield:0,
-    damage:Math.min(enemy.damage,4),interval:7,fire:i%4===0?3+group:Infinity});
-   enemy.arrival=state.time+0.8+group*2.2+(i%4)*0.12;
+    damage:Math.min(enemy.damage,4),interval:7,fire:i%(imperial?3:4)===0?3+group:Infinity});
+   enemy.arrival=state.time+.8+group*(imperial?1.45:2.2)+(i%groupSize)*.12;
   }
  }
 
