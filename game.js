@@ -3164,6 +3164,7 @@ function update(dt,syncHud=true){
 const gameModeSelector=document.getElementById('gameMode');
 ui.difficulty.addEventListener?.('change',updateArcadeMenuScore);
 gameModeSelector.onchange=()=>{
+ if(ui.gameShell.dataset)ui.gameShell.dataset.menuTheme=gameModeSelector.value||'campaign';
  const arcade=['arcade','starfighter'].includes(gameModeSelector.value),dogfight=gameModeSelector.value==='dogfight';
  if(typeof dogfightMode!=='undefined')dogfightMode.closePicker();
  showHowToPlay();

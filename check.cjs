@@ -2108,3 +2108,14 @@ check('Shared Starship Patrol menu title leaves campaign briefing exclusive to c
  state.mode='story';overlay('Engineering','Systems restored','Testing','Continue');valid=valid&&!ui.label.hidden&&ui.title.textContent==='Systems restored';
  gameModeSelector.value=saved;state=fresh();gameModeSelector.onchange();valid
 `);
+
+check('Starfighter menu theme follows the game selection and remains separate from gameplay mode', `
+ const prior=ui.gameShell.dataset,mode=gameModeSelector.value;
+ ui.gameShell.dataset={};state=fresh();
+ gameModeSelector.value='starfighter';gameModeSelector.onchange();syncScreen();
+ const imperial=ui.gameShell.dataset.menuTheme==='starfighter'&&ui.gameShell.dataset.screen==='menu';
+ state.mode='playing';syncScreen();const game=ui.gameShell.dataset.screen==='game';
+ state.mode='briefing';gameModeSelector.value='campaign';gameModeSelector.onchange();syncScreen();
+ const federation=ui.gameShell.dataset.menuTheme==='campaign'&&ui.gameShell.dataset.screen==='menu';
+ ui.gameShell.dataset=prior;gameModeSelector.value=mode;gameModeSelector.onchange();imperial&&game&&federation
+`);
