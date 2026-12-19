@@ -1963,3 +1963,35 @@ check('Three campaign slots keep independent difficulty and sector progress, pre
   menu&&newHard&&savedSecond&&newQ&&savedThird&&label&&resumed&&canceled&&deleted&&hidden&&oldResumed&&storage.get(SAVE_KEY)===legacy&&storage.get(saveSlotKey(2))===second
  }finally{window.localStorage=prior;window.confirm=oldConfirm;activeSaveSlot=1;document.getElementById('gameMode').value='campaign';}
 `);
+
+check('Graphics quality changes only backing resolution, preserves logical battlefield and persists the setting', `
+ const prior=window.localStorage,storage=new Map(),oldW=W,oldQuality=graphicsQuality;
+ try{
+  window.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
+  setGraphicsQuality('low');setBattlefieldWidth(1500);arcadeMode.start('aurelian');
+  const x=state.player.x,enemy=state.enemies[0],oldX=enemy.x,oldR=enemy.r;
+  const low=canvas.width===1500&&canvas.height===950;
+  setGraphicsQuality('high');
+  const high=canvas.width===2250&&canvas.height===1425&&canvas.logicalWidth===1500&&canvas.logicalHeight===950&&W===1500&&state.player.x===x&&enemy.x===oldX&&enemy.r===oldR&&storage.get(GRAPHICS_QUALITY_KEY)==='high';
+  draw();
+  setGraphicsQuality('medium');
+  low&&high&&canvas.width===1500&&canvas.height===950&&state.enemies[0]===enemy
+ }finally{setGraphicsQuality(oldQuality);setBattlefieldWidth(oldW);window.localStorage=prior;}
+`);
+
+{
+ const calls=[];
+ function imageContext(){return new Proxy({drawImage(...args){calls.push(args)},createLinearGradient(){return {addColorStop(){}}},createRadialGradient(){return {addColorStop(){}}}},{get:(o,k)=>k in o?o[k]:(()=>{})});}
+ const graphics=vm.createContext({graphicsQuality:'medium',document:{getElementById:()=>({getContext:imageContext}),createElement:()=>({getContext:imageContext})},Image:class{addEventListener(){}}});
+ vm.runInContext(fs.readFileSync(`${__dirname}/graphics.js`,'utf8'),graphics);
+ try{
+  vm.runInContext('veilSkyArt.complete=true;veilSkyArt.naturalWidth=1672;veilSkyArt.naturalHeight=941;',graphics);
+  const enhanced=vm.runInContext('regionBackground(0)===veilSkyArt&&regionBackground(1)!==veilSkyArt',graphics);
+  const c=imageContext();c.canvas={width:2250,height:1425,logicalWidth:1500,logicalHeight:950};
+  assert(graphics.paintSpace(c,5000,1));assert(calls.some(a=>a[0]===vm.runInContext('veilSkyArt',graphics)));
+  graphics.graphicsQuality='low';
+  assert(enhanced&&vm.runInContext('regionBackground(0)!==veilSkyArt',graphics));
+  assert.equal(graphics.viewportWidth(c),1500);assert.equal(graphics.viewportHeight(c),950);
+  console.log('PASS Enhanced opening sky draws at logical size, other regions and Low keep classic skies');
+ }catch(e){console.error('FAIL Enhanced opening sky: '+e.message);process.exitCode=1;}
+}

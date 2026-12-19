@@ -1,12 +1,20 @@
 'use strict';
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const ui=Object.fromEntries(['overlay','label','title','message','start','storySkip','continue','save','load','saveStatus','shield','hull','shieldText','hullText','status','primaryLabel','switchPrimary','switchTarget','primaryMode','disruptorCharge','disruptorChargeText','torpedo','torpedoText','targetCharge','targetChargeText','barrageCharge','barrageChargeText','ultimateCharge','ultimateChargeText','spreadCharge','spreadChargeText','quantumCharge','quantumChargeText','lanceCharge','lanceChargeText','distance','distanceText','kills','pause','fullscreen','gameShell','viewStatus','sound','music','choices','choice0','choice1','choice2','build','sector','sectorProgress','sectorDistance','difficulty','threat','frameRate','frameRateText','engine','musicVolume','musicLevel'].map(id=>[id,document.getElementById(id)]));
+const ui=Object.fromEntries(['overlay','label','title','message','start','storySkip','continue','save','load','saveStatus','shield','hull','shieldText','hullText','status','primaryLabel','switchPrimary','switchTarget','primaryMode','disruptorCharge','disruptorChargeText','torpedo','torpedoText','targetCharge','targetChargeText','barrageCharge','barrageChargeText','ultimateCharge','ultimateChargeText','spreadCharge','spreadChargeText','quantumCharge','quantumChargeText','lanceCharge','lanceChargeText','distance','distanceText','kills','pause','fullscreen','gameShell','viewStatus','sound','music','choices','choice0','choice1','choice2','build','sector','sectorProgress','sectorDistance','difficulty','threat','frameRate','frameRateText','graphicsQuality','engine','musicVolume','musicLevel'].map(id=>[id,document.getElementById(id)]));
 const missionUI=Object.fromEntries(['missionGoal','missionTarget','missionProgress','commsSpeaker','commsMessage'].map(id=>[id,document.getElementById(id)]));
 const weaponReadouts=document.querySelectorAll?.('[data-weapon]')??[];
 const BASE_W=1000;let W=BASE_W;
 const H=950,BASE_PY=595,SECTOR_LENGTH=8000,ROUTE=500+24*SECTOR_LENGTH+600,REFIT_INTERVAL=4,keys=new Set();
 let PY=BASE_PY;
-canvas.width=W;canvas.height=H;
+const GRAPHICS_QUALITY_KEY='starship-patrol.graphics-quality',GRAPHICS_SCALE={low:1,medium:1,high:1.5};
+let graphicsQuality='medium';
+try{const saved=window.localStorage.getItem(GRAPHICS_QUALITY_KEY);if(Object.hasOwn(GRAPHICS_SCALE,saved))graphicsQuality=saved;}catch{}
+function resizeRenderBuffer(){
+ const scale=GRAPHICS_SCALE[graphicsQuality];
+ canvas.logicalWidth=W;canvas.logicalHeight=H;
+ canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);
+}
+resizeRenderBuffer();
 const SHIELD_DELAY=7,SHIELD_RATE=2,LOW_SHIELD=25,TARGET_RECHARGE=8;
 const BLOCKADE_ARENA_Y=35;
 const ULTIMATE_CHARGE_TIME=120,ULTIMATE_WINDUP=0.35,ULTIMATE_SALVO_GAP=1,ULTIMATE_SALVOS=2;
@@ -681,7 +689,7 @@ function setBattlefieldWidth(width){
  for(const route of encounters)for(const wave of route.waves)for(const entry of wave.ships)entry[1]*=ratio;
  for(const star of stars)star.x*=ratio;
  W=next;WRECK_LEFT=65*W/BASE_W;WRECK_RIGHT=635*W/BASE_W;
- canvas.width=W;canvas.height=H;
+ resizeRenderBuffer();
 }
 function configureBattlefield(){
  if(typeof window.innerWidth!=='number'||!document.querySelector||!ui.gameShell.dataset)return;
@@ -3267,7 +3275,10 @@ function paintPlayerMeters(player,y){
  ctx.fillText(`${Math.ceil(player.shield)}/${player.maxShield}`,player.x,y-13);
  ctx.restore();
 }
-function draw(){if(state.dogfight){dogfightMode.draw();return;}
+function draw(){
+ ctx.setTransform?.(canvas.width/W,0,0,canvas.height/H,0,0);
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=graphicsQuality==='low'?'low':'high';
+ if(state.dogfight){dogfightMode.draw();return;}
  if(typeof paintIntegrity==='function')paintIntegrity(state.player,state.time,state.arcade?.ship);
  if(typeof paintSpace!=='function'||!paintSpace(ctx,state.view??state.distance,state.next)){
   ctx.fillStyle='#080e1d';
@@ -3446,6 +3457,14 @@ try{
 let framePending=false,previousFrame=null,nextFrameAt=0,nextHudAt=0;
 let timingStartedAt=0,lastDisplayTick=null,displayTicks=0;
 
+function setGraphicsQuality(mode){
+ if(!Object.hasOwn(GRAPHICS_SCALE,mode))return false;
+ graphicsQuality=mode;ui.graphicsQuality.value=mode;resizeRenderBuffer();
+ try{window.localStorage.setItem(GRAPHICS_QUALITY_KEY,mode);}catch{}
+ requestGameFrame();return true;
+}
+ui.graphicsQuality.value=graphicsQuality;
+ui.graphicsQuality.onchange=()=>{setGraphicsQuality(ui.graphicsQuality.value);ui.graphicsQuality.blur();};
 ui.frameRate.value=frameRateMode;
 ui.frameRateText.hidden=frameRateMode!=='auto';
 ui.frameRate.onchange=()=>{
@@ -3506,7 +3525,7 @@ function frame(t){
  else previousFrame=null;
 }
 if(typeof shipAtlas!=='undefined'){
- for(const art of [shipAtlas,drazhiArt,flagshipArt,damageAtlas,executionerArt,wayfarerArt,davisArt,blockadeWardenArt,borgAtlas,blockadeArt,skirmisherArt,turretArt,deepSpaceArt,squadronArt,eliteArt,veteranArt,repairStationArt,wreckSalvageArt]){
+ for(const art of [shipAtlas,drazhiArt,flagshipArt,damageAtlas,executionerArt,wayfarerArt,davisArt,blockadeWardenArt,borgAtlas,blockadeArt,skirmisherArt,turretArt,deepSpaceArt,veilSkyArt,squadronArt,eliteArt,veteranArt,repairStationArt,wreckSalvageArt]){
   art?.addEventListener('load',requestGameFrame);
  }
 }

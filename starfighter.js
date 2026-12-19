@@ -33,7 +33,8 @@ const starfighterMode=(()=>{
   const img=art[key];c.save();c.translate(x,y);if(enemy&&(enemyIndex[id]??3)<3)c.rotate(Math.PI);
   if(img?.naturalWidth){
    const k=length/Math.max(img.naturalHeight,img.naturalWidth);
-   c.drawImage(img,-img.naturalWidth*k/2,-img.naturalHeight*k/2,img.naturalWidth*k,img.naturalHeight*k);
+   const draw=typeof drawSharpSprite==='function'?(...args)=>drawSharpSprite(c,img,...args):(...args)=>c.drawImage(img,...args);
+   draw(-img.naturalWidth*k/2,-img.naturalHeight*k/2,img.naturalWidth*k,img.naturalHeight*k);
   }else if(id==='falcon'&&!enemy){
    // Temporary original freighter silhouette until approved artwork is supplied.
    const r=length/2;c.scale(r/50,r/50);

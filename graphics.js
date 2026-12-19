@@ -1,4 +1,33 @@
 'use strict';
+// Logical coordinates remain independent of the main canvas backing resolution.
+function viewportWidth(c){return c.canvas?.logicalWidth||c.canvas?.width||800;}
+function viewportHeight(c){return c.canvas?.logicalHeight||c.canvas?.height||760;}
+function enhancedGraphics(){return typeof graphicsQuality!=='undefined'&&graphicsQuality!=='low';}
+const sharpSpriteCache=new WeakMap();
+// A small, cached unsharp mask preserves every original pixel position and alpha.
+function sharpenedSprite(art){
+ if(!enhancedGraphics()||!art||typeof document.createElement!=='function')return art;
+ if(sharpSpriteCache.has(art))return sharpSpriteCache.get(art);
+ const w=art.naturalWidth||art.width,h=art.naturalHeight||art.height;
+ if(!w||!h||w*h>2000000)return art;
+ try{
+  const buffer=document.createElement('canvas');buffer.width=w;buffer.height=h;
+  const k=buffer.getContext('2d',{willReadFrequently:true});k.drawImage(art,0,0);
+  const pixels=k.getImageData(0,0,w,h),source=new Uint8ClampedArray(pixels.data),data=pixels.data,stride=w*4;
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+   const i=y*stride+x*4,alpha=source[i+3];
+   if(alpha<180)continue;
+   // Avoid outlining transparent edges or pulling color from another atlas cell.
+   if(source[i-1]<180||source[i+7]<180||source[i-stride+3]<180||source[i+stride+3]<180)continue;
+   for(let j=0;j<3;j++){
+    const n=i+j,v=source[n],avg=(source[n-4]+source[n+4]+source[n-stride]+source[n+stride])/4;
+    data[n]=v+(v-avg)*.48;
+   }
+  }
+  k.putImageData(pixels,0,0);sharpSpriteCache.set(art,buffer);return buffer;
+ }catch{sharpSpriteCache.set(art,art);return art;}
+}
+function drawSharpSprite(c,art,...args){c.drawImage(sharpenedSprite(art),...args);}
 // Painted ship atlas is optional: the original geometry remains a loading fallback.
 const shipAtlas=typeof Image==='function'?new Image():null;
 if(shipAtlas)shipAtlas.src='assets/ship-atlas.png';
@@ -58,11 +87,13 @@ if(wreckSalvageArt)wreckSalvageArt.src='assets/wreck-salvage.png';
 const wreckFrame=[4,73,811,155];
 const wreckPodFrame=[346,308,127,62];
 const deepSpaceArt=typeof Image==='function'?new Image():null;
+const veilSkyArt=typeof Image==='function'?new Image():null;
+if(veilSkyArt)veilSkyArt.src='assets/halcyon-veil.webp';
 function paintShipBitmap(c,art,maxWidth,maxHeight){
  if(!art?.complete||!art.naturalWidth)return false;
  const scale=Math.min(maxWidth/art.naturalWidth,maxHeight/art.naturalHeight);
  const width=art.naturalWidth*scale,height=art.naturalHeight*scale;
- c.drawImage(art,-width/2,-height/2,width,height);
+ drawSharpSprite(c,art,-width/2,-height/2,width,height);
  return true;
 }
 // New ships are assembled from the original painted hulls, so they share the fleet's style.
@@ -115,8 +146,8 @@ function paintMine(c,size){
  // A studded mine built from the heart of an adapter hull, with painted pike tips as spikes.
  const art=eliteArt;if(!art?.complete||!art.naturalWidth)return false;
  const r=size/2;
- for(let i=0;i<8;i++){c.save();c.rotate(i*Math.PI/4);c.drawImage(art,58+40,160,53,87,-r*0.14,r*0.3,r*0.28,r*0.7);c.restore();}
- c.save();c.beginPath();c.arc(0,0,r*0.56,0,Math.PI*2);c.clip();c.drawImage(art,293+25,257+50,115,115,-r*0.6,-r*0.6,r*1.2,r*1.2);c.restore();
+ for(let i=0;i<8;i++){c.save();c.rotate(i*Math.PI/4);drawSharpSprite(c,art,58+40,160,53,87,-r*0.14,r*0.3,r*0.28,r*0.7);c.restore();}
+ c.save();c.beginPath();c.arc(0,0,r*0.56,0,Math.PI*2);c.clip();drawSharpSprite(c,art,293+25,257+50,115,115,-r*0.6,-r*0.6,r*1.2,r*1.2);c.restore();
  const glow=c.createRadialGradient(0,0,0,0,0,r*0.3);glow.addColorStop(0,'#fff2d0');glow.addColorStop(0.45,'#ff6a3d');glow.addColorStop(1,'#ff6a3d00');
  c.fillStyle=glow;c.beginPath();c.arc(0,0,r*0.3,0,Math.PI*2);c.fill();
  c.strokeStyle='#ff6a3d99';c.lineWidth=1.5;c.beginPath();c.arc(0,0,r*0.62,0,Math.PI*2);c.stroke();
@@ -145,7 +176,7 @@ function paintDrazhi(c,type){
  c.shadowColor='#000b';
  c.shadowBlur=7;
  c.shadowOffsetY=4;
- c.drawImage(sprite,-size/2,-size/2,size,size);
+ drawSharpSprite(c,sprite,-size/2,-size/2,size,size);
  c.restore();
 }
 function paintShip(c,type){
@@ -181,7 +212,7 @@ function paintShip(c,type){
  if(type==='mine'&&paintMine(c,62))return true;
  if(kitRecipes[type]||type==='mine'){
   const size=kitRecipes[type]?.size??44,built=kitRecipes[type]&&kitShip(type);
-  if(built)c.drawImage(built,-size/2,-size/2,size,size);
+  if(built)drawSharpSprite(c,built,-size/2,-size/2,size,size);
   else{c.fillStyle='#8a93a5';c.beginPath();c.moveTo(0,size*0.4);c.lineTo(-size*0.35,-size*0.3);c.lineTo(size*0.35,-size*0.3);c.closePath();c.fill();}
   return true;
  }
@@ -189,7 +220,7 @@ function paintShip(c,type){
  if(advanced){
   const [art,x,y,width,height,size]=advanced,scale=size/Math.max(width,height);
   const drawWidth=width*scale,drawHeight=height*scale;
-  if(art?.complete&&art.naturalWidth)c.drawImage(art,x,y,width,height,-drawWidth/2,-drawHeight/2,drawWidth,drawHeight);
+  if(art?.complete&&art.naturalWidth)drawSharpSprite(c,art,x,y,width,height,-drawWidth/2,-drawHeight/2,drawWidth,drawHeight);
   else{
    c.fillStyle='#718093';c.beginPath();c.moveTo(0,drawHeight/2);
    c.lineTo(-drawWidth/2,-drawHeight/3);c.lineTo(drawWidth/2,-drawHeight/3);c.closePath();c.fill();
@@ -200,7 +231,7 @@ function paintShip(c,type){
  if(frame){
   const {x,y,width,height,size}=frame,drawHeight=size*height/width;
   if(squadronArt?.complete&&squadronArt.naturalWidth)
-   c.drawImage(squadronArt,x,y,width,height,-size/2,-drawHeight/2,size,drawHeight);
+   drawSharpSprite(c,squadronArt,x,y,width,height,-size/2,-drawHeight/2,size,drawHeight);
   else{
    c.fillStyle=type==='fighter'?'#dbc1a1':type==='gunship'?'#be9242':'#8668b6';
    c.beginPath();c.moveTo(0,drawHeight/2);c.lineTo(-size/2,-drawHeight/4);c.lineTo(size/2,-drawHeight/4);c.closePath();c.fill();
@@ -209,11 +240,11 @@ function paintShip(c,type){
  }
  if(type==='skirmisher'){
   if(!skirmisherArt?.complete||!skirmisherArt.naturalWidth)return false;
-  c.drawImage(skirmisherArt,-41,-41,82,82);
+  drawSharpSprite(c,skirmisherArt,-41,-41,82,82);
   return true;
  }
  if(type==='turret'){
-  if(turretArt?.complete&&turretArt.naturalWidth)c.drawImage(turretArt,-45,-45,90,90);
+  if(turretArt?.complete&&turretArt.naturalWidth)drawSharpSprite(c,turretArt,-45,-45,90,90);
   else{
    c.fillStyle='#685b49';c.fillRect(-35,-34,70,68);
    c.fillStyle='#252e3a';c.fillRect(-26,-26,52,52);
@@ -223,7 +254,7 @@ function paintShip(c,type){
  }
  if(type==='cube'||type==='sphere'){
   const size=type==='cube'?225:57;
-  if(borgAtlas&&borgAtlas.complete&&borgAtlas.naturalWidth){const sw=borgAtlas.naturalWidth/2;c.drawImage(borgAtlas,type==='cube'?0:sw,0,sw,borgAtlas.naturalHeight,-size/2,-size/2,size,size);return true;}
+  if(borgAtlas&&borgAtlas.complete&&borgAtlas.naturalWidth){const sw=borgAtlas.naturalWidth/2;drawSharpSprite(c,borgAtlas,type==='cube'?0:sw,0,sw,borgAtlas.naturalHeight,-size/2,-size/2,size,size);return true;}
   c.fillStyle='#29352c';c.strokeStyle='#70ba7c';c.fillRect(-size*0.35,-size*0.35,size*0.7,size*0.7);c.strokeRect(-size*0.35,-size*0.35,size*0.7,size*0.7);return true;
  }
  if(!shipAtlas||!shipAtlas.complete||!shipAtlas.naturalWidth)return false;
@@ -232,7 +263,7 @@ function paintShip(c,type){
  c.save();
  // Soft silhouette gives a little depth without a black cartoon outline.
  c.shadowColor='#000b';c.shadowBlur=7;c.shadowOffsetY=4;
- c.drawImage(shipAtlas,column*sw,row*sh,sw,sh,-size/2,-size/2,size,size);
+ drawSharpSprite(c,shipAtlas,column*sw,row*sh,sw,sh,-size/2,-size/2,size,size);
  if(type==='bajork'){
   c.shadowColor='#ffae68';c.shadowBlur=12;c.fillStyle='#ffe2bd';
   for(const port of [-13,13])c.fillRect(port-3,45,6,9);
@@ -346,9 +377,9 @@ function paintIntegrity(player,time,arcadeShip){
  c.scale(-1,1);
  const sprite=hullStages[stage-1];
  if(sprite){
-  c.drawImage(damageAtlas,sprite.center-190,16,380,992,-50,0,100,200);
+  drawSharpSprite(c,damageAtlas,sprite.center-190,16,380,992,-50,0,100,200);
  }else{
-  c.drawImage(flagshipArt,-65.75,0,131.5,200);
+  drawSharpSprite(c,flagshipArt,-65.75,0,131.5,200);
  }
  c.restore();
  if(!sprite)return;
@@ -627,7 +658,7 @@ function paintGateField(c,gate,y,time,strength){
  c.fillRect(left,y-depth,right-left,depth*2);
  const impactAge=time-(gate.fieldHit?.time??-Infinity);
  if(impactAge<0.4){
-  const x=gate.fieldHit.x*800/(c.canvas?.width||800);
+  const x=gate.fieldHit.x*800/viewportWidth(c);
   const ripple=10+impactAge*185;
   c.globalAlpha=strength*(1-impactAge/0.4)*0.8;
   c.strokeStyle='#cff8ff';
@@ -640,13 +671,13 @@ function paintGateField(c,gate,y,time,strength){
 }
 function paintGate(c,gate,y,time,locked=false){
  c.save();
- c.scale((c.canvas?.width||800)/800,1);
+ c.scale(viewportWidth(c)/800,1);
  const visible=y+125>=0;
  if(!visible){c.restore();return;}
  const rules=blockadeRules(gate.sector),damageScale=difficultyRules().damage*BLOCKADE_DAMAGE_SCALE;
  const boltColor=weaponVisual({damage:rules.damage*damageScale,side:'enemy'}).color;
  const painted=blockadeArt&&blockadeArt.complete&&blockadeArt.naturalWidth;
- if(painted){c.drawImage(blockadeArt,20,y-125,760,250);if(gate.flash>0){c.globalCompositeOperation='screen';c.globalAlpha=gate.flash;c.drawImage(blockadeArt,20,y-125,760,250);c.globalAlpha=1;c.globalCompositeOperation='source-over';}}
+ if(painted){drawSharpSprite(c,blockadeArt,20,y-125,760,250);if(gate.flash>0){c.globalCompositeOperation='screen';c.globalAlpha=gate.flash;drawSharpSprite(c,blockadeArt,20,y-125,760,250);c.globalAlpha=1;c.globalCompositeOperation='source-over';}}
  else{
  const metal=c.createLinearGradient(0,y-20,0,y+20);metal.addColorStop(0,'#82949e');metal.addColorStop(0.25,'#283940');metal.addColorStop(0.65,'#17252d');metal.addColorStop(1,'#64737c');
  c.fillStyle=metal;c.fillRect(35,y-14,730,28);c.fillStyle='#101820';c.fillRect(65,y-5,670,10);
@@ -678,7 +709,7 @@ function paintAmbushWarning(c,remaining,size,warningTime=5){
  const reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
  const bright=reducedMotion||elapsed<4&&elapsed%1<.5;
  const red=bright?'#ff4149':'#ad252d';
- const center=c.canvas.width/2,top=112;
+ const center=viewportWidth(c)/2,top=112;
  c.save();
  c.translate(center,top);
  // Oversized red and black caution triangle; no full-screen strobe.
@@ -694,7 +725,7 @@ function paintAmbushWarning(c,remaining,size,warningTime=5){
  c.beginPath();c.moveTo(-9,44);c.lineTo(9,44);c.lineTo(5,91);c.lineTo(-5,91);c.closePath();c.fill();
  c.beginPath();c.arc(0,108,7,0,Math.PI*2);c.fill();
  // The caption and arrival countdown remain readable between flashes.
- const width=Math.min(440,c.canvas.width-24);
+ const width=Math.min(440,viewportWidth(c)-24);
  c.fillStyle='#080609ed';c.fillRect(-width/2,149,width,65);
  c.strokeStyle='#ad252d';c.lineWidth=2;c.strokeRect(-width/2,149,width,65);
  c.textAlign='center';c.fillStyle='#fff2f2';c.font='bold 22px monospace';
@@ -750,6 +781,7 @@ function paintParticle(c,p){
 const regionNames=['THE VEIL','ASHEN REACH','HALCYON DRIFT','THE FRACTURE','EMBER FRONT','LAST LIGHT'];
 const regionColors=[['#264654','#485866'],['#514136','#66513e'],['#244853','#3c7074'],['#333951','#695c77'],['#542f29','#84533a'],['#243c53','#7a7665']];
 function regionBackground(region){
+ if(region===0&&enhancedGraphics()&&veilSkyArt?.complete&&veilSkyArt.naturalWidth)return veilSkyArt;
  if(regionArt[region])return regionArt[region];
  if(typeof document.createElement!=='function')return null;
  const buffer=document.createElement('canvas');buffer.width=800;buffer.height=1400;const c=buffer.getContext('2d');
@@ -810,6 +842,18 @@ let shownRegion=null,fadingRegion=null,fadeStarted=0;
 // width is the field's width in the sky's 760-high units: 800 at the base size, more on a wide screen.
 // The 800-wide art repeats mirrored sideways so it is never stretched.
 function paintRegionSky(c,background,region,distance,width=800){
+ if(background===veilSkyArt){
+  // Keep the image's natural aspect ratio and mirror successive tiles vertically for a seamless scroll.
+  const tile=width*background.naturalHeight/background.naturalWidth;
+  const offset=(distance*.018)%(tile*2);
+  for(let i=-2;i<=Math.ceil(760/tile);i++){
+   const y=offset+i*tile;if(y>=760||y+tile<=0)continue;
+   c.save();const mirrored=Math.abs(i)%2===1;
+   c.translate(0,mirrored?y+tile:y);c.scale(1,mirrored?-1:1);
+   c.drawImage(background,0,0,width,tile);c.restore();
+  }
+  return;
+ }
  const tile=1400,offset=(distance*0.035)%(tile*2),columns=Math.ceil(width/800);
  for(let i=0;i<3;i++){
   const y=offset-tile*2+i*tile;
@@ -836,7 +880,7 @@ function paintSpace(c,distance,sector){
   shownRegion=region;fadeStarted=now;
  }
  // One scale for both axes: a wider screen shows more sky instead of a stretched one.
- const scale=(c.canvas?.height||760)/760,width=(c.canvas?.width||800)/scale;
+ const scale=viewportHeight(c)/760,width=viewportWidth(c)/scale;
  c.save();c.scale(scale,scale);
  paintRegionSky(c,background,region,distance,width);
  if(fadingRegion!==null){
@@ -855,14 +899,14 @@ function paintSpace(c,distance,sector){
   gradient.addColorStop(0,'#0000');gradient.addColorStop(1,'#000b');
   shade.fillStyle=gradient;shade.fillRect(0,0,800,760);
  }
- c.drawImage(spaceVignette,0,0,width,760);
+ c.save();if(background===veilSkyArt)c.globalAlpha=.55;c.drawImage(spaceVignette,0,0,width,760);c.restore();
  c.fillStyle='#a4b7bb';c.font='10px Georgia';c.fillText(`${String(region+1).padStart(2,'0')} / ${regionNames[region]}`,24,48);
  c.restore();
  return true;
 }
 
 function paintWreckfield(c,left,right,y,fraction){
- if(y< -60||y>c.canvas.height+60)return;
+ if(y< -60||y>viewportHeight(c)+60)return;
  c.save();
  if(wreckSalvageArt?.complete&&wreckSalvageArt.naturalWidth){
   c.save();c.filter='brightness(1.18)';
@@ -895,7 +939,7 @@ function paintShieldPickup(c,item){
  return true;
 }
 function paintCampaignBoss(c,gate,y,playerY){
- const boss=gate.boss,charging=boss.phase==='charge',center=c.canvas.width/2;
+ const boss=gate.boss,charging=boss.phase==='charge',center=viewportWidth(c)/2;
  c.save();c.translate(center,y-8);const scale=boss.sprite==='cube'?0.67:1.22;c.scale(scale,scale);paintShip(c,boss.sprite);c.restore();
  c.save();
  c.strokeStyle=charging?'#79caf6':'#ffd18c';c.fillStyle=c.strokeStyle;c.lineWidth=3;
@@ -933,7 +977,7 @@ function paintCommanderCharge(c,enemy){
 }
 function paintTransmission(c,comms,time){
  if(!comms||time>=comms.until)return;
- const width=c.canvas.width,left=40,top=c.canvas.height-160;
+ const width=viewportWidth(c),left=40,top=viewportHeight(c)-160;
  const portrait=transmissionPortraits[comms.portrait];
  const portraitReady=portrait?.complete&&portrait.naturalWidth;
  const textX=left+(portraitReady?92:17),textWidth=width-left-18-textX;
@@ -949,7 +993,7 @@ function paintTransmission(c,comms,time){
 }
 function paintConvoyPassage(c,passage,time){
  if(!passage)return;const age=time-passage.at;if(age<0||age>passage.duration)return;
- const width=c.canvas.width,height=c.canvas.height,progress=age/passage.duration;
+ const width=viewportWidth(c),height=viewportHeight(c),progress=age/passage.duration;
  c.save();
  for(let i=0;i<3;i++){
   const x=width*(0.25+i*0.22),y=height+100-progress*(height+380)+i*60;
@@ -993,7 +1037,7 @@ function paintWayfarer(c,ally,time){
  c.restore();
 }
 function paintWayfarerArrival(c,progress){
- const {width,height}=c.canvas;
+ const width=viewportWidth(c),height=viewportHeight(c);
  c.save();
  c.fillStyle='#050912';c.fillRect(0,0,width,57);c.fillRect(0,height-56,width,56);
  c.globalAlpha=Math.min(1,progress*3);c.textAlign='center';
@@ -1002,7 +1046,7 @@ function paintWayfarerArrival(c,progress){
  c.restore();
 }
 function paintBajorkEntrance(c,intro,player,playerY){
- const {flagship,elapsed}=intro,width=c.canvas.width,height=c.canvas.height;
+ const {flagship,elapsed}=intro,width=viewportWidth(c),height=viewportHeight(c);
  const progress=elapsed/BAJORK_ENTRANCE_TIME;
  c.save();
  c.translate(flagship.x,flagship.y);
@@ -1021,7 +1065,7 @@ function paintBajorkEntrance(c,intro,player,playerY){
  c.restore();
 }
 function paintWayfarerBarrier(c,barrier,time){
- const {y,until}=barrier,width=c.canvas.width,remaining=until-time;
+ const {y,until}=barrier,width=viewportWidth(c),remaining=until-time;
  const phase=0.72+0.19*Math.sin(time*9)+0.09*Math.sin(time*19);
  c.save();
  c.globalAlpha=phase*Math.min(1,remaining*1.8);
@@ -1058,10 +1102,10 @@ function paintEnemyRecharge(c,enemy,time){
 }
 
 function paintRepairStation(c,x,y,time,docking){
- if(y<-185||y>c.canvas.height+185)return;
+ if(y<-185||y>viewportHeight(c)+185)return;
  c.save();c.translate(x,y);
  if(repairStationArt?.complete&&repairStationArt.naturalWidth){
-  c.drawImage(repairStationArt,58,0,352,326,-185,-171,370,342);
+  drawSharpSprite(c,repairStationArt,58,0,352,326,-185,-171,370,342);
  }else{
   c.fillStyle='#a0b5bc';c.strokeStyle='#6ecdbb';c.lineWidth=3;
   c.beginPath();c.arc(0,-40,91,0,Math.PI*2);c.fill();c.stroke();

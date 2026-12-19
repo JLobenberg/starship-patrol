@@ -143,7 +143,7 @@ const dogfightMode = (() => {
   const ship=SHIPS[id],sheet=shipSprite(id);
   c.save();c.translate(x,y);c.rotate(heading+Math.PI/2);
   const k=ship.size/ship.span*scale;
-  if(sheet)c.drawImage(sheet,-250*k,-340*k,500*k,680*k);
+  if(sheet){if(typeof drawSharpSprite==='function')drawSharpSprite(c,sheet,-250*k,-340*k,500*k,680*k);else c.drawImage(sheet,-250*k,-340*k,500*k,680*k);}
   c.restore();
   return Boolean(sheet);
  }
