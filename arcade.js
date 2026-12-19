@@ -408,7 +408,15 @@ const arcadeMode = (() => {
    const enemy=state.enemies.at(-1);
    enemy.arrival=state.time+(imperial?Math.floor(slot/opening)*2.0+lane*.16:slot<opening?slot*.14:2.4+(slot-opening)*.75);
    soften(enemy,borgShieldScale);
-   if(imperial){
+   if(imperial)outfitImperial(enemy,run);
+   if(enemy.type==='cube'&&run.wave===BORG_WAVE_INTERVAL)enemy.hull=enemy.hp*=FIRST_CUBE_HULL_BOOST;
+  }
+  // Borg assaults bring a thinner swarm.
+  launchSwarm(run,imperial?Math.min(IMPERIAL_SHIP_LIMIT-count,(borg?20:18)+run.wave*2):Math.min(SHIP_LIMIT-count,borg?6:8+run.wave));
+  state.notice={text:borg?`WAVE ${run.wave} / ${run.theme==='starfighter'?'IMPERIAL SIEGE':'BORG ASSAULT'}`:`WAVE ${run.wave}`,until:state.time+2.5};
+ }
+
+ function outfitImperial(enemy,run){
     enemy.name=enemy.type==='cube'?'DEATH STAR':undefined;
     if(enemy.type==='cube'){
      const tier=Math.floor(run.wave/BORG_WAVE_INTERVAL)-1;
@@ -427,12 +435,6 @@ const arcadeMode = (() => {
      enemy.speed*=.72;
     }
    }
-   if(enemy.type==='cube'&&run.wave===BORG_WAVE_INTERVAL)enemy.hull=enemy.hp*=FIRST_CUBE_HULL_BOOST;
-  }
-  // Borg assaults bring a thinner swarm.
-  launchSwarm(run,imperial?Math.min(IMPERIAL_SHIP_LIMIT-count,(borg?20:18)+run.wave*2):Math.min(SHIP_LIMIT-count,borg?6:8+run.wave));
-  state.notice={text:borg?`WAVE ${run.wave} / ${run.theme==='starfighter'?'IMPERIAL SIEGE':'BORG ASSAULT'}`:`WAVE ${run.wave}`,until:state.time+2.5};
- }
 
  function soften(enemy,borgShieldScale){
   const borg=enemy.type==='cube'||enemy.type==='sphere';
@@ -459,6 +461,49 @@ const arcadeMode = (() => {
   }
  }
 
+ // The shared Campaign HUD/siren reads state.horde. Arcade owns deployment
+ // and recurrence, while using the same warning countdown and announced roster.
+ const AMBUSH_WINGS=[
+  ['fighter','scout','swarm','skirmisher','raider'],
+  ['fighter','lancer','swarm','viper','scout'],
+  ['bomber','fighter','corvette','swarm','skirmisher'],
+  ['scout','pike','fighter','skirmisher','swarm'],
+  ['swarm','warden','raider','scout','fighter'],
+  ['fighter','gunship','skirmisher','scout','swarm']
+ ];
+ const AMBUSH_FIRST={easy:22,medium:18,hard:15,q:12};
+ const AMBUSH_REPEAT={easy:28,medium:24,hard:20,q:17};
+ function arcadeAmbushPlan(number=1){
+  // Rotate group order and lanes per event; each roster remains exactly 30.
+  const groups=AMBUSH_WINGS.map((_,index)=>{
+   const wing=AMBUSH_WINGS[(index+number-1)%AMBUSH_WINGS.length];
+   return wing.map((type,lane)=>[type,.12+.76*(lane+.5)/wing.length]);
+  });
+  return {arcade:true,number,groups,nextGroup:0,wavesLeft:Infinity,done:false,at:state.time+(number===1?AMBUSH_FIRST:AMBUSH_REPEAT)[state.difficulty]};
+ }
+ function updateAmbush(run){
+  const h=state.horde;
+  if(!h?.arcade||h.done||run.nextWaveAt!==null||state.time<h.at)return;
+  const group=h.groups[h.nextGroup];if(!group)return;
+  const imperial=run.theme==='starfighter',limit=imperial?64:34;
+  if(state.enemies.length+group.length>limit){h.waitingForRoom=true;h.at=state.time+.8;return;}
+  h.waitingForRoom=false;
+  const first=h.nextGroup===0;
+  for(const [i,[type,x]] of group.entries()){
+   spawn(type,x*W,state.next);
+   const e=state.enemies.at(-1);soften(e,1);
+   if(imperial)outfitImperial(e,run);
+   // Diverse but lighter escorts; no extra Borg cubes or Death Stars.
+   e.hp*=.68;e.hull=e.hp;e.maxShield*=.65;e.shield=e.maxShield;
+   e.maxSecondaryShield*=.65;e.secondaryShield=e.maxSecondaryShield;
+   e.damage*=.8;e.ambusher=true;e.arcadeAmbush=h.number;
+   e.arrival=state.time+i*.10;
+  }
+  h.nextGroup++;
+  if(first)state.notice={text:imperial?'IMPERIAL AMBUSH / 30 HOSTILES INBOUND':'ENEMY AMBUSH / 30 HOSTILES INBOUND',until:state.time+3};
+  if(h.nextGroup<h.groups.length){h.at=state.time+1.15;return;}
+  state.horde=arcadeAmbushPlan(h.number+1);
+ }
  function menu(theme='arcade'){
   dialoguePlayer?.stop();
   enableAudio();
@@ -485,6 +530,7 @@ const arcadeMode = (() => {
   state.arcade={ship:shipId,theme,speedScale:ship.speed/dogfightMode.SHIPS.reckoning.speed,wave:0,cleared:0,score:0,countedKills:0,nextWaveAt:null,best:bestScore(state.difficulty,shipId,theme),ready:{},queue:[],rounds:[],fx:[]};
   setupPanel(state.arcade);
   launchWave(state.arcade);
+  state.horde=arcadeAmbushPlan();
   ui.overlay.hidden=true;
   ui.choices.hidden=true;
   canvas.focus({preventScroll:true});
@@ -497,12 +543,15 @@ const arcadeMode = (() => {
   const run=state.arcade;
   run.score+=(state.kills-run.countedKills)*(100+20*(run.wave-1));
   run.countedKills=state.kills;
-  if(state.player.hull<=0||state.enemies.length)return;
+  if(state.player.hull<=0)return;
+  updateAmbush(run);
+  if(state.enemies.length||state.horde?.nextGroup>0)return;
   if(run.nextWaveAt===null){
    run.cleared++;
    run.score+=500;
    saveBest(run);
    run.nextWaveAt=state.time+breakTime;
+   if(state.horde?.arcade)state.horde.at=Math.max(state.horde.at,run.nextWaveAt+AMBUSH_WARNING_TIME);
    state.shots=state.shots.filter(shot=>shot.side!=='enemy');
    state.beams=[];
    const player=state.player;
@@ -527,13 +576,15 @@ const arcadeMode = (() => {
   missionUI.missionTarget.textContent=`Score ${run.score.toLocaleString()}`;
   missionUI.missionProgress.textContent=`Best ${Math.max(run.best,run.score).toLocaleString()} · ${run.cleared} waves cleared`;
   missionUI.commsSpeaker.textContent='FLIGHT CONTROL';
-  missionUI.commsMessage.textContent=run.theme==='starfighter'?'Clear the wave to repair hull and deflectors. The Death Star arrives every fifth wave.':'Clear the wave to patch hull and shields. Every fifth wave brings a Borg cube.';
+  missionUI.commsMessage.textContent=run.theme==='starfighter'?'Clear the wave to repair hull and deflectors. The Death Star arrives every fifth wave. Watch for 30-ship Imperial ambushes.':'Clear the wave to patch hull and shields. Every fifth wave brings a Borg cube. Watch for 30-ship ambushes.';
   ui.threat.textContent=run.nextWaveAt===null
    ?`${difficultyRules().name} · ${state.enemies.length} hostiles remaining`
    :`Next wave in ${Math.max(0,Math.ceil(run.nextWaveAt-state.time))}s`;
+  const h=state.horde;
+  if(h?.arcade&&run.nextWaveAt===null)ui.threat.textContent+=h.nextGroup>0?` / AMBUSH: ${ambushShipsRemaining(h)} inbound`:h.waitingForRoom?' / Ambush queued':` / Ambush in ${Math.ceil(Math.max(0,h.at-state.time))}s`;
   const spec=themeFleet(run.theme)[run.ship];ui.build.textContent=spec.role+' · '+(spec.tip??spec.style);
   meters(run);
  }
 
- return {fleet,shipScale,shoot,tickWeapons,paint,menu,start,update,defeat,updateHud,formations,bestScore};
+ return {fleet,shipScale,shoot,tickWeapons,paint,menu,start,update,defeat,updateHud,formations,bestScore,arcadeAmbushPlan};
 })();

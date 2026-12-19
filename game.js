@@ -1414,6 +1414,7 @@ function reinforce(){
  state.reinforcements++;
 }
 function ambushWarning(){
+ if(state.arcade?.nextWaveAt!=null||(state.arcade&&state.horde?.waitingForRoom))return null;
  const h=state.horde;
  return state.mode==='playing'&&h&&!h.done&&h.nextGroup===0&&h.at-state.time<=AMBUSH_WARNING_TIME?h:null;
 }
@@ -1430,6 +1431,7 @@ function ambushGroups(escortCount,sector){
 }
 function ambushShipsRemaining(h){return h.groups.slice(h.nextGroup).reduce((n,group)=>n+group.length,0);}
 function updateHorde(){
+ if(state.arcade)return; // Arcade uses the shared warning but owns its recurring ambush schedule.
  const h=state.horde;
  // Hold the first ambush back until the opening patrols are cleared.
  if(h&&state.next===1&&state.journey&&!state.gate&&state.journey.nextWave<=OPENING_RAMP.length)h.at=Math.max(h.at,state.time+12);

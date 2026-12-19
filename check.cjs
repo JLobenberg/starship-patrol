@@ -1728,3 +1728,29 @@ check('Death Star has a dramatically larger hull, layered shields, armor and wea
  const battery=state.shots.some(s=>s.source==='imperialBattery'&&s.damage>4)&&station.secondaryCharge.pulsesLeft===4;
  stats&&superlaser&&battery
 `);
+check('Both Arcade modes repeatedly warn of and deploy exactly 30 diverse ambushers dominated by small ships', `
+ let ok=true;
+ const light=new Set(['fighter','swarm','scout','skirmisher','viper']);
+ for(const theme of ['arcade','starfighter']){
+  ui.difficulty.value='medium';arcadeMode.start('reckoning',theme);const h=state.horde;
+  const count=h.groups.flat().length;
+  state.time=h.at-5;ok=ok&&count===30&&ambushWarning()===h&&ambushShipsRemaining(h)===30;
+  state.enemies=[];
+  for(let i=0;i<6;i++){state.time=h.at;arcadeMode.update();}
+  const deployed=state.enemies.filter(e=>e.arcadeAmbush===1);
+  ok=ok&&deployed.length===30&&deployed.filter(e=>light.has(e.type)).length===22&&new Set(deployed.map(e=>e.type)).size>=11&&deployed.every(e=>e.ambusher&&e.type!=='cube')&&state.horde.number===2&&state.horde.at-state.time===24;
+  if(theme==='starfighter')ok=ok&&deployed.filter(e=>e.imperialDestroyer).length===2;
+  state.enemies=[];state.time=state.horde.at;arcadeMode.update();
+  ok=ok&&state.enemies.length===5&&state.enemies.every(e=>e.arcadeAmbush===2);
+ }
+ ok
+`);
+check('Ambush population limit queues squadrons, preserves every arrival and cannot prematurely clear a wave', `
+ arcadeMode.start('reckoning');const run=state.arcade,h=state.horde;
+ for(let i=0;i<20;i++)spawn('fighter',200);
+ state.time=h.at;arcadeMode.update();const blocked=h.nextGroup===0&&h.waitingForRoom&&state.enemies.length===34;
+ state.enemies=[];state.time=h.at;arcadeMode.update();const first=h.nextGroup===1&&state.enemies.length===5&&!h.waitingForRoom;
+ state.enemies=[];state.time=h.at-.1;arcadeMode.update();const noClear=run.cleared===0&&run.nextWaveAt===null;
+ for(let i=1;i<6;i++){state.time=h.at;arcadeMode.update();}
+ blocked&&first&&noClear&&state.enemies.length===25&&state.horde.number===2
+`);
