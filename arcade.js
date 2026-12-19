@@ -15,7 +15,14 @@ const arcadeMode = (() => {
  const HIT_DAMAGE=0.7,HEAVY_SHIELDS=0.3,CUBE_HULL=0.6,BORG_RELOAD=1.8;
  const BORG_WAVE_INTERVAL=5,BORG_SHIELD_GROWTH=0.2,FIRST_CUBE_HULL_BOOST=1.2;
  // Paper ships fill out each wave: one bolt destroys them and few shoot back.
- const PAPER_HULL=8,SHIP_LIMIT=56,IMPERIAL_SHIP_LIMIT=76;
+ const PAPER_HULL=8;
+ // [opening total, ships added per wave, total cap, combat base, combat growth, combat cap]
+ const FLEET_SCALE={
+  easy:{arcade:[5,2,38,2,.35,11],starfighter:[7,3,52,3,.45,15]},
+  medium:{arcade:[7,3,56,3,.50,16],starfighter:[10,4,76,4,.65,20]},
+  hard:{arcade:[9,4,72,4,.65,20],starfighter:[13,5,94,5,.80,24]},
+  q:{arcade:[11,5,88,5,.80,25],starfighter:[16,6,112,6,.95,30]}
+ };
 
  // Offsets are in playfield pixels at the rendered Arcade scale. The mirrored
  // Reckoning has its own 144px bitmap; the composites use a 110px baseline.
@@ -381,9 +388,10 @@ const arcadeMode = (() => {
 
  // Small opening groups, then progressively larger fighter-heavy fleets.
  function waveRoster(run){
-  const imperial=run.theme==='starfighter',wave=run.wave;
-  const total=imperial?Math.min(IMPERIAL_SHIP_LIMIT,10+4*(wave-1)):Math.min(SHIP_LIMIT,7+3*(wave-1));
-  const combat=imperial?Math.min(20,4+Math.floor(wave*.65)):Math.min(16,3+Math.floor(wave/2));
+  const theme=run.theme==='starfighter'?'starfighter':'arcade',wave=run.wave;
+  const [start,growth,cap,combatBase,combatGrowth,combatCap]=FLEET_SCALE[state.difficulty][theme];
+  const total=Math.min(cap,start+growth*(wave-1));
+  const combat=Math.min(total,combatCap,combatBase+Math.floor(wave*combatGrowth));
   return {total,combat};
  }
  function launchWave(run){

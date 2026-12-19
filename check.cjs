@@ -1710,7 +1710,7 @@ check('Y-wing ion cannon has 18 charges and faster cooling while Meridian rechar
  first&&quick&&sustained&&cooled&&old
 `);
 check('Both Arcade modes begin gently and ramp to large fighter-heavy fleets', `
- let ok=true;
+ ui.difficulty.value='medium';let ok=true;
  for(const [theme,first,firstCombat,bossCount,cap,growth] of [['arcade',7,3,19,56,3],['starfighter',10,4,26,76,4]]){
   arcadeMode.start('reckoning',theme);const run=state.arcade;state.horde=null;
   ok=ok&&state.enemies.length===first&&state.enemies.filter(e=>!e.paper).length===firstCombat;
@@ -1777,4 +1777,26 @@ check('Both Arcade modes have identical reduced shield salvage chance and a diff
   state=fresh('medium');Math.random=()=>.5;for(let i=0;i<10;i++)dropShieldSalvage({type:'raider',x:200,y:200});
   ok&&state.pickups.length===10
  }finally{Math.random=random;ui.difficulty.value='medium';}
+`);
+
+check('Regular Arcade wave size scales by difficulty in both modes and retains the boss cadence', `
+ let ok=true;
+ for(const [difficulty,trek,imperial] of [
+  ['easy',[5,2,38],[7,3,52]],['medium',[7,3,56],[10,4,76]],
+  ['hard',[9,4,72],[13,5,94]],['q',[11,5,88],[16,6,112]]
+ ]){
+  ui.difficulty.value=difficulty;
+  for(const [theme,[opening,growth,cap]] of [['arcade',trek],['starfighter',imperial]]){
+   arcadeMode.start('reckoning',theme);const run=state.arcade;state.horde=null;
+   ok=ok&&state.enemies.length===opening;
+   for(let wave=2;wave<=25;wave++){
+    state.enemies=[];arcadeMode.update();state.time=run.nextWaveAt;arcadeMode.update();
+    ok=ok&&state.enemies.length===Math.min(cap,opening+growth*(wave-1));
+    if(wave%5===0)ok=ok&&state.enemies.filter(e=>e.type==='cube').length===1;
+    if(wave>=10)ok=ok&&state.enemies.filter(e=>e.paper).length>state.enemies.length/2;
+   }
+   ok=ok&&state.enemies.length===cap;
+  }
+ }
+ ui.difficulty.value='medium';ok
 `);
