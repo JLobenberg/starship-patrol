@@ -2007,15 +2007,21 @@ check('Cartoony is a separate persisted visual preset and keeps the standard sim
 `);
 
 {
- const pixels=new Uint8ClampedArray([125,96,45,255,0,0,0,0,80,105,160,100]);
- let rendered;
- const device={drawImage(){},getImageData(){return {data:new Uint8ClampedArray(pixels)}},putImageData(p){rendered=p.data}};
- const graphics=vm.createContext({graphicsQuality:'cartoony',document:{getElementById:()=>({getContext:()=>device}),createElement:()=>({getContext:()=>device})},Image:class{addEventListener(){}}});
+ const calls=[];
+ const c=new Proxy({canvas:{width:1500,height:950},drawImage(){throw Error('prototype drew texture')},createLinearGradient(){throw Error('prototype drew gradient')},createRadialGradient(){throw Error('prototype drew gradient')}},{get:(o,k)=>k in o?o[k]:(...args)=>calls.push([k,...args])});
+ const graphics=vm.createContext({graphicsQuality:'cartoony',document:{getElementById:()=>({getContext:()=>c}),createElement:()=>({getContext:()=>c})},Image:class{addEventListener(){}}});
  vm.runInContext(fs.readFileSync(`${__dirname}/graphics.js`,'utf8'),graphics);
  try{
-  const src={width:3,height:1},out=graphics.cartoonArt(src);
-  assert(out!==src&&graphics.cartoonArt(src)===out);
-  assert(rendered[0]!==pixels[0]&&rendered[3]===255&&rendered[7]===0&&rendered[11]===100);
-  console.log('PASS Cartoony shader changes colors, preserves original transparency and caches the result');
- }catch(e){console.error('FAIL Cartoony shader: '+e.message);process.exitCode=1;}
+  assert(graphics.paintSpace(c,500,1));
+  for(const id of ['player','reckoning','meridian','resolute','aurelian','colossus','wayfarer'])assert(graphics.paintRetroShip(c,id,120));
+  for(const id of ['scout','fighter','raider','bajork','cruiser','cube','sphere','mine'])assert(graphics.paintShip(c,id));
+  for(const id of ['resolute','meridian','reckoning','aurelian','colossus','falcon'])assert(graphics.paintRetroShip(c,id,120,false,'starfighter'));
+  for(let i=0;i<5;i++)assert(graphics.paintRetroShip(c,'enemy-'+i,120,true,'starfighter'));
+  calls.length=0;graphics.paintRetroProjectile(c,{kind:'photon',side:'player',x:0,y:0,vx:0,vy:-100,r:7,color:'#ffb85a'});
+  assert(calls.some(a=>a[0]==='closePath'));
+  calls.length=0;graphics.paintRetroProjectile(c,{kind:'pulse',side:'player',x:0,y:0,vx:0,vy:-100,r:5,color:'#54ffac'});
+  assert(calls.some(a=>a[0]==='fillRect')&&!calls.some(a=>a[0]==='closePath'));
+  assert(!graphics.enhancedGraphics());graphics.graphicsQuality='high';assert(graphics.enhancedGraphics());
+  console.log('PASS Cartoony draws prototype skies, ships and distinct projectiles without textures or gradients');
+ }catch(e){console.error('FAIL Cartoony prototype: '+e.message);process.exitCode=1;}
 }

@@ -140,7 +140,9 @@ const dogfightMode = (() => {
  }
 
  function paintFederation(c,id,x,y,heading,scale=1){
-  const ship=SHIPS[id],sheet=shipSprite(id);
+  const ship=SHIPS[id];
+  if(typeof retroGraphics==='function'&&retroGraphics()){c.save();c.translate(x,y);c.rotate(heading+Math.PI/2);paintRetroShip(c,id,ship.size*scale);c.restore();return true;}
+  const sheet=shipSprite(id);
   c.save();c.translate(x,y);c.rotate(heading+Math.PI/2);
   const k=ship.size/ship.span*scale;
   if(sheet){if(typeof drawSharpSprite==='function')drawSharpSprite(c,sheet,-250*k,-340*k,500*k,680*k);else c.drawImage(sheet,-250*k,-340*k,500*k,680*k);}
@@ -767,6 +769,7 @@ const dogfightMode = (() => {
  }
 
  function paintShot(s){
+  if(typeof retroGraphics==='function'&&retroGraphics()){paintRetroProjectile(ctx,s,s.color??(s.side==='enemy'?(s.kind==='torpedo'?'#d273ff':'#ff4967'):undefined));return;}
   if(s.side==='enemy'){
    const torpedo=s.kind==='torpedo';
    paintOrb(s,torpedo?22:11,torpedo?'#d273ffee':'#ff4967ee',torpedo?4:2.4,'#fff0f4');
@@ -777,9 +780,9 @@ const dogfightMode = (() => {
  function paintDogfightBeam(beam){
   // Phasers use the campaign's own beam art.
   if(beam.side==='player'&&!beam.plain){paintTargetPhaser(ctx,beam);return;}
-  ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=beam.life/beam.duration;ctx.lineCap='round';
+  ctx.save();const retro=typeof retroGraphics==='function'&&retroGraphics();ctx.globalCompositeOperation=retro?'source-over':'screen';ctx.globalAlpha=beam.life/beam.duration;ctx.lineCap=retro?'butt':'round';
   const color=beam.color??'#bb6bff',thick=beam.width??1;
-  for(const [width,stroke] of [[11,color+'55'],[5,color],[1.8,'#fffdf4']]){
+  for(const [width,stroke] of (retro?[[5,color]]:[[11,color+'55'],[5,color],[1.8,'#fffdf4']])){
    ctx.strokeStyle=stroke;ctx.lineWidth=width*thick;
    ctx.beginPath();ctx.moveTo(beam.x,beam.y);ctx.lineTo(beam.endX,beam.endY);ctx.stroke();
   }

@@ -316,10 +316,12 @@ const arcadeMode = (() => {
  }
  function paint(c){
   const run=state.arcade,p=state.player,t=state.time;
-  c.save();c.lineCap='round';c.globalCompositeOperation='lighter';
+  const retro=typeof retroGraphics==='function'&&retroGraphics();
+  c.save();c.lineCap=retro?'butt':'round';c.globalCompositeOperation=retro?'source-over':'lighter';
   function line(x,y,u,v,color,w){
    c.beginPath();c.moveTo(x,y);c.lineTo(u,v);
-   c.strokeStyle=color;c.shadowColor=color;c.shadowBlur=8;c.lineWidth=w;c.stroke();
+   c.strokeStyle=color;c.shadowColor=color;c.shadowBlur=retro?0:8;c.lineWidth=w;c.stroke();
+   if(retro)return;
    c.shadowBlur=0;c.strokeStyle='#fff';c.lineWidth=w*.34;c.stroke();
   }
   function ring(x,y,r,color){
@@ -327,6 +329,7 @@ const arcadeMode = (() => {
   }
   for(const s of run.rounds){
    const {x,y,r,color}=s;
+   if(retro){paintRetroProjectile(c,s,color);continue;}
    if(s.kind==='pulse'||s.kind==='ion')line(x,y,x-s.vx*.021,y-s.vy*.021,color,run.theme==='starfighter'?Math.max(3,s.r*.8):5);
    else{
     line(x,y,x-s.vx*.042,y-s.vy*.042,color,r*.85);
@@ -345,7 +348,7 @@ const arcadeMode = (() => {
    const age=(t-f.start)/f.duration;c.globalAlpha=Math.max(0,1-age*age);
    if(f.ring){ring(x,y,age*f.ring,f.color);continue;}
    if(f.width)line(x,y,f.hit?.x??x+Math.sin(f.angle)*1400,f.hit?.y??y-Math.cos(f.angle)*1400,run.boost>t?'#ffd9a1':f.color,f.width);
-   c.shadowBlur=10;c.shadowColor=f.color;c.fillStyle=f.color;c.beginPath();c.arc(x,y,4,0,7);c.fill();c.shadowBlur=0;
+   c.shadowBlur=retro?0:10;c.shadowColor=f.color;c.fillStyle=f.color;c.beginPath();c.arc(x,y,4,0,7);c.fill();c.shadowBlur=0;
   }
   c.globalAlpha=.7;
   if(run.overload){c.globalAlpha=.55+.25*Math.sin(t*24);ring(p.x,PY,65+5*Math.sin(t*15),'#ffba6a');}

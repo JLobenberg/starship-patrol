@@ -30,6 +30,7 @@ const starfighterMode=(()=>{
  }
  function paint(c,id,x,y,length,enemy=false){
   const key=enemy?'enemy-'+(enemyIndex[id]??3):id;
+  if(typeof retroGraphics==='function'&&retroGraphics()){c.save();c.translate(x,y);paintRetroShip(c,key,length,enemy,'starfighter');c.restore();return true;}
   const img=art[key];c.save();c.translate(x,y);if(enemy&&(enemyIndex[id]??3)<3)c.rotate(Math.PI);
   if(img?.naturalWidth){
    const k=length/Math.max(img.naturalHeight,img.naturalWidth);
@@ -55,6 +56,7 @@ const starfighterMode=(()=>{
   c.restore();return true;
  }
  function paintShot(c,s){
+  if(typeof retroGraphics==='function'&&retroGraphics()){paintRetroProjectile(c,s,s.kind==='borgPlasma'?'#6effa1':s.kind==='torpedo'?'#ffb04a':'#55ff79');return;}
   c.save();c.translate(s.x,s.y);c.rotate(Math.atan2(s.vy,s.vx)+Math.PI/2);c.globalCompositeOperation='lighter';
   const color=s.kind==='borgPlasma'?'#6effa1':s.kind==='torpedo'?'#ffb04a':'#55ff79';
   c.strokeStyle=color;c.shadowColor=color;c.shadowBlur=11;c.lineCap='round';c.lineWidth=s.r>8?7:4;
