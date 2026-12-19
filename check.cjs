@@ -1735,7 +1735,7 @@ check('Death Star has a dramatically larger hull, layered shields, armor and wea
  const cube=advance('arcade'),station=advance('starfighter');
  const stats=station.imperialDeathStar&&station.spriteLength===350&&station.r>cube.r&&station.hp>=cube.hp*3.39&&station.maxShield>=cube.maxShield*2.79&&station.maxSecondaryShield>=cube.maxSecondaryShield*2.29&&station.armor===.32&&station.damage>=cube.damage*1.49&&station.interval<cube.interval;
  station.y=210;station.arrival=state.time;station.fire=99;state.shots=[];state.beams=[];enemyVolley(station);
- const superlaser=state.beams.length===3&&state.beams.every(b=>b.owner===station&&b.originY>90)&&state.shots.length===4;
+ const superlaser=state.beams.length===1&&state.beams.every(b=>b.owner===station&&b.superlaser&&Math.abs(b.offset-60.5208)<.01&&Math.abs(b.originY+76.5625)<.01)&&state.shots.length===4;
  station.secondaryCharge={remaining:0,pulsesLeft:5,aimX:state.player.x,aimY:PY};updateSecondaryBattery(station,0);
  const battery=state.shots.some(s=>s.source==='imperialBattery'&&s.damage>4)&&station.secondaryCharge.pulsesLeft===4;
  stats&&superlaser&&battery
@@ -2118,4 +2118,19 @@ check('Starfighter menu theme follows the game selection and remains separate fr
  state.mode='briefing';gameModeSelector.value='campaign';gameModeSelector.onchange();syncScreen();
  const federation=ui.gameShell.dataset.menuTheme==='campaign'&&ui.gameShell.dataset.screen==='menu';
  ui.gameShell.dataset=prior;gameModeSelector.value=mode;gameModeSelector.onchange();imperial&&game&&federation
+`);
+
+check('Death Star superlaser tracks the scaled dish through aim lock and deals damage only once', `
+ let valid=true;
+ for(const length of [350,400]){
+  state=fresh('medium');state.mode='playing';state.player.x=500;spawn('cube',500);
+  const owner=state.enemies[0];Object.assign(owner,{imperialDeathStar:true,spriteLength:length,y:220,fire:99,speed:0,arrival:0,damage:50});
+  enemyVolley(owner);const b=state.beams[0],mount=starfighterMode.superlaserMount(length);
+  valid=valid&&state.beams.length===1&&Math.abs(b.x-owner.x-mount.offset)<1e-6&&Math.abs(b.y-owner.y-mount.originY)<1e-6;
+  state.shots=[];b.age=b.charge-.2;b.aimX=state.player.x;owner.x+=20;owner.base+=20;
+  update(.01);valid=valid&&b.aimX===500&&Math.abs(b.x-owner.x-mount.offset)<1e-6;
+  update(.2);const shield=state.player.shield;valid=valid&&b.fired&&shield<100;
+  update(.08);valid=valid&&state.player.shield===shield;
+ }
+ valid
 `);

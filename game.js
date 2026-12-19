@@ -2240,7 +2240,14 @@ function enemyVolley(e,aim){
   const chargingOwners=new Set(state.beams.filter(b=>b.owner.hull>0).map(b=>b.owner));if(!chargingOwners.has(e)&&chargingOwners.size>=(aggressiveMode()?2:1))return;
   const lead=state.difficulty==='q'?0.55:state.difficulty==='easy'?0.25:state.difficulty==='hard'?0.45:0.35;
   const aim=Math.max(120,Math.min(W-120,state.player.x+(state.player.vx||0)*lead));
-  for(let i=0;i<3;i++){const fan=(i-1)*(e.imperialDeathStar?125:95),offset=(i-1)*(e.imperialDeathStar?70:e.type==='cube'?40:6),originY=e.imperialDeathStar?e.r*.68:20;state.beams.push({x:e.x+offset,y:e.y+originY,offset,originY,fan,aimX:aim+fan,aimY:PY,age:0,charge:difficultyRules().beamCharge+(e.imperialDeathStar?.65:e.type==='cube'?.35:0)+i*.18,damage:e.damage,fired:false,owner:e});}
+  if(e.imperialDeathStar){
+   if(state.beams.some(b=>b.owner===e&&!b.fired))return false;
+   const {offset,originY}=starfighterMode.superlaserMount(e.spriteLength);
+   state.beams.push({x:e.x+offset,y:e.y+originY,offset,originY,fan:0,aimX:aim,aimY:PY,age:0,charge:difficultyRules().beamCharge+.65,damage:e.damage,fired:false,owner:e,superlaser:true});
+  }else for(let i=0;i<3;i++){
+   const fan=(i-1)*95,offset=(i-1)*(e.type==='cube'?40:6),originY=20;
+   state.beams.push({x:e.x+offset,y:e.y+originY,offset,originY,fan,aimX:aim+fan,aimY:PY,age:0,charge:difficultyRules().beamCharge+(e.type==='cube'?.35:0)+i*.18,damage:e.damage,fired:false,owner:e});
+  }
   if(e.type==='cube'){for(const dx of ports){const x=e.x+dx,y=e.y+(e.imperialDeathStar?e.r*.78:90),a=Math.atan2(PY-y,state.player.x-x),speed=(e.imperialDeathStar?125:85)*difficultyRules().projectile;state.shots.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r:10,damage:e.damage*0.65,side:'enemy',kind:'borgPlasma',launcher:e.type,life:10});}tone('borgPlasma');}
   tone('enemyCharge');return;
  }
@@ -3084,6 +3091,8 @@ function update(dt,syncHud=true){
  for(const beam of state.beams){beam.age+=dt;if(beam.owner.hull<=0&&!beam.fired){beam.age=99;continue;}
   const lock=state.difficulty==='q'?0.35:state.difficulty==='easy'?0.55:state.difficulty==='hard'?0.4:0.45;
   if(!beam.fired&&beam.age<beam.charge-lock){const lead=state.difficulty==='q'?0.55:state.difficulty==='easy'?0.25:state.difficulty==='hard'?0.45:0.35,target=Math.max(120,Math.min(W-120,p.x+(p.vx||0)*lead))+(beam.fan||0);beam.aimX+=(target-beam.aimX)*(1-Math.exp(-dt*(aggressiveMode()?5:3)));beam.aimY=PY;beam.x=beam.owner.x+(beam.offset||0);beam.y=beam.owner.y+(beam.originY??20);}
+  // The dish keeps moving even after the aim point locks. The damage ray and art share this mount.
+  if(beam.superlaser&&!beam.fired){beam.x=beam.owner.x+beam.offset;beam.y=beam.owner.y+beam.originY;}
   if(!beam.fired&&beam.age>=beam.charge){
    beam.fired=true;
    // Start the reload after the last beam and give the bridge a brief reprieve.
@@ -3103,7 +3112,7 @@ function update(dt,syncHud=true){
    }
   }
  }
- state.beams=state.beams.filter(b=>b.age<b.charge+0.22);
+ state.beams=state.beams.filter(b=>b.age<b.charge+(b.superlaser?.45:.22));
  state.shots=state.shots.filter(s=>s.life>0&&s.y>-70&&s.y<H+70&&s.x>-70&&s.x<W+70);
  state.enemies=state.enemies.filter(e=>{if(e.hull>0)return true;if(e.gone)return false;if(e.wing?.opening&&!e.wing.defensive)scatterPicket();if(e.name==='FEZ GAZAR')transmit('defeat-gazar','PATROL COMMANDER FEZ GAZAR','Then log it as something else. Bajork holds the next lane, USS Reckoning, and he does not file reports.');if(e.type==='courier')courierCaught();if(e.type==='mine'){burst(e.x,e.y,'#ff6a3d',14);return false;}if(e.type==='cube'){state.respawnsSuppressed=true;state.notice={text:state.arcade?.theme==='starfighter'?'DEATH STAR DESTROYED / REINFORCEMENTS CUT OFF':'COMMAND CUBE DESTROYED / REINFORCEMENTS CUT OFF',until:state.time+5};}if(Object.hasOwn(MINIBOSSES,e.type))miniBossDefeated(e);state.kills++;burst(e.x,e.y,'#ffb25d',35);tone('explosion');dropHullSalvage(e);dropShieldSalvage(e);return false;});
  if(state.playtest==='obsidian'&&state.enemies.length===0){
@@ -3475,7 +3484,7 @@ function draw(){
  }
  if(typeof paintBeam==='function'){
   for(const beam of state.beams){
-   if(!state.gate?.fleetDefense||beam.fired)paintBeam(ctx,beam,PY);
+   if(!beam.superlaser&&(!state.gate?.fleetDefense||beam.fired))paintBeam(ctx,beam,PY);
   }
  }
  if(typeof paintConvoyPassage==='function')paintConvoyPassage(ctx,state.convoyPassage,state.time);
@@ -3557,6 +3566,7 @@ function draw(){
    ctx.restore();
   }
  }
+ if(typeof paintBeam==='function')for(const beam of state.beams)if(beam.superlaser)paintBeam(ctx,beam,PY);
  for(const s of state.shots){if(state.arcade?.theme==='starfighter'&&s.side==='enemy'){starfighterMode.paintShot(ctx,s);continue;}if(typeof paintWeapon==='function'){paintWeapon(ctx,s,state.time);continue;}ctx.save();ctx.shadowBlur=12;ctx.shadowColor=ctx.fillStyle=s.side==='enemy'?'#b5f07c':s.kind==='torpedo'?'#ffb066':s.kind==='disruptor'?'#a6ffc7':'#86dfff';if(s.kind==='phaser')ctx.fillRect(s.x-1.5,s.y-13,3,24);else{ellipse(s.x,s.y,s.r,s.r,ctx.fillStyle);if(s.kind==='torpedo'){ctx.fillStyle='#fff1cc';ctx.fillRect(s.x-2,s.y-9,4,18);ctx.fillRect(s.x-9,s.y-2,18,4);}}ctx.restore();}
  if(state.player.hull>0){ship(state.player.x,PY,'player',state.player.shield/state.player.maxShield,state.player.flash,state.player.impacts);
   if(state.arcade)arcadeMode.paint(ctx);

@@ -19,6 +19,10 @@ const starfighterMode=(()=>{
  function isDestroyer(type){return (enemyIndex[type]??3)===3;}
  function enemyName(type){return enemyNames[enemyIndex[type]??3];}
  function size(id){return ships[id]?.length??110;}
+ // The source sprite is 454 x 480, with its dish hub at roughly pixel (310,135).
+ // Use logical sprite length, rather than collision radius or display resolution.
+ function superlaserMount(length){return {offset:(310-227)/480*length,originY:(135-240)/480*length};}
+
  function mount(id,bank,tube=false){
   if(tube){const tubes={resolute:[8,-35],meridian:[0,-45],reckoning:[8,-46],aurelian:[7,-43],colossus:[8,-48],falcon:[19,-45]};const [x,y]=tubes[id];return [bank*x,y];}
   if(id==='resolute')return [Math.sign(bank)*24,-25];
@@ -36,6 +40,12 @@ const starfighterMode=(()=>{
    const k=length/Math.max(img.naturalHeight,img.naturalWidth);
    const draw=typeof drawSharpSprite==='function'?(...args)=>drawSharpSprite(c,img,...args):(...args)=>c.drawImage(img,...args);
    draw(-img.naturalWidth*k/2,-img.naturalHeight*k/2,img.naturalWidth*k,img.naturalHeight*k);
+  }else if(enemy&&key==='enemy-4'){
+   c.scale(length/100,length/100);c.fillStyle='#747a82';c.strokeStyle='#d0d5dc';c.lineWidth=1.5;
+   c.beginPath();c.ellipse(0,0,47,49,0,0,Math.PI*2);c.fill();c.stroke();
+   c.fillStyle='#29333b';c.fillRect(-45,-2,90,5);
+   c.beginPath();c.ellipse(17.3,-21.9,13,15,0,0,Math.PI*2);c.fill();c.stroke();
+   c.fillStyle='#aaff9a';c.fillRect(15.3,-23.9,4,4);
   }else if(id==='falcon'&&!enemy){
    // Temporary original freighter silhouette until approved artwork is supplied.
    const r=length/2;c.scale(r/50,r/50);
@@ -62,5 +72,5 @@ const starfighterMode=(()=>{
   c.strokeStyle=color;c.shadowColor=color;c.shadowBlur=11;c.lineCap='round';c.lineWidth=s.r>8?7:4;
   c.beginPath();c.moveTo(0,-13);c.lineTo(0,18);c.stroke();c.shadowBlur=0;c.strokeStyle='#ecfff1';c.lineWidth=1.6;c.stroke();c.restore();
  }
- return {ships,ids,url,active,paint,size,mount,isDestroyer,enemyName,paintShot};
+ return {ships,ids,url,active,paint,size,superlaserMount,mount,isDestroyer,enemyName,paintShot};
 })();

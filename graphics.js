@@ -13,7 +13,10 @@ function paintRetroShip(c,id,length,enemy=false,theme='fleet'){
  function poly(points,color){c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();c.stroke();}
  function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);c.strokeRect(x,y,w,h);}
  function oval(x,y,w,h,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fill();c.stroke();}
- if(enemy&&(id==='cube'||id==='sphere'||id==='enemy-4')){
+ if(enemy&&id==='enemy-4'){
+  c.strokeStyle='#a4adb5';oval(0,0,47,49,'#68717a');box(-45,-2,90,4,'#29323a');
+  oval(-17.3,21.9,13,15,'#38444a');oval(-17.3,21.9,3,3,'#9eea8a');
+ }else if(enemy&&(id==='cube'||id==='sphere')){
   c.strokeStyle='#81d68b';if(id==='cube')box(-43,-43,86,86,'#263c31');else oval(0,0,44,44,'#263c31');
   for(let i=-22;i<=22;i+=22){c.fillStyle='#66c76e';c.fillRect(i-2,-25,4,50);c.fillRect(-25,i-2,50,4);}
  }else if(theme==='starfighter'){
@@ -838,7 +841,38 @@ function paintTargetPhaser(c,trace){
  c.fillStyle='#fffefd';c.fillRect(0,-power.coreWidth/2,length,power.coreWidth);
  c.restore();
 }
+// The emitter ring, convergence point, warning and collision ray all share the measured dish origin.
+function paintDeathStarSuperlaser(c,beam,playerY){
+ const length=beam.owner.spriteLength??350,x=beam.x,y=beam.y,dx=beam.aimX-x,dy=(beam.aimY??playerY)-y,
+  distance=Math.hypot(dx,dy)||1,ux=dx/distance,uy=dy/distance,focusX=x+ux*length*.205,focusY=y+uy*length*.205,
+  endX=beam.blockedX??x+ux*1800,endY=beam.blockedY??y+uy*1800,
+  progress=Math.min(1,beam.age/beam.charge),fade=beam.fired?Math.max(0,1-(beam.age-beam.charge)/.45):1,
+  retro=retroGraphics();
+ c.save();c.globalCompositeOperation=retro?'source-over':'screen';c.lineCap='round';
+ function ray(ax,ay,bx,by,width,color,alpha){
+  c.globalAlpha=alpha;c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke();
+ }
+ if(!beam.fired){
+  c.setLineDash([8,10]);ray(focusX,focusY,endX,endY,2,'#78ff9b',.15+.5*progress);c.setLineDash([]);
+ }
+ c.shadowColor='#52ff63';c.shadowBlur=retro?0:beam.fired?19:8*progress;
+ for(let i=0;i<8;i++){
+  const angle=i*Math.PI/4,ax=x+Math.cos(angle)*length*.123,ay=y+Math.sin(angle)*length*.14;
+  const power=beam.fired?fade:Math.max(0,(progress-i*.045)/.7)*.66;
+  ray(ax,ay,focusX,focusY,beam.fired?4.5:1+progress*2,'#68ff65',Math.min(1,power));
+  if(beam.fired&&!retro)ray(ax,ay,focusX,focusY,1.5,'#ddffd1',fade*.9);
+ }
+ if(beam.fired){
+  if(!retro)ray(focusX,focusY,endX,endY,42,'#3dff57',fade*.24);
+  ray(focusX,focusY,endX,endY,retro?18:25,'#5bff71',fade);
+  if(!retro)ray(focusX,focusY,endX,endY,8,'#deffd9',fade);
+ }else if(progress>.5){
+  c.globalAlpha=(progress-.5)*1.7;c.fillStyle='#adff9e';c.beginPath();c.arc(focusX,focusY,2+progress*7,0,Math.PI*2);c.fill();
+ }
+ c.restore();
+}
 function paintBeam(c,beam,playerY){
+ if(beam.superlaser){paintDeathStarSuperlaser(c,beam,playerY);return;}
 
  const power=weaponVisual({...beam,side:'enemy'}),color=beam.owner?.imperialDeathStar?'#63ff8d':power.color;
  c.save();const dx=beam.aimX-beam.x,dy=(beam.aimY??playerY)-beam.y,length=Math.hypot(dx,dy)||1,endX=beam.blockedX??(beam.x+dx/length*1300),endY=beam.blockedY??(beam.y+dy/length*1300);
