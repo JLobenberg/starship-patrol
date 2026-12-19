@@ -50,7 +50,7 @@ check('Arcade clears waves, scores points and saves its best separately from Cam
   window.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
   document.getElementById('gameMode').value='arcade';ui.difficulty.value='medium';arcadeMode.start('reckoning');
   const fleet=state.enemies.length;
-  const opened=state.arcade.wave===1&&state.enemies.filter(e=>!e.paper).length===5&&fleet===14&&!state.journey&&
+  const opened=state.arcade.wave===1&&state.enemies.filter(e=>!e.paper).length===3&&fleet===7&&!state.journey&&
    state.arcade.ship==="reckoning"&&state.unlocks.length===0;
   state.player.hull=50;state.player.shield=40;
   for(const enemy of state.enemies)enemy.hull=0;
@@ -1537,7 +1537,7 @@ check('Arcade wide playfield retains fleet composition and permits flight to the
  const oldW=W;
  (()=>{try{
   setBattlefieldWidth(1500);ui.difficulty.value='medium';arcadeMode.start('reckoning');
-  const correct=state.enemies.length===14&&state.player.x===750;
+  const correct=state.enemies.length===7&&state.player.x===750;
   state.player.x=W-51;keys.add('KeyD');update(.1);keys.clear();
   return correct&&state.player.x===W-48&&state.enemies.every(e=>e.x>=0&&e.x<=W);
  }finally{setBattlefieldWidth(oldW);}})()
@@ -1709,13 +1709,20 @@ check('Y-wing ion cannon has 18 charges and faster cooling while Meridian rechar
  arcadeMode.shoot('Space');const old=original.arrayAmmo===5&&original.arrayNext===1.5;
  first&&quick&&sustained&&cooled&&old
 `);
-check('Imperial Arcade begins with more than twice the ships, grows to 52, and leaves Trek fleets unchanged', `
- arcadeMode.start('reckoning','starfighter');const r=state.arcade;
- const first=state.enemies.length===30&&state.enemies.filter(e=>!e.paper).length===10;
- let largest=state.enemies.length,limited=true,bossWave=false;
- for(let i=1;i<20;i++){state.enemies=[];arcadeMode.update();state.time=r.nextWaveAt;arcadeMode.update();largest=Math.max(largest,state.enemies.length);limited=limited&&state.enemies.length<=52;if(r.wave===5)bossWave=state.enemies.length===42;}
- arcadeMode.start('reckoning');
- first&&limited&&bossWave&&largest===52&&state.enemies.length===14&&state.enemies.filter(e=>!e.paper).length===5
+check('Both Arcade modes begin gently and ramp to large fighter-heavy fleets', `
+ let ok=true;
+ for(const [theme,first,firstCombat,bossCount,cap,growth] of [['arcade',7,3,19,56,3],['starfighter',10,4,26,76,4]]){
+  arcadeMode.start('reckoning',theme);const run=state.arcade;state.horde=null;
+  ok=ok&&state.enemies.length===first&&state.enemies.filter(e=>!e.paper).length===firstCombat;
+  for(let wave=2;wave<=24;wave++){
+   state.enemies=[];arcadeMode.update();state.time=run.nextWaveAt;arcadeMode.update();
+   ok=ok&&run.wave===wave&&state.enemies.length===Math.min(cap,first+growth*(wave-1));
+   if(wave===5)ok=ok&&state.enemies.length===bossCount&&state.enemies.filter(e=>e.type==='cube').length===1;
+   if(wave>=10)ok=ok&&state.enemies.filter(e=>e.paper).length>state.enemies.length/2;
+  }
+  ok=ok&&state.enemies.length===cap;
+ }
+ ok
 `);
 check('Death Star has a dramatically larger hull, layered shields, armor and weapons than the original Borg boss', `
  ui.difficulty.value='medium';
@@ -1738,7 +1745,7 @@ check('Both Arcade modes repeatedly warn of and deploy exactly 30 diverse ambush
   state.enemies=[];
   for(let i=0;i<6;i++){state.time=h.at;arcadeMode.update();}
   const deployed=state.enemies.filter(e=>e.arcadeAmbush===1);
-  ok=ok&&deployed.length===30&&deployed.filter(e=>light.has(e.type)).length===22&&new Set(deployed.map(e=>e.type)).size>=11&&deployed.every(e=>e.ambusher&&e.type!=='cube')&&state.horde.number===2&&state.horde.at-state.time===24;
+  ok=ok&&deployed.length===30&&deployed.filter(e=>light.has(e.type)).length===22&&new Set(deployed.map(e=>e.type)).size>=11&&deployed.every(e=>e.ambusher&&e.type!=='cube')&&state.horde.number===2&&Math.abs(state.horde.at-state.time-55)<1e-6;
   if(theme==='starfighter')ok=ok&&deployed.filter(e=>e.imperialDestroyer).length===2;
   state.enemies=[];state.time=state.horde.at;arcadeMode.update();
   ok=ok&&state.enemies.length===5&&state.enemies.every(e=>e.arcadeAmbush===2);
@@ -1747,7 +1754,7 @@ check('Both Arcade modes repeatedly warn of and deploy exactly 30 diverse ambush
 `);
 check('Ambush population limit queues squadrons, preserves every arrival and cannot prematurely clear a wave', `
  arcadeMode.start('reckoning');const run=state.arcade,h=state.horde;
- for(let i=0;i<20;i++)spawn('fighter',200);
+ for(let i=0;i<27;i++)spawn('fighter',200);
  state.time=h.at;arcadeMode.update();const blocked=h.nextGroup===0&&h.waitingForRoom&&state.enemies.length===34;
  state.enemies=[];state.time=h.at;arcadeMode.update();const first=h.nextGroup===1&&state.enemies.length===5&&!h.waitingForRoom;
  state.enemies=[];state.time=h.at-.1;arcadeMode.update();const noClear=run.cleared===0&&run.nextWaveAt===null;

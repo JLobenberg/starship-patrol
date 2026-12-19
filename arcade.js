@@ -15,7 +15,7 @@ const arcadeMode = (() => {
  const HIT_DAMAGE=0.7,HEAVY_SHIELDS=0.3,CUBE_HULL=0.6,BORG_RELOAD=1.8;
  const BORG_WAVE_INTERVAL=5,BORG_SHIELD_GROWTH=0.2,FIRST_CUBE_HULL_BOOST=1.2;
  // Paper ships fill out each wave: one bolt destroys them and few shoot back.
- const PAPER_HULL=8,SHIP_LIMIT=22,IMPERIAL_SHIP_LIMIT=52;
+ const PAPER_HULL=8,SHIP_LIMIT=56,IMPERIAL_SHIP_LIMIT=76;
 
  // Offsets are in playfield pixels at the rendered Arcade scale. The mirrored
  // Reckoning has its own 144px bitmap; the composites use a 110px baseline.
@@ -379,6 +379,13 @@ const arcadeMode = (() => {
   try{window.localStorage.setItem('starship-patrol.'+(run.theme??'arcade')+'-best.'+state.difficulty+'.'+run.ship,String(run.best));}catch{}
  }
 
+ // Small opening groups, then progressively larger fighter-heavy fleets.
+ function waveRoster(run){
+  const imperial=run.theme==='starfighter',wave=run.wave;
+  const total=imperial?Math.min(IMPERIAL_SHIP_LIMIT,10+4*(wave-1)):Math.min(SHIP_LIMIT,7+3*(wave-1));
+  const combat=imperial?Math.min(20,4+Math.floor(wave*.65)):Math.min(16,3+Math.floor(wave/2));
+  return {total,combat};
+ }
  function launchWave(run){
   run.wave++;
   run.nextWaveAt=null;
@@ -392,11 +399,11 @@ const arcadeMode = (() => {
   const borgShieldScale=borg?1+(run.wave/BORG_WAVE_INTERVAL-1)*BORG_SHIELD_GROWTH:1;
   const formation=formations[(run.wave-1)%formations.length];
   const imperial=run.theme==='starfighter';
-  const count=imperial?Math.min(20,10+Math.floor((run.wave-1)/2)):Math.min(11,5+Math.floor((run.wave-1)/2));
+  const {total,combat:count}=waveRoster(run);
   const opening=Math.min(imperial?6:5,count),center=Math.floor(opening/2);
   for(let slot=0;slot<count;slot++){
-   const rankStart=imperial?Math.floor(slot/opening)*opening:slot<opening?0:opening;
-   const rank=imperial?Math.min(opening,count-rankStart):slot<opening?opening:count-opening;
+   const rankStart=Math.floor(slot/opening)*opening;
+   const rank=Math.min(opening,count-rankStart);
    const lane=slot-rankStart;
    let x=W*(0.13+0.74*(lane+0.5)/rank);
    if(imperial&&borg&&slot<opening){
@@ -406,13 +413,13 @@ const arcadeMode = (() => {
    if(borg)type=slot===center?'cube':slot%2===0?'sphere':type;
    spawn(type,x,state.next);
    const enemy=state.enemies.at(-1);
-   enemy.arrival=state.time+(imperial?Math.floor(slot/opening)*2.0+lane*.16:slot<opening?slot*.14:2.4+(slot-opening)*.75);
+   enemy.arrival=state.time+Math.floor(slot/opening)*(imperial?2.0:2.2)+lane*.16;
    soften(enemy,borgShieldScale);
    if(imperial)outfitImperial(enemy,run);
    if(enemy.type==='cube'&&run.wave===BORG_WAVE_INTERVAL)enemy.hull=enemy.hp*=FIRST_CUBE_HULL_BOOST;
   }
-  // Borg assaults bring a thinner swarm.
-  launchSwarm(run,imperial?Math.min(IMPERIAL_SHIP_LIMIT-count,(borg?20:18)+run.wave*2):Math.min(SHIP_LIMIT-count,borg?6:8+run.wave));
+  // Boss waves still have escorts; small ships make up most of every growing fleet.
+  launchSwarm(run,total-count);
   state.notice={text:borg?`WAVE ${run.wave} / ${run.theme==='starfighter'?'IMPERIAL SIEGE':'BORG ASSAULT'}`:`WAVE ${run.wave}`,until:state.time+2.5};
  }
 
@@ -450,14 +457,14 @@ const arcadeMode = (() => {
 
  // Paper ships arrive in groups of four through the fight.
  function launchSwarm(run,total){
-  const imperial=run.theme==='starfighter',groupSize=imperial?6:4;
+  const imperial=run.theme==='starfighter',groupSize=imperial?6:5;
   for(let i=0;i<total;i++){
    const group=Math.floor(i/groupSize),x=W*(0.14+0.72*((i%groupSize+0.5*(group%2))/groupSize));
    spawn(group%3===2?'swarm':'fighter',x,state.next);
    const enemy=state.enemies.at(-1);
    Object.assign(enemy,{paper:true,hp:PAPER_HULL,hull:PAPER_HULL,shield:0,maxShield:1,secondaryShield:0,maxSecondaryShield:0,
     damage:Math.min(enemy.damage,4),interval:7,fire:i%(imperial?3:4)===0?3+group:Infinity});
-   enemy.arrival=state.time+.8+group*(imperial?1.45:2.2)+(i%groupSize)*.12;
+   enemy.arrival=state.time+.8+group*(imperial?1.45:1.75)+(i%groupSize)*.12;
   }
  }
 
@@ -471,8 +478,8 @@ const arcadeMode = (() => {
   ['swarm','warden','raider','scout','fighter'],
   ['fighter','gunship','skirmisher','scout','swarm']
  ];
- const AMBUSH_FIRST={easy:22,medium:18,hard:15,q:12};
- const AMBUSH_REPEAT={easy:28,medium:24,hard:20,q:17};
+ const AMBUSH_FIRST={easy:50,medium:40,hard:32,q:25};
+ const AMBUSH_REPEAT={easy:65,medium:55,hard:45,q:35};
  function arcadeAmbushPlan(number=1){
   // Rotate group order and lanes per event; each roster remains exactly 30.
   const groups=AMBUSH_WINGS.map((_,index)=>{
@@ -485,7 +492,7 @@ const arcadeMode = (() => {
   const h=state.horde;
   if(!h?.arcade||h.done||run.nextWaveAt!==null||state.time<h.at)return;
   const group=h.groups[h.nextGroup];if(!group)return;
-  const imperial=run.theme==='starfighter',limit=imperial?64:34;
+  const imperial=run.theme==='starfighter',limit=Math.max(34,waveRoster(run).total+12);
   if(state.enemies.length+group.length>limit){h.waitingForRoom=true;h.at=state.time+.8;return;}
   h.waitingForRoom=false;
   const first=h.nextGroup===0;
