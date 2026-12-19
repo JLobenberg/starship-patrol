@@ -163,7 +163,35 @@ main:is(:fullscreen,.desktop-fullscreen) footer{display:none}
 #gameShell[data-screen="menu"] .viewport{grid-column:1;grid-row:1;position:relative;top:auto;width:100%;height:max(480px,calc(100dvh - 110px));}
 #gameShell[data-screen="menu"]{max-width:none;}
 #gameShell[data-screen="menu"] #game{width:100%;height:100%;opacity:0}
-#gameShell[data-screen="menu"] #overlay{padding:clamp(12px,3vw,32px)}
+/* Keep the approved flagship artwork behind the console, never over live gameplay. */
+#gameShell[data-screen="menu"] #overlay{
+ padding:clamp(12px,3vw,32px);
+ background-color:#050c15;
+ background-image:radial-gradient(ellipse at 50% 49%,#030912a8 0%,#06101b85 39%,#06101b38 75%,#03091270 100%),url('assets/menu-reckoning.webp');
+ background-size:cover,cover;
+ background-position:center,center;
+ background-repeat:no-repeat;
+ border-color:#0c1a28;
+ box-shadow:inset 0 0 0 1px #82b5d05e,inset 0 0 85px #01040b9c;
+}
+#gameShell[data-screen="menu"] #overlay:before{
+ background-image:linear-gradient(#9adfff13 1px,transparent 1px),linear-gradient(90deg,#9adfff13 1px,transparent 1px);
+ background-size:48px 48px;
+ mask-image:radial-gradient(ellipse at center,#0003 16%,#000a 60%,#000 100%);
+}
+#gameShell[data-screen="menu"] #title,
+#gameShell[data-screen="menu"] #message,
+#gameShell[data-screen="menu"] #gameModeField,
+#gameShell[data-screen="menu"] #menuSettings summary,
+#gameShell[data-screen="menu"] #playtestMenu summary{text-shadow:0 2px 8px #000,0 0 16px #02060e}
+#gameShell[data-screen="menu"] #howToPlay{background:#081522e6}
+@media(max-width:640px){
+ #gameShell[data-screen="menu"] #overlay{
+  background-image:radial-gradient(ellipse at 50% 49%,#030912c2 0%,#06101b95 45%,#06101b45 100%),url('assets/menu-reckoning.webp'),url('assets/halcyon-veil.webp');
+  background-size:cover,auto 48%,cover;
+  background-position:center,center 12%,center;
+ }
+}
 #gameShell[data-screen="menu"] #menuSettings{display:block;width:min(620px,100%);margin:10px auto 0}
 #menuSettings summary{cursor:pointer;color:var(--blue);font-size:13px}
 #menuSettingsPanels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px;text-align:left}
