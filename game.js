@@ -44,6 +44,8 @@ function aggressiveMode(){return state.difficulty==='hard'||state.difficulty==='
 const ENEMY_FLEET_GROWTH=0.1,ENEMY_POPULATION_CAP=22,ENEMY_DURABILITY_MULTIPLIER=1.25,ENEMY_SHIELD_MULTIPLIER=1.25;
 const AMBUSH_WARNING_TIME=5;
 const SHIELD_DROP_CHANCE={easy:0.9,medium:0.75,hard:0.6,q:0.45};
+const ARCADE_SHIELD_DROP_CHANCE={easy:.40,medium:.25,hard:.18,q:.12};
+const ARCADE_SHIELD_PICKUP_CAP={easy:4,medium:3,hard:2,q:2};
 const REPAIR_STATION_SECTORS=new Set([2,6,10,14,18,22]);
 const DOCK_RANGE=175,DOCK_BAY_OFFSET=96,DOCK_APPROACH_TIME=0.72,DOCK_EXIT_TIME=0.48;
 const FULL_STATION_REPAIR_TIME=10;
@@ -1685,11 +1687,12 @@ function projectileOverlaps(shot,x,y,radius){
 function burst(x,y,color,n=15){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=30+Math.random()*140;state.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0.4+Math.random()*0.5,color});}}
 function dropShieldPickup(pickup){
  if(!shieldsOnline())return false;
+ if(state.arcade&&state.pickups.filter(p=>p.kind!=='hull'&&!p.used&&p.y<=H+30).length>=ARCADE_SHIELD_PICKUP_CAP[state.difficulty])return false;
  state.pickups.push(pickup);
  return true;
 }
 function dropShieldSalvage(enemy){
- if(['scout','swarm','sphere','fighter','dreadnought'].includes(enemy.type)||Math.random()>=SHIELD_DROP_CHANCE[state.difficulty])return;
+ if(['scout','swarm','sphere','fighter','dreadnought'].includes(enemy.type)||Math.random()>=(state.arcade?ARCADE_SHIELD_DROP_CHANCE:SHIELD_DROP_CHANCE)[state.difficulty])return;
  dropShieldPickup({x:enemy.x,y:enemy.y,amount:enemy.type==='cruiser'||enemy.type==='cube'?55:25});
 }
 function dropHullSalvage(enemy){

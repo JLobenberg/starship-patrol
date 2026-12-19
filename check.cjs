@@ -1754,3 +1754,20 @@ check('Ambush population limit queues squadrons, preserves every arrival and can
  for(let i=1;i<6;i++){state.time=h.at;arcadeMode.update();}
  blocked&&first&&noClear&&state.enemies.length===25&&state.horde.number===2
 `);
+check('Both Arcade modes have identical reduced shield salvage chance and a difficulty-specific field cap', `
+ const random=Math.random;let ok=true;
+ try{
+  for(const theme of ['arcade','starfighter'])for(const [difficulty,chance,cap] of [['easy',.4,4],['medium',.25,3],['hard',.18,2],['q',.12,2]]){
+   ui.difficulty.value=difficulty;arcadeMode.start('reckoning',theme);
+   const enemy={type:'raider',x:200,y:200};
+   Math.random=()=>chance;dropShieldSalvage(enemy);ok=ok&&state.pickups.length===0;
+   Math.random=()=>chance-.001;state.pickups.push({kind:'hull',x:100,y:300,amount:15});
+   for(let i=0;i<10;i++)dropShieldSalvage(enemy);
+   ok=ok&&state.pickups.filter(p=>p.kind!=='hull').length===cap;
+   state.pickups[1].used=true;dropShieldSalvage(enemy);
+   ok=ok&&state.pickups.filter(p=>p.kind!=='hull'&&!p.used).length===cap;
+  }
+  state=fresh('medium');Math.random=()=>.5;for(let i=0;i<10;i++)dropShieldSalvage({type:'raider',x:200,y:200});
+  ok&&state.pickups.length===10
+ }finally{Math.random=random;ui.difficulty.value='medium';}
+`);
