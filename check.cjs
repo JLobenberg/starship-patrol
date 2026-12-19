@@ -1702,7 +1702,7 @@ check('Y-wing heavy proton bomb hits harder and clears ships beyond the old blas
  arcadeMode.start('meridian');arcadeMode.shoot('Q');const original=state.arcade.rounds[0];
  blast&&bwing.kind==='tricobalt'&&bwing.power===160&&original.kind==='tricobalt'&&original.power===145
 `);
-check('Y-wing ion cannon has 18 charges and faster cooling while Meridian recharge remains unchanged', `
+check('Y-wing ion cannon keeps its 18 charges and fast cooling; Meridian gets a larger, faster-recharging array', `
  arcadeMode.start('meridian','starfighter');const ion=state.arcade;
  arcadeMode.shoot('Space');const first=ion.arrayAmmo===17&&ion.arrayNext===.45;
  state.time=.46;arcadeMode.shoot('Space');const quick=ion.arrayAmmo===17&&Math.abs(ion.arrayNext-.91)<.0001;
@@ -1711,8 +1711,19 @@ check('Y-wing ion cannon has 18 charges and faster cooling while Meridian rechar
  state.time+=10;arcadeMode.shoot('Space');const cooled=ion.arrayAmmo===17;
  arcadeMode.start('meridian');const original=state.arcade;
  state.enemies=[];spawn('cruiser',state.player.x);Object.assign(state.enemies[0],{arrival:0,y:PY-180,shield:100,hull:100});
- arcadeMode.shoot('Space');const old=original.arrayAmmo===5&&original.arrayNext===1.5;
- first&&quick&&sustained&&cooled&&old
+ arcadeMode.shoot('Space');const buffed=original.arrayAmmo===11&&original.arrayNext===.85;
+ first&&quick&&sustained&&cooled&&buffed
+`);
+check('Meridian can sustain continuous adaptive phaser fire for six seconds before needing recovery', `
+ arcadeMode.start('meridian');state.enemies=[];spawn('cruiser',state.player.x);
+ Object.assign(state.enemies[0],{arrival:0,y:PY-180,shield:10000,hull:10000});
+ const run=state.arcade;let fired=true;
+ for(let i=0;i<18;i++){
+  state.time=i*.34;arcadeMode.shoot('Space');
+  fired=fired&&Math.abs(run.ready.Space-(state.time+.33))<1e-8;
+ }
+ state.time=20;arcadeMode.shoot('Space');
+ fired&&run.arrayAmmo===11&&Math.abs(run.arrayNext-20.85)<1e-8
 `);
 check('Both Arcade modes begin gently and ramp to large fighter-heavy fleets', `
  ui.difficulty.value='medium';let ok=true;

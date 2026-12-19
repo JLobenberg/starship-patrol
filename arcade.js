@@ -59,7 +59,7 @@ const arcadeMode = (() => {
  }
 // Meridian array magazine, modelled on photon torpedoes: ARRAY_CAPACITY pulses, spent one per shot,
  // reloaded one at a time (ARRAY_RELOAD each) once the magazine is no longer full; empty means no fire until one reloads.
- const ARRAY_CAPACITY=6,ARRAY_RELOAD=1.5;
+ const ARRAY_CAPACITY=12,ARRAY_RELOAD=.85;
  const ION_CAPACITY=18,ION_RELOAD=.45;
  function arraySpec(run){return run.theme==='starfighter'?[ION_CAPACITY,ION_RELOAD]:[ARRAY_CAPACITY,ARRAY_RELOAD];}
  function arrayRefill(run,now){
