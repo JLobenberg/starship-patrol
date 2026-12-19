@@ -2025,3 +2025,18 @@ check('Cartoony is a separate persisted visual preset and keeps the standard sim
   console.log('PASS Cartoony draws prototype skies, ships and distinct projectiles without textures or gradients');
  }catch(e){console.error('FAIL Cartoony prototype: '+e.message);process.exitCode=1;}
 }
+
+check('Expanded campaign story cards trigger at sector entry and retain dismissal through checkpoints', `
+ let valid=true;
+ for(const sector of [3,7,11,15,18,23]){
+  state=fresh('medium');state.mode='playing';state.story={seen:new Set()};state.next=sector-1;state.distance=encounters[sector-1].at;state.quietUntil=0;
+  updateJourney();
+  const id='entry-'+sector;
+  valid=valid&&state.mode==='story'&&state.story.current===id&&state.journey.nextWave===0&&state.enemies.length===0;
+  dismissStory();
+  valid=valid&&state.story.seen.has(id)&&!showStory(id);
+  updateJourney();
+  valid=valid&&state.journey.nextWave===1&&state.enemies.length>0;
+ }
+ valid&&storyCards['entry-3'][2].includes('Mara Sen')&&storyCards['entry-23'][2].includes('Mara Sen')
+`);
