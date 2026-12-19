@@ -1934,3 +1934,32 @@ check('Aurelian beam sweeps a stationary formation with regular movement keys in
  keys.clear();
  first.hull<=964&&swept.hull<=964&&second.hull<=964&&miss.hull===1000&&state.player.x>x+90
 `);
+
+check('Three campaign slots keep independent difficulty and sector progress, preserve legacy Slot 1, and confirm deletion', `
+ const prior=window.localStorage,oldConfirm=window.confirm,storage=new Map();
+ try{
+  window.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)};
+  const field=document.getElementById('gameMode');field.value='campaign';activeSaveSlot=1;
+  const player=Object.fromEntries(SAVED_STATS.map(stat=>[stat,fresh().player[stat]]));
+  const legacy=JSON.stringify({version:1,index:3,kills:18,upgrades:[],unlocks:['torpedo'],difficulty:'easy',supply:19000,player});
+  storage.set(SAVE_KEY,legacy);state=fresh();showCampaignSlots();
+  const menu=!document.getElementById('campaignSlots').hidden&&ui.start.hidden&&document.getElementById('slotProgress1').textContent==='Easy · Sector 4'&&document.getElementById('slotProgress2').textContent==='Empty';
+  document.getElementById('slotDifficulty2').value='hard';document.getElementById('slotPlay2').onclick();
+  const newHard=activeSaveSlot===2&&state.difficulty==='hard';
+  state.mode='playing';state.next=7;state.kills=31;pause();savePatrol();
+  const second=storage.get(saveSlotKey(2)),savedSecond=readSavedPatrol(2)?.index===7&&readSavedPatrol(2)?.difficulty==='hard'&&ui.saveStatus.textContent.includes('Slot 2');
+  state=fresh();showCampaignSlots();document.getElementById('slotDifficulty3').value='q';selectCampaignSlot(3);
+  const newQ=activeSaveSlot===3&&state.difficulty==='q';
+  state.mode='playing';state.next=11;state.kills=71;pause();savePatrol();
+  const savedThird=readSavedPatrol(3)?.index===11&&readSavedPatrol(3)?.difficulty==='q';
+  state=fresh();showCampaignSlots();const label=document.getElementById('slotProgress2').textContent==='Hard · Sector 8';
+  selectCampaignSlot(2);const resumed=state.mode==='playing'&&state.difficulty==='hard'&&state.next===7&&state.kills===31&&activeSaveSlot===2;
+  state=fresh();showCampaignSlots();window.confirm=()=>false;deleteCampaignSlot(3);
+  const canceled=!!readSavedPatrol(3);window.confirm=()=>true;deleteCampaignSlot(3);
+  const deleted=readSavedPatrol(3)===null&&document.getElementById('slotProgress3').textContent==='Empty';
+  field.value='arcade';showCampaignSlots();const hidden=document.getElementById('campaignSlots').hidden;
+  field.value='campaign';showCampaignSlots();selectCampaignSlot(1);
+  const oldResumed=state.mode==='playing'&&state.difficulty==='easy'&&state.next===3&&activeSaveSlot===1;
+  menu&&newHard&&savedSecond&&newQ&&savedThird&&label&&resumed&&canceled&&deleted&&hidden&&oldResumed&&storage.get(SAVE_KEY)===legacy&&storage.get(saveSlotKey(2))===second
+ }finally{window.localStorage=prior;window.confirm=oldConfirm;activeSaveSlot=1;document.getElementById('gameMode').value='campaign';}
+`);

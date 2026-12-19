@@ -889,7 +889,7 @@ function showHowToPlay(){
 }
 function overlay(label,title,message,button){if(typeof dogfightMode!=='undefined')dogfightMode.closePicker();ui.overlay.hidden=false;ui.overlay.className='overlay';ui.label.textContent=label;ui.title.textContent=title;ui.message.textContent=message;ui.start.textContent=button;ui.start.hidden=false;ui.storySkip.hidden=true;ui.continue.hidden=true;ui.choices.hidden=true;ui.save.hidden=true;ui.load.hidden=true;ui.saveStatus.hidden=true;const bajorkShortcut=state.playtest==='bajork';
  document.getElementById('gameModeField').hidden=!['briefing','lost','won'].includes(state.mode);
- showHowToPlay();
+ showHowToPlay();showCampaignSlots();
  document.getElementById('playtestMenu').hidden=bajorkShortcut||!(['briefing','lost','won'].includes(state.mode)||(state.mode==='paused'&&state.playtest));}
 const PLAYTEST_SCENARIOS={
  forward:{sector:2,wave:2,modules:[]},
@@ -994,6 +994,10 @@ function restoreSectorMidpoint(checkpoint){
 }
 
 const SAVE_KEY='starship-patrol.checkpoint';
+const SAVE_SLOTS=[1,2,3];
+// Slot 1 keeps the original storage key, preserving all existing saved patrols.
+let activeSaveSlot=1;
+function saveSlotKey(slot){return slot===1?SAVE_KEY: SAVE_KEY+'.'+slot;}
 const SAVED_STATS=['x','maxHull','maxShield','recharge','phaserDamage','torpedoDamage','torpedoReload','damageFactor'];
 function validBajorkCheckpoint(index,checkpoint){
  if(checkpoint===undefined)return true;
@@ -1017,9 +1021,10 @@ function validSectorMidpoint(index,midpoint){
   REBUILD_CLOCK_FIELDS.every(field=>(field==='t0'?rebuild[field]===null:rebuild[field]===undefined)||
    (Number.isFinite(rebuild[field])&&rebuild[field]<=0));
 }
-function readSavedPatrol(){
+function readSavedPatrol(slot=activeSaveSlot){
+ if(!SAVE_SLOTS.includes(slot))return null;
  try{
-  const save=JSON.parse(window.localStorage.getItem(SAVE_KEY));
+  const save=JSON.parse(window.localStorage.getItem(saveSlotKey(slot)));
   if(save?.version!==1||!Number.isInteger(save.index)||!encounters[save.index]||
      !Object.hasOwn(difficulties,save.difficulty)||!Number.isSafeInteger(save.kills)||save.kills<0||
      !Number.isFinite(save.supply)||!Array.isArray(save.upgrades)||
@@ -1055,16 +1060,16 @@ function savePatrol(){
  player.photonSplashBonus=checkpoint.player.photonSplashBonus;
  try{
   const storySeen=checkpoint.storySeen??[...(state.story?.seen??[])];
-  window.localStorage.setItem(SAVE_KEY,JSON.stringify({...checkpoint,version:1,player,storySeen}));
-  showSaveStatus(checkpoint.midpoint?`Sector ${checkpoint.index+1} halfway checkpoint saved.`:
-   checkpoint.bajork?'Wayfarer arrival checkpoint saved.':`Sector ${checkpoint.index+1} checkpoint saved. Saving again replaces this checkpoint.`);
+  window.localStorage.setItem(saveSlotKey(activeSaveSlot),JSON.stringify({...checkpoint,version:1,player,storySeen,savedAt:Date.now()}));
+  showSaveStatus('Slot '+activeSaveSlot+' · '+(checkpoint.midpoint?`Sector ${checkpoint.index+1} halfway checkpoint saved.`:
+   checkpoint.bajork?'Wayfarer arrival checkpoint saved.':`Sector ${checkpoint.index+1} checkpoint saved. Saving again replaces this checkpoint.`));
  }catch{showSaveStatus('The browser could not save your checkpoint.');}
  ui.save.blur();
 }
-function loadPatrol(){
- if(state.mode!=='briefing')return;
- const checkpoint=readSavedPatrol();
- if(checkpoint){configureBattlefield();if(W!==BASE_W)checkpoint.player.x=W/2;ui.load.blur();restoreCheckpoint(checkpoint,0);}
+function loadPatrol(slot=activeSaveSlot){
+ if(state.mode!=='briefing'||!SAVE_SLOTS.includes(slot))return;
+ const checkpoint=readSavedPatrol(slot);
+ if(checkpoint){activeSaveSlot=slot;configureBattlefield();if(W!==BASE_W)checkpoint.player.x=W/2;ui.load.blur();restoreCheckpoint(checkpoint,0);}
  else{ui.load.hidden=true;showSaveStatus('The saved patrol is unavailable.');}
 }
 function nextPatrol(){return state.journey?encounters[state.journey.index].waves[state.journey.nextWave]??null:null;}
@@ -1199,16 +1204,40 @@ function restoreCheckpoint(checkpoint,time){
 }
 ui.continue.onclick=continueSector;
 ui.save.onclick=savePatrol;
-ui.load.onclick=loadPatrol;
-let savedPatrol=readSavedPatrol();
-function showSavedPatrolButton(){
- if(savedPatrol){
-  ui.load.textContent=savedPatrol.midpoint?`Load patrol / Sector ${savedPatrol.index+1} halfway`:
-   savedPatrol.bajork?'Load patrol / Wayfarer arrival':`Load patrol / Sector ${savedPatrol.index+1}`;
-  ui.load.hidden=false;
+ui.load.onclick=()=>loadPatrol();
+function showCampaignSlots(){
+ const panel=document.getElementById('campaignSlots');
+ const visible=state.mode==='briefing'&&(document.getElementById('gameMode').value||'campaign')==='campaign';
+ panel.hidden=!visible;ui.load.hidden=true;
+ if(!visible)return;
+ ui.start.hidden=true;
+ for(const slot of SAVE_SLOTS){
+  const save=readSavedPatrol(slot),progress=document.getElementById('slotProgress'+slot),checkpoint=document.getElementById('slotCheckpoint'+slot);
+  const difficulty=document.getElementById('slotDifficulty'+slot),play=document.getElementById('slotPlay'+slot),remove=document.getElementById('slotDelete'+slot);
+  progress.textContent=save?(save.difficulty==='q'?'Q':difficulties[save.difficulty].name)+' · Sector '+(save.index+1):'Empty';
+  checkpoint.hidden=!save;
+  checkpoint.textContent=save?(save.midpoint?'Halfway checkpoint':save.bajork?'Wayfarer arrival':'Sector entrance')+(Number.isFinite(save.savedAt)?' · '+new Date(save.savedAt).toLocaleDateString():''):'';
+  difficulty.hidden=Boolean(save);remove.hidden=!save;
+  if(!save&&!Object.hasOwn(difficulties,difficulty.value))difficulty.value=ui.difficulty.value||'medium';
+  play.textContent=save?'Resume':'New campaign';
+  play.onclick=()=>selectCampaignSlot(slot);
+  remove.onclick=()=>deleteCampaignSlot(slot);
  }
 }
-showSavedPatrolButton();
+function selectCampaignSlot(slot){
+ if(state.mode!=='briefing'||(document.getElementById('gameMode').value||'campaign')!=='campaign'||!SAVE_SLOTS.includes(slot))return;
+ if(readSavedPatrol(slot)){loadPatrol(slot);return;}
+ activeSaveSlot=slot;
+ ui.difficulty.value=document.getElementById('slotDifficulty'+slot).value||'medium';
+ start();
+}
+function deleteCampaignSlot(slot){
+ if(state.mode!=='briefing'||(document.getElementById('gameMode').value||'campaign')!=='campaign'||!SAVE_SLOTS.includes(slot)||!readSavedPatrol(slot))return;
+ if(!window.confirm('Delete the saved campaign in Slot '+slot+'? This cannot be undone.'))return;
+ try{window.localStorage.removeItem(saveSlotKey(slot));showCampaignSlots();}
+ catch{showSaveStatus('The browser could not delete your checkpoint.');}
+}
+showCampaignSlots();
 function offerUpgrades(){
  state.mode='upgrade';keys.clear();state.ultimate=null;state.forwardBeam=null;state.disruptorBurst=null;state.player.torpedoQueued=0;state.shots=[];soundstage?.setAmbience(false);
  state.moduleRefit=state.next%REFIT_INTERVAL===2;
@@ -1230,9 +1259,9 @@ function chooseUpgrade(index){
  canvas.focus({preventScroll:true});updateAlarm();hud();tone('refitInstall');requestGameFrame();if(state.next===4)showStory('chapter-1');return true;
 }
 for(let i=0;i<3;i++)ui[`choice${i}`].onclick=()=>chooseUpgrade(i);
-function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();keys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest||state.arcade||state.dogfight)||(!state.journey&&!state.gate&&!encounters[state.next]);if(!ui.save.hidden)showSaveStatus((state.journey||state.gate)&&state.midSectorCheckpoint?'Save resumes at the sector halfway point with a repaired ship.':state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});requestGameFrame();}}
+function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();keys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest||state.arcade||state.dogfight)||(!state.journey&&!state.gate&&!encounters[state.next]);if(!ui.save.hidden){ui.save.textContent='Save checkpoint / Slot '+activeSaveSlot;showSaveStatus((state.journey||state.gate)&&state.midSectorCheckpoint?'Save resumes at the sector halfway point with a repaired ship.':state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});requestGameFrame();}}
 ui.storySkip.onclick=dismissStory;
-ui.start.onclick=()=>{if(state.mode==='story'){dismissStory();return;}if(state.mode==='upgrade')return;state.mode==='paused'?pause():start();ui.start.blur();};
+ui.start.onclick=()=>{if(state.mode==='story'){dismissStory();return;}if(state.mode==='upgrade')return;state.mode==='paused'?pause():['lost','won'].includes(state.mode)&&!state.arcade&&!state.dogfight&&!state.playtest?quitToMenu():start();ui.start.blur();};
 ui.pause.onclick=()=>{pause();ui.pause.blur();};
 ui.fullscreen.onclick=async()=>{
  ui.viewStatus.textContent='';
@@ -1318,7 +1347,7 @@ function handleKeyDown(e){
   return;
  }
  if(e.code==='KeyR'&&!e.repeat&&['lost','won'].includes(state.mode)){
-  start();
+  if(!state.arcade&&!state.dogfight&&!state.playtest)quitToMenu();else start();
   return;
  }
  if(state.dogfight){if(state.mode==='playing')dogfightMode.key(e);return;}
@@ -2985,7 +3014,7 @@ gameModeSelector.onchange=()=>{
  showHowToPlay();
  ui.start.hidden=false;
  ui.start.textContent=dogfight||arcade?'Choose ship':'Begin patrol';
- ui.load.hidden=arcade||dogfight||state.mode!=='briefing'||!savedPatrol;
+ showCampaignSlots();
  if(state.mode!=='briefing')return;
  ui.message.textContent=dogfight
   ?'Pick a Federation ship and duel enemy vessels in open space. Fly with the mouse, fire Q, W, E and R weapons, and manage heavy shields.'
@@ -3497,7 +3526,7 @@ function quitToMenu(){
  const portrait=document.getElementById('storyPortrait');
  if(portrait)portrait.hidden=true;
  overlay(mainMenu.label,mainMenu.title,mainMenu.message,mainMenu.button);
- savedPatrol=readSavedPatrol();showSavedPatrolButton();
+ activeSaveSlot=1;showCampaignSlots();
  document.getElementById('gameMode').onchange?.();
  hud();requestGameFrame();
 }
