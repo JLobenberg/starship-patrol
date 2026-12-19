@@ -2306,3 +2306,54 @@ check('Arcade alternate fire aliases, R3 switching and View pause work without s
  controllerSupport.step(testPad());controllerSupport.step(testPad([0,0,0,0],[8]));const resumed=state.mode==='playing';
  controllerSupport.step(null);alternate&&stillHeld&&released&&switched&&paused&&resumed
 `);
+
+// Synthetic controller events exercise the menu focus/scroll logic independently
+// from the canvas simulation, including repeat timing and native control events.
+sandbox.Event=class{constructor(type,options){this.type=type;this.bubbles=options?.bubbles;}};
+check('Controller menu navigation focuses, scrolls, adjusts settings, repeats and confirms', `
+ const originalQuery=document.querySelectorAll,originalFocus=document.activeElement;
+ const before={scrollHeight:ui.overlay.scrollHeight,clientHeight:ui.overlay.clientHeight,scrollBy:ui.overlay.scrollBy};
+ let clicked=0,scroll=0,changes=0,inputs=0;
+ const make=(tagName,extra={})=>({tagName,hidden:false,disabled:false,views:0,getClientRects(){return [1]},focus(){document.activeElement=this},scrollIntoView(){this.views++},click(){clicked++},...extra});
+ const select=make('SELECT',{selectedIndex:0,options:[1,2,3],dispatchEvent(e){if(e.type==='change')changes++}});
+ const range=make('INPUT',{type:'range',value:'25',stepUp(){this.value=String(+this.value+1)},stepDown(){this.value=String(+this.value-1)},dispatchEvent(e){if(e.type==='input')inputs++}});
+ const button=make('BUTTON'),hidden=make('BUTTON',{hidden:true}),disabled=make('BUTTON',{disabled:true});
+ document.querySelectorAll=selector=>selector.includes('#overlay')?[select,hidden,range,disabled,button]:[];
+ ui.overlay.scrollHeight=1200;ui.overlay.clientHeight=400;ui.overlay.scrollBy=({top})=>scroll+=top;
+ try{
+  controllerSupport.step(null);state=fresh();document.activeElement=null;
+  controllerSupport.step(testPad([0,0,0,0],[13]),1000);
+  const first=document.activeElement===select&&select.views===1;
+  controllerSupport.step(testPad([0,0,0,0],[15]),1020);
+  const adjusted=select.selectedIndex===1&&changes===1;
+  controllerSupport.step(testPad([0,1,0,0]),1040);
+  const stick=document.activeElement===range&&range.views===1;
+  controllerSupport.step(testPad([0,1,0,0]),1200);
+  const noEarlyRepeat=document.activeElement===range;
+  controllerSupport.step(testPad([0,1,0,0]),1400);
+  const repeated=document.activeElement===button;
+  controllerSupport.step(testPad([0,0,0,1]),1420);
+  const scrolled=scroll>0&&document.activeElement===button;
+  controllerSupport.step(testPad([0,0,0,0],[0]),1440);
+  controllerSupport.step(testPad([0,0,0,0],[0]),1460);
+  const confirmed=clicked===1;
+  controllerSupport.step(testPad([0,0,0,0],[12]),1480);
+  controllerSupport.step(testPad([0,0,0,0],[15]),1500);
+  const volume=document.activeElement===range&&range.value==='26'&&inputs===1;
+  first&&adjusted&&stick&&noEarlyRepeat&&repeated&&scrolled&&confirmed&&volume
+ }finally{controllerSupport.step(null);document.querySelectorAll=originalQuery;document.activeElement=originalFocus;Object.assign(ui.overlay,before);}
+`);
+check('Controller modal navigation stays inside dialog and B cancels instead of resuming behind it', `
+ const originalQuery=document.querySelectorAll,originalFocus=document.activeElement,dialog=ui.quitDialog;
+ const saved={open:dialog.open,close:dialog.close};
+ let result='',selectors=[];
+ const button={tagName:'BUTTON',getClientRects:()=>[1],focus(){document.activeElement=this},scrollIntoView(){}};
+ try{
+  state=fresh();state.mode='paused';dialog.open=true;dialog.close=value=>{result=value;dialog.open=false};
+  document.activeElement=null;document.querySelectorAll=s=>{selectors.push(s);return [button]};
+  controllerSupport.step(null);controllerSupport.step(testPad([0,0,0,0],[13]),1000);
+  const focused=document.activeElement===button&&selectors.every(s=>s.includes('#quitDialog')&&!s.includes('#overlay'));
+  controllerSupport.step(testPad([0,0,0,0],[1]),1020);
+  focused&&result==='stay'&&state.mode==='paused'
+ }finally{controllerSupport.step(null);Object.assign(dialog,saved);document.querySelectorAll=originalQuery;document.activeElement=originalFocus;}
+`);

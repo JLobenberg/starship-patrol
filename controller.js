@@ -9,6 +9,7 @@ const controllerSupport=(()=>{
  const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
  let previous=[],device=null,lastState=null,lastMode=null;
  let engagedArena=false,gamepadActive=false,lastAxes=[0,0,0,0];
+ let menuDirection=-1,menuRepeatAt=0,menuScrollAt=null;
  function hint(key){
   if(!gamepadActive)return key;
   const code=key==='Space'?key:'Key'+key;
@@ -39,48 +40,100 @@ const controllerSupport=(()=>{
   if(element&&element.textContent!==message)element.textContent=message;
   if(ui.gameShell.dataset&&ui.gameShell.dataset.controller!==String(device!==null))ui.gameShell.dataset.controller=String(device!==null);
  }
+ function resetMenuMotion(){menuDirection=-1;menuRepeatAt=0;menuScrollAt=null;}
  function menuNodes(){
-  const selector=ui.quitDialog?.open?'#quitDialog button':'#overlay button:not([disabled]), #overlay select:not([disabled]), #overlay summary';
-  return [...document.querySelectorAll?.(selector)??[]]
-   .filter(node=>!node.hidden&&node.getClientRects?.().length);
+  const controls='button:not([disabled]), select:not([disabled]), input[type="range"]:not([disabled]), summary';
+  const gather=root=>[...document.querySelectorAll?.(controls.split(', ').map(s=>root+' '+s).join(', '))??[]];
+  const nodes=ui.quitDialog?.open?gather('#quitDialog'):gather('#overlay');
+  // Pause settings live in the console, rather than inside the overlay.
+  if(!ui.quitDialog?.open&&state.mode==='paused')nodes.push(...gather('#missionSettingsPanel'),...gather('#audioSettingsPanel'));
+  if(!ui.quitDialog?.open&&['briefing','paused','lost','won'].includes(state.mode)&&ui.menuButton)nodes.push(ui.menuButton);
+  return [...new Set(nodes)].filter(node=>!node.hidden&&!node.disabled&&node.getClientRects?.().length);
  }
- function menuNavigation(edge){
-  if(![0,8,9,12,13,14,15].some(edge))return;
-  if((edge(9)||(state.arcade&&edge(8)))&&state.mode==='paused'){pause();return;}
-  if(edge(0)&&state.mode==='story'){dismissStory();return;}
-  const nodes=menuNodes();if(!nodes.length)return;
-  let focus=document.activeElement,index=nodes.indexOf(focus);
-  if(index<0){index=nodes.indexOf(ui.start);if(index<0)index=0;focus=nodes[index];}
-  if(edge(12)||edge(13)||edge(14)||edge(15)){
-   if(focus.tagName==='SELECT'&&(edge(14)||edge(15))){
-    focus.selectedIndex=Math.max(0,Math.min(focus.options.length-1,focus.selectedIndex+(edge(15)?1:-1)));
-    focus.dispatchEvent(new Event('change',{bubbles:true}));return;
-   }
-   const delta=edge(12)||edge(14)?-1:1;nodes[(index+delta+nodes.length)%nodes.length].focus();return;
+ function focusMenu(node){
+  if(!node)return;
+  node.focus?.({preventScroll:true});
+  node.scrollIntoView?.({block:'nearest',inline:'nearest',behavior:'instant'});
+ }
+ function navigationDirection(now,x,y,time){
+  let dir=-1;
+  if(now[12]||now[13]||now[14]||now[15]){
+   dir=now[12]?12:now[13]?13:now[14]?14:15;
+  }else if(Math.max(Math.abs(x),Math.abs(y))>.30){
+   dir=Math.abs(y)>=Math.abs(x)?(y<0?12:13):(x<0?14:15);
   }
+  if(dir<0){menuDirection=-1;return -1;}
+  if(dir!==menuDirection){menuDirection=dir;menuRepeatAt=time+350;return dir;}
+  if(time>=menuRepeatAt){menuRepeatAt=time+120;return dir;}
+  return -1;
+ }
+ function scrollMenu(y,time){
+  const dt=menuScrollAt===null?16:Math.max(0,Math.min(50,time-menuScrollAt));menuScrollAt=time;
+  if(Math.abs(y)<.12)return;
+  const focused=document.activeElement;
+  const panel=ui.quitDialog?.open?ui.quitDialog:focused?.closest?.('.console')||ui.overlay;
+  const distance=y*dt*.75;
+  if(panel&&panel.scrollHeight>panel.clientHeight)panel.scrollBy?.({top:distance,behavior:'instant'});
+  else if(!ui.quitDialog?.open)window.scrollBy?.({top:distance,behavior:'instant'});
+ }
+ function menuNavigation(edge,now,x,y,scrollY,time){
+  const dir=navigationDirection(now,x,y,time);
+  scrollMenu(scrollY,time);
+  if(!ui.quitDialog?.open&&(edge(9)||(state.arcade&&edge(8)))&&state.mode==='paused'){pause();return;}
+  if(!ui.quitDialog?.open&&edge(0)&&state.mode==='story'){dismissStory();return;}
+  if(edge(1)){
+   if(ui.quitDialog?.open){ui.quitDialog.close?.('stay');return;}
+   const details=document.activeElement?.closest?.('details[open]');
+   if(details){details.open=false;focusMenu(details.querySelector('summary'));return;}
+   if(state.mode==='paused'){pause();return;}
+   if(state.mode==='briefing'&&document.getElementById('dogfightShips')){quitToMenu();return;}
+  }
+  if(dir<0&&!edge(0)&&!edge(9))return;
+  const nodes=menuNodes();if(!nodes.length)return;
+  const focus=document.activeElement,index=nodes.indexOf(focus);
+  // First navigation selects a visible control without unexpectedly launching a game.
+  if(index<0){
+   const first=document.getElementById('dogfightShips')?.querySelector?.('button')||nodes[0];
+   focusMenu(nodes.includes(first)?first:nodes[0]);return;
+  }
+  const horizontal=dir===14||dir===15,delta=dir===12||dir===14?-1:1;
+  if(horizontal&&focus.tagName==='SELECT'){
+   const before=focus.selectedIndex;
+   focus.selectedIndex=Math.max(0,Math.min(focus.options.length-1,before+delta));
+   if(before!==focus.selectedIndex)focus.dispatchEvent(new Event('change',{bubbles:true}));
+   return;
+  }
+  if(horizontal&&focus.type==='range'){
+   const before=focus.value;
+   if(delta<0)focus.stepDown();else focus.stepUp();
+   if(before!==focus.value){focus.dispatchEvent(new Event('input',{bubbles:true}));focus.dispatchEvent(new Event('change',{bubbles:true}));}
+   return;
+  }
+  if(dir>=0){focusMenu(nodes[(index+delta+nodes.length)%nodes.length]);return;}
   if(edge(0)||edge(9)){
-   if(focus.tagName==='SELECT'){nodes[(index+1)%nodes.length].focus();return;}
+   if(focus.tagName==='SELECT'||focus.type==='range'){focusMenu(nodes[(index+1)%nodes.length]);return;}
    focus.click?.();
   }
  }
- function step(pad){
+ function step(pad,time=Date.now()){
   if(!pad||pad.connected===false||pad.mapping!=='standard'){
-   clear();previous=[];lastAxes=[0,0,0,0];device=null;setInput(false);status('No standard controller detected · press any button to connect');return;
+   clear();resetMenuMotion();previous=[];lastAxes=[0,0,0,0];device=null;setInput(false);status('No standard controller detected · press any button to connect');return;
   }
   const newDevice=device!==pad.index;
-  if(newDevice){clear();previous=pad.buttons.map((_,i)=>pressed(pad,i));device=pad.index;lastAxes=[0,0,0,0];}
+  if(newDevice){clear();resetMenuMotion();previous=state.mode==='playing'&&!ui.quitDialog?.open?pad.buttons.map((_,i)=>pressed(pad,i)):[];device=pad.index;lastAxes=[0,0,0,0];}
   status('Controller connected · Xbox layout');
   const now=pad.buttons.map((_,i)=>pressed(pad,i)),edge=i=>now[i]&&!previous[i];
-  if(lastState!==state||lastMode!==state.mode){clear();lastState=state;lastMode=state.mode;}
-  if(document.hidden){clear();previous=now;return;}
+  if(lastState!==state||lastMode!==state.mode){clear();resetMenuMotion();lastState=state;lastMode=state.mode;}
+  if(document.hidden){clear();resetMenuMotion();previous=now;return;}
   const [x,y]=vector(pad.axes?.[0],pad.axes?.[1]);
   const [ax,ay]=vector(pad.axes?.[2],pad.axes?.[3]);
   const axes=[x,y,ax,ay];
   if(now.some((down,i)=>down&&(newDevice||edge(i)))||axes.some((v,i)=>Math.abs(v)>.12&&Math.abs(v-lastAxes[i])>.12))setInput(true);
   lastAxes=axes;
   if(ui.quitDialog?.open||state.mode!=='playing'){
-   clear();menuNavigation(edge);previous=now;return;
+   clear();menuNavigation(edge,now,x,y,ay,time);previous=now;return;
   }
+  resetMenuMotion();
   if(edge(9)||(state.arcade&&edge(8))){clear();pause();previous=now;return;}
   if(state.station?.docking){clear();previous=now;return;}
   const mapping=state.dogfight?arenaBindings:state.arcade?arcadeBindings:bindings;
@@ -114,7 +167,7 @@ const controllerSupport=(()=>{
   window.addEventListener('keydown',keyboardInput,{capture:true});
   window.addEventListener('pointerdown',keyboardInput,{capture:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
-  window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===device){clear();device=null;previous=[];lastAxes=[0,0,0,0];setInput(false);}});
+  window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===device){clear();resetMenuMotion();device=null;previous=[];lastAxes=[0,0,0,0];setInput(false);}});
  }
  arcadeMode.setKeyHints(hint);
  return {step,vector,clear,hint,keyboardInput,isActive:()=>gamepadActive};
