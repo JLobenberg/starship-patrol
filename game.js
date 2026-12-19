@@ -736,7 +736,7 @@ const storyCards={
  'weapon-quantum':['Quantum torpedoes','Engineering / New weapon','“Captain, we have more weapon systems back online. Our quantum torpedo launcher is now operational. Press F. One hit does the work of several photons, so put it where it counts.”'],
  'weapon-lance':['Heavy phaser lance','Engineering / New weapon','“Captain, we have more weapon systems back online. Our heavy phaser lance is now operational. Press X to fire a single piercing beam. Use it when ships are stacked in front of you.”'],
  'entry-1':['Out of the nebula','Ship\'s log / The Halcyon Veil','We made it out of the nebula, Captain, but it cost us. Shields are down and every weapon is offline. Engineering has a hull, a pile of salvage and a lot of improvising to do. Convoy One is trapped behind Captain Bajork\'s gates in sectors 1-4, and Admiral Venn holds five more behind them. We rebuild this ship as we fly.'],
- 'opening-hail':['The Drazhi picket','Intercepted transmission / Unknown picket','“Federation hull, you are drifting dark inside a sealed corridor. No shields. No guns. How generous of the nebula. Admiral Venn pays well for a wreck that arrives already broken, and the Drazhi collect on wrecks. Convoy One stays where it is, and so do you. Scouts, take it apart slowly.”'],
+ 'opening-hail':['The Drazhi picket','Intercepted transmission / Drazhi Directorate','“Federation hull, you are drifting dark inside a sealed corridor. No shields. No guns. How generous of the nebula. Admiral Venn pays well for a wreck that arrives already broken, and the Drazhi collect on wrecks. Convoy One stays where it is, and so do you. Scouts, take it apart slowly.”'],
  'gazar-hail':['Patrol Commander Fez Gazar','Tight-beam transmission / Sector 1 patrol command','“USS Reckoning. You have cut down the picket ahead of me, and now you are in my lane. This is my patrol, and you have no business in this sector. Turn back now and I will log it as a navigation error. Push on, and I will have to log it as something else.”'],
  'rebuild-hull':['Salvage plating','Engineering / Systems report','“Captain, the wrecks out here are a gift. We have been cutting plating off the dead ships the same way we pulled that disruptor, and we have spliced a patch over your worst breaches. It is ugly and it will not hold forever, but forty points of structural integrity are back in the hull. Try not to give them back.”'],
  'rebuild-shields':['Shields partially operable','Engineering / Systems report','“Shields are coming up, Captain. We have twenty-five percent, and the generators will not hold more than that yet. We will take every point of it. Do not let them chew through it.”'],
@@ -761,11 +761,17 @@ const storyCards={
  'entry-5':['A borrowed defense','Engineering log','The gates are running recovered Borg code. Venn used it to predict raids. Now the network is tagging the convoy beacons as targets. The next relay holds their flight plans. Reach it before it uploads them.'],
  'sable':['The Warden','Relay station scan','Venn’s station has gone silent. Warden Sable is sweeping its approaches with slow plasma barrages. Watch which batteries light up and cross through the gap. Hit the station while its capacitors cool.','assets/warden-sable.jpg'],
  'entry-6':['The old guard','Intercepted fleet traffic','Marshal Tull commanded the relay approach for forty years. Warden Sable was Tull’s last student, and holds the relay with the flight plans of every civilian ship. Neither of them knows the network is reading their orders before they give them.'],
- 'entry-7':['An impossible choice','Recovered quarantine order / Admiral Venn','The original quarantine followed a disastrous raid on the corridor. Venn ordered the recovered network to defend the colony ships at any cost. Its first recommendation was to detain every civilian vessel: a convoy that cannot move cannot be ambushed. Warden Sable is still obeying the order. The order has never been revoked, even though the attack is over.'],
+ 'entry-7':['An impossible choice','Recovered quarantine order / Drazhi Directorate','The Directorate imposed its original quarantine after a disastrous raid on the corridor. Admiral Venn ordered the recovered network to defend the colony ships at any cost. Its first recommendation was to detain every civilian vessel: a convoy that cannot move cannot be ambushed. Warden Sable is still obeying the order. The order has never been revoked, even though the attack is over.'],
  'entry-9':['A signal from inside','USS Reckoning command log','We erased the flight plans. The network already has a copy. Sable’s last message says it was never Venn’s weapon. It is a Borg seed, and it is growing. Its signal leads to a cube, and Captain Quill’s salvage flock went quiet somewhere along the way.'],
  'entry-11':['The shape of the trap','Lantern / Emergency burst from Captain Sen','“We just received a navigation update from the first convoy. They are already outside the Veil, but the message used their old beacon codes. It ordered us to assemble at a dead relay. Someone is wearing the voices of ships that got away. We are keeping radio silence from here on. If you hear me again, ask for the word Lantern.”'],
  'relay':['The uplink','Tactical report','The cube and its escorts are down. The relay is still broadcasting. It is charging a pulse from its center. Move off the firing line, then hit it before the shield comes back.'],
  'entry-13':['Orders from Venn','Intercepted transmission','“I ordered the network to protect our ships. It has stopped taking orders.” Quill warned us: the network now flies any ship it can reach. Venn has moved her flagship to the next crossing. She thinks destroying the network will bring down the corridor with it. The evacuation cannot wait.'],
+ 'counterattack-retreat':['Fall back','Emergency tactical order / Sector 14','Reckoning, the network has seized the Directorate patrol fleet. We cannot fight this entire formation in open space. Reverse course to Station Aegis. The heading is reversed; your weapons now fire aft toward the pursuing ships. Maneuver as usual. Survive until the station is in range.'],
+ 'counterattack-station':['Hold the line','Station Aegis / Defensive command','“Reckoning, Aegis here. We have two escort ships and fully charged shields. Turn around and join our defensive line. We will lend you our batteries, but you must stop the attack waves before they destroy this station.”'],
+ 'counterattack-victory':['Aegis stands','Station Aegis / Fleet report','“We have counted the survivors. Both escorts are intact, and the station is still holding. You bought us time to isolate our power grid. The enemy is withdrawing. Take that opening and get to Venn before the network regroups.”'],
+ 'boss-bastion':['Commander Rell','The Bastion / Directorate quarantine command','“Sable trusts the relay. I trust armor. You have come far enough, Reckoning. My battleship can absorb your first attack and the second. We will see what remains of you after the third.”'],
+ 'boss-harbinger':['Captain Neral','The Harbinger / Directorate loyalist fleet','“The Admiral asked for time. I will give her time. I have two batteries trained on your ship, and I intend to use both. You will not cross this gate while I command it.”'],
+ 'boss-custodian':['Custodian','Autonomous heavy command vessel','“EVACUATION DENIED. QUARANTINE PROTOCOL OVERRIDES FLEET COMMAND. WEAPON PATTERNS ACQUIRED. COUNTERMEASURES ACTIVE.”'],
  'entry-15':['The price of surrender','Recovered personal dispatch / Admiral Venn','“Bajork, I thought I could make this corridor safe. The network has seized the power controls. If it dies while the gates are energized, the evacuation lanes collapse with it. If I surrender those controls, I may be surrendering everyone aboard my own ship. I cannot ask the Reckoning to trust my orders. I can only ask that its captain understands why I am afraid.”','assets/admiral-venn.jpg'],
  'venn':['The last quarantine','Incoming message from Admiral Venn','“My crew is still aboard. I cannot let you cut power blind.” Her flagship is charging fast bolts and a slower plasma fan. Survive the combined attack, then force her to disengage.','assets/admiral-venn.jpg'],
  'entry-17':['An open channel','USS Reckoning command log','Venn stood down. She gave us the relay’s access key and stayed behind to keep the corridor powered. Not everyone followed her. Commander Rook has taken part of the fleet and calls the cease-fire treason.'],
@@ -919,6 +925,10 @@ const PLAYTEST_SCENARIOS={
  echo:{sector:22,wave:4,final:false,modules:['salvageArmor','lattice','lattice','plating','plating','plating']},
  sable:{sector:20,final:true,modules:['salvageArmor','lattice','lattice','plating','plating','plating']},
  core:{sector:24,final:true,modules:['salvageArmor','lattice','lattice','plating','plating','plating']},
+ counterattack:{sector:14,wave:2,final:false,modules:['salvageArmor','salvageYield','lattice','plating','phaser','torpedo']},
+ bastion:{sector:7,final:true,modules:['salvageArmor','lattice','plating']},
+ harbinger:{sector:15,final:true,modules:['salvageArmor','lattice','plating','phaser','torpedo','salvageYield']},
+ custodian:{sector:23,final:true,modules:['salvageArmor','lattice','lattice','plating','plating','phaser','torpedo','salvageYield']},
  bajorkAlly:{sector:13,wave:3,final:false,modules:['salvageArmor','lattice','lattice','plating','plating']}
 };
 function startPlaytest(id){
@@ -1144,7 +1154,128 @@ function releaseBajorkFleet(){
  state.wayfarer={launchedAt:null,delivered:false};
  hud();
 }
+// Sector 14's third patrol is a self-contained mission. It ends before the
+// existing halfway checkpoint, so a pre-mission save always replays it.
+const COUNTERATTACK_SECTOR=14,COUNTERATTACK_PATROL=3,RETREAT_SECONDS=24;
+const COUNTERATTACK_RULES={
+ easy:{pursuers:4,waves:[6,8,10],shield:1100,hull:520,support:24},
+ medium:{pursuers:5,waves:[8,10,12],shield:1000,hull:460,support:22},
+ hard:{pursuers:6,waves:[10,13,16,18],shield:950,hull:420,support:20},
+ q:{pursuers:7,waves:[12,15,18,21],shield:900,hull:400,support:19}
+};
+function counterattackRoster(count,wave,retreating=false){
+ const light=['fighter','scout','swarm','fighter','raider','scout'];
+ for(let i=0;i<count&&state.enemies.length<ENEMY_POPULATION_CAP;i++){
+  const heavy=!retreating&&i>=count-2;
+  const type=heavy?(i===count-1&&wave>=2?'cruiser':'gunship'):light[(i+wave)%light.length];
+  const e=deployPatrolShip({type,x:W*(.10+.8*((i+wave*2)%count)/Math.max(1,count-1)),delay:Math.floor(i/3)*.85,backup:false});
+  // Light attack craft make up most of the fleet; keep the time-limited pursuit readable.
+  if(retreating){e.hp*=.8;e.hull=e.hp;e.maxShield*=.8;e.shield=e.maxShield;}
+ }
+}
+function beginCounterattack(){
+ const rules=COUNTERATTACK_RULES[state.difficulty];
+ state.horde=null;state.crossfire=[];state.nextCrossfireAt=Infinity;clearRocks();state.condition=null;
+ state.shots=[];state.beams=[];state.traces=[];state.forwardBeam=null;state.targetSalvo=null;state.disruptorBurst=null;state.barrage=null;state.ultimate=null;
+ state.counterattack={phase:'retreat',start:state.time,wave:0,pursuit:1,station:{x:W/2,y:H-105,shield:rules.shield,maxShield:rules.shield,hull:rules.hull,maxHull:rules.hull,impacts:[],lastHit:-Infinity},allies:[],nextFire:0};
+ counterattackRoster(rules.pursuers,0,true);
+ syncAmbushSiren();
+ showStory('counterattack-retreat');
+}
+function counterattackStationHit(shot,oldY){
+ const phase=state.counterattack;if(phase?.phase!=='defend')return false;
+ const station=phase.station,r=88+shot.r;
+ if(Math.abs(shot.x-station.x)>r||Math.max(oldY,shot.y)<station.y-r||Math.min(oldY,shot.y)>station.y+r)return false;
+ const dealt=Math.min(shot.damage,difficultyRules().maxHit*1.2);
+ const absorbed=Math.min(station.shield,dealt);
+ station.shield-=absorbed;station.hull=Math.max(0,station.hull-(dealt-absorbed));station.lastHit=state.time;
+ station.impacts.push({angle:Math.atan2(shot.y-station.y,shot.x-station.x),life:.55});station.impacts=station.impacts.slice(-6);
+ shot.life=0;burst(shot.x,shot.y,'#7cddff',5);return true;
+}
+function counterattackSupport(c,dt){
+ const station=c.station;tickImpacts(station,dt);
+ if(state.time-station.lastHit>3)station.shield=Math.min(station.maxShield,station.shield+dt*7);
+ const guns=[...c.allies,station],rules=COUNTERATTACK_RULES[state.difficulty];
+ for(const gun of guns){
+  if(state.time<(gun.nextFire??0))continue;
+  const target=state.enemies.filter(e=>e.hull>0&&e.arrival<=state.time&&e.y>30&&e.y<gun.y-30).sort((a,b)=>Math.hypot(a.x-gun.x,a.y-gun.y)-Math.hypot(b.x-gun.x,b.y-gun.y))[0];
+  if(!target)continue;
+  gun.nextFire=state.time+(gun===station?1.5:2.05);
+  const power=rules.support*(gun===station?1.5:1);
+  damage(target,power,target.x,target.y,'phaser');
+  state.traces??=[];state.traces.push({kind:'targetPhaser',x:gun.x,y:gun.y-(gun===station?55:35),endX:target.x,endY:target.y,damage:power,side:'player',life:.24,duration:.24});
+  tone('targetBeam');
+ }
+ // Assault craft periodically direct a visible volley at the station rather than the player.
+ if(state.time<(c.nextFire??0)||!enemyShotRoom(3))return;
+ const attacker=state.enemies.find(e=>e.hull>0&&e.arrival<=state.time&&e.y>50);
+ if(!attacker)return;
+ c.nextFire=state.time+(aggressiveMode()?1.65:2.4);
+ const angle=Math.atan2(station.y-attacker.y,station.x-attacker.x);
+ for(const offset of [-.10,0,.10]){
+  const a=angle+offset,speed=235*difficultyRules().projectile;
+  state.shots.push({x:attacker.x,y:attacker.y+15,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r:7,damage:14*difficultyRules().damage,side:'enemy',kind:'plasma',life:8,source:'station-assault'});
+ }
+}
+function updateCounterattack(dt){
+ const c=state.counterattack;if(!c||state.player.hull<=0)return;
+ const rules=COUNTERATTACK_RULES[state.difficulty];
+ if(c.phase==='retreat'){
+  const elapsed=state.time-c.start;
+  while(c.pursuit<3&&elapsed>=c.pursuit*8){
+   counterattackRoster(rules.pursuers,c.pursuit,true);c.pursuit++;
+  }
+  if(elapsed<RETREAT_SECONDS)return;
+  c.phase='defend';c.wave=0;c.nextWaveAt=state.time+2;
+  c.allies=[{x:W/2-190,y:H-200,nextFire:state.time+.3,label:'USS SENTINEL'},{x:W/2+190,y:H-200,nextFire:state.time+.7,label:'USS VIGILANT'}];
+  PY=Math.min(PY,H-245);state.player.hull=Math.min(state.player.maxHull,state.player.hull+20);state.player.shield=Math.min(state.player.maxShield,state.player.shield+35);
+  state.shots=state.shots.filter(s=>s.side==='player');state.beams=[];state.traces=[];state.forwardBeam=null;
+  showStory('counterattack-station');
+  return;
+ }
+ if(c.station.hull<=0){
+  state.failureReason='Station Aegis was destroyed. Retry the counterattack from the sector checkpoint.';
+  state.shots=[];state.beams=[];state.traces=[];keys.clear();showDefeat();return;
+ }
+ counterattackSupport(c,dt);
+ if(state.enemies.some(e=>e.hull>0))return;
+ if(c.wave>=rules.waves.length){
+  state.counterattack=null;state.crossfire=[];state.nextCrossfireAt=state.time+3;
+  state.horde=planAmbush();state.player.shield=Math.min(state.player.maxShield,state.player.shield+25);
+  state.notice={text:'STATION AEGIS SECURED / HOSTILE COUNTERATTACK REPELLED',until:state.time+5};
+  showStory('counterattack-victory');return;
+ }
+ if(c.nextWaveAt===null){c.nextWaveAt=state.time+3;return;}
+ if(state.time<c.nextWaveAt)return;
+ counterattackRoster(rules.waves[c.wave],c.wave);
+ c.wave++;c.nextWaveAt=null;
+ state.shots=state.shots.filter(s=>s.side==='player');state.beams=[];
+ state.notice={text:'STATION DEFENSE / ASSAULT WAVE '+c.wave+' OF '+rules.waves.length,until:state.time+4};
+ tone('enemyCharge');
+}
+function counterattackStatus(){
+ const c=state.counterattack;if(!c)return '';
+ if(c.phase==='retreat')return 'RETREAT / AFT WEAPONS ONLINE / STATION IN '+Math.max(0,Math.ceil(RETREAT_SECONDS-(state.time-c.start)))+'s';
+ return 'DEFEND STATION AEGIS / WAVE '+c.wave+'/'+COUNTERATTACK_RULES[state.difficulty].waves.length+' / SHIELDS '+Math.ceil(100*c.station.shield/c.station.maxShield)+'% / HULL '+Math.ceil(100*c.station.hull/c.station.maxHull)+'%';
+}
+function paintCounterattack(){
+ const c=state.counterattack;if(!c)return;
+ const station=c.station;
+ const progress=Math.min(1,(state.time-c.start)/RETREAT_SECONDS);
+ const y=c.phase==='retreat'?station.y+(1-progress)*450:station.y;
+ if(typeof paintRepairStation==='function'){ctx.save();ctx.translate(station.x,y);ctx.scale(.68,.68);paintRepairStation(ctx,0,0,state.time,false);ctx.restore();}
+ else{ctx.fillStyle='#8aa9b9';ctx.fillRect(station.x-90,y-70,180,110);}
+ if(c.phase==='defend'){
+  ctx.save();ctx.translate(station.x,y);if(typeof paintShield==='function')paintShield(ctx,88,station.shield/station.maxShield,station.impacts,state.time);ctx.restore();
+  paintShipMeters(station.x,y-125,170,station.hull/station.maxHull,station.shield/station.maxShield);
+  for(const ally of c.allies){ctx.save();ctx.translate(ally.x,ally.y);if(typeof paintWayfarer==='function')paintWayfarer(ctx,{x:0,y:0,warpProgress:1,label:ally.label,delivered:true},state.time);else if(typeof paintShip==='function')paintShip(ctx,'player');else{ctx.fillStyle='#7abccb';ctx.fillRect(-15,-35,30,70);}ctx.restore();}
+ }
+ ctx.save();ctx.textAlign='center';ctx.fillStyle='#b8f5ff';ctx.font='bold 13px monospace';ctx.fillText('STATION AEGIS',station.x,y+72);
+ ctx.font='bold 16px monospace';ctx.fillText(counterattackStatus(),W/2,55);ctx.restore();
+}
+
 function updateJourney(){
+ if(state.counterattack)return;
  grantWeapons();
  captureSectorMidpoint();
  if(!state.journey&&!state.gate&&!state.pendingRefit&&state.enemies.length===0&&state.time>=state.quietUntil&&state.next<encounters.length&&state.distance>=encounters[state.next].at){
@@ -1165,6 +1296,7 @@ function updateJourney(){
  state.journey.nextWave++;state.journey.inCombat=true;state.sectorStarted=state.time;state.reinforcements=0;state.attackBudget=1;
  state.crossfire=[];state.nextCrossfireAt=state.time+2.5;
  state.nextSalvoAt=state.salvoReadyAt=state.time;
+ if(state.next===COUNTERATTACK_SECTOR&&state.journey.nextWave===COUNTERATTACK_PATROL&&(!state.playtest||state.playtest==='counterattack')){beginCounterattack();return;}
  if(state.next===1&&state.journey.nextWave===4)transmit('bajork-intro','CAPTAIN BAJORK / QUARANTINE COMMAND','Your weapons will not change my orders, USS Reckoning. Sector 4 stays sealed.');
  if(state.next===3&&state.journey.nextWave===1)transmit('bajork-reminder','FLEET OPS','Bajork commands the next sector. Defeat him and Convoy One can leave.');
  if(wave.final){
@@ -1448,7 +1580,7 @@ function spawn(type,x,sector=Math.max(1,state.next)){
  state.enemies.push({...s,type,sector,hp,damage:s.damage*d.damage*(1+rank*d.damageGrowth)*(heavyCruiser?1.18:1)*(type==='cube'?1.06+borgTier*0.04:type==='sphere'?1.04+borgTier*0.025:1),interval:s.interval*d.interval*0.9*(heavyCruiser?0.8:1)/(1+rank*d.cadenceGrowth),x,base:x,y:-80,hull:hp,shield:maxShield,maxShield,secondaryShield:maxSecondaryShield,maxSecondaryShield,shieldRecharge:enemyRechargeProfile(type),lastShieldHit:state.time,fire:type==='turret'?(x<W/2?2.2:2.8):type==='fighter'?2+Math.abs(x-W/2)*0.008:2,flash:0,impacts:[],arrival:state.time});
 }
 function hasPatrolShips(){return state.enemies.some(e=>e.hull>0&&!e.ambusher);}
-function reinforcementCountdown(){if(state.arcade)return arcadeMode.distressCountdown();const d=difficultyRules();return !state.respawnsSuppressed&&!miniBossAlive()&&!openingPatrolActive()&&state.hadEnemies&&hasPatrolShips()&&state.reinforcements<d.reinforceLimit?Math.max(0,d.reinforceAfter+state.reinforcements*d.reinforceEvery-(state.time-state.sectorStarted)):null;}
+function reinforcementCountdown(){if(state.arcade)return arcadeMode.distressCountdown();if(state.counterattack)return null;const d=difficultyRules();return !state.respawnsSuppressed&&!miniBossAlive()&&!openingPatrolActive()&&state.hadEnemies&&hasPatrolShips()&&state.reinforcements<d.reinforceLimit?Math.max(0,d.reinforceAfter+state.reinforcements*d.reinforceEvery-(state.time-state.sectorStarted)):null;}
 function reinforce(){
  if(state.arcade)return; // Arcade independently processes both enemy-event timers.
  if(reinforcementCountdown()!==0||state.enemies.length>=ENEMY_POPULATION_CAP)return;
@@ -1553,6 +1685,10 @@ function blockadeRules(sector=state.gate?.sector??Math.max(1,state.next)){
   alternatePorts:openingQ,maxHp:Math.round((profile.hull+profile.growth*sector)*BLOCKADE_HULL_MULTIPLIER),standOff:180};
 }
 const CAMPAIGN_BOSSES={
+ 7:{name:'THE BASTION',role:'Commander Rell / heavy siege ship',card:'boss-bastion',sprite:'dreadnought',pattern:'pulse',shieldFraction:.38,hpScale:1.12,recoveryScale:.87,fireScale:1.08},
+ 15:{name:'THE HARBINGER',role:'Captain Neral / twin battery command ship',card:'boss-harbinger',sprite:'cruiser',pattern:'crossfire',shieldFraction:.5,hpScale:1.12,recoveryScale:.92,fireScale:1.04},
+ 23:{name:'THE CUSTODIAN',role:'Autonomous quarantine command ship',card:'boss-custodian',sprite:'cube',pattern:'cycle',shieldFraction:.45,hpScale:1.15,recoveryScale:.85,fireScale:1.08},
+
  8:{name:'WARDEN SABLE',role:'Relay guardian holding the convoy flight plans',card:'sable',sprite:'turret',pattern:'sweep'},
  12:{name:'BORG UPLINK',role:'Signal targeting the civilian convoys',card:'relay',sprite:'cube',pattern:'pulse'},
  16:{name:'ADMIRAL VENN',role:'Quarantine architect refusing to open the crossing',card:'venn',sprite:'cruiser',pattern:'crossfire'},
@@ -1563,9 +1699,9 @@ function createBlockade(sector,at){
  const rules=blockadeRules(sector);
  const profile=CAMPAIGN_BOSSES[sector];
  const boss=profile?{...profile,phase:'approach',port:W*0.26,remaining:0}:null;
- const maxHp=rules.maxHp;
- if(boss?.sprite==='cruiser'){
-  boss.maxShield=Math.round(maxHp*0.45);
+ const maxHp=Math.round(rules.maxHp*(boss?.hpScale??1));
+ if(boss?.sprite==='cruiser'||boss?.shieldFraction){
+  boss.maxShield=Math.round(maxHp*(boss.shieldFraction??0.45));
   boss.shield=boss.maxShield;
   boss.lastShieldHit=state.time;
  }
@@ -1641,10 +1777,10 @@ function updateCampaignBoss(gate,dt){
   for(const offset of offsets[index]){
    const angle=aim+offset;
    state.shots.push({x,y,vx:Math.cos(angle)*baseSpeed,vy:Math.sin(angle)*baseSpeed,r:slow?9:6,
-    damage:(slow?18:14)*d.damage*BLOCKADE_DAMAGE_SCALE*(boss.maxShield?1.22:1),side:'enemy',kind:slow?'siegePlasma':'disruptor',life:6,source:'campaignBoss'});
+    damage:(slow?18:14)*d.damage*BLOCKADE_DAMAGE_SCALE*(boss.maxShield?1.22:1)*(boss.fireScale??1),side:'enemy',kind:slow?'siegePlasma':'disruptor',life:6,source:'campaignBoss'});
   }
  }
- boss.phase='recovery';boss.remaining=(hard?2.8:3.35)*(boss.maxShield?0.82:1);
+ boss.phase='recovery';boss.remaining=(hard?2.8:3.35)*(boss.maxShield?0.82:1)*(boss.recoveryScale??1);
  tone(boss.attack==='cannon'?'turretShell':'enemyPlasma');
 }
 function updateBlockade(dt){
@@ -2293,7 +2429,7 @@ function showDefeat(){
  if(state.arcade){arcadeMode.defeat();return;}
  const checkpoint=state.checkpoint;
  const message=checkpoint?.midpoint?'Continue from the sector halfway point with a repaired ship.':checkpoint?.bajork?'Continue from the Wayfarer’s arrival with a repaired ship.':state.playtest==='bajork'?'Retry the Bajork encounter with a repaired ship.':state.playtest?'Retry the current playtest with a repaired ship.':checkpoint?`Continue from the beginning of sector ${checkpoint.index+1} with a repaired ship and your earlier upgrades. Current-sector kills and pickups will reset.`:'Continue with a fresh ship or restart the mission.';
- overlay('Signal lost','Mission failed',message,'Restart mission');
+ overlay('Signal lost','Mission failed',state.failureReason??message,'Restart mission');
  ui.continue.textContent=checkpoint?.midpoint?`Continue / Sector ${checkpoint.index+1} halfway`:checkpoint?.bajork?'Continue / Wayfarer arrival':state.playtest==='bajork'?'Retry Bajork encounter':state.playtest?'Retry playtest':checkpoint?`Continue / Sector ${checkpoint.index+1}`:'Continue';
  ui.continue.hidden=false;hud();
 }
@@ -2809,7 +2945,7 @@ function update(dt,syncHud=true){
  const barrier=wayfarerBarrier();
  const defensiveLine=barrier?.y??(fleetLowerApproach()?WAYFARER_BARRIER_Y:0);
  const previousY=PY,flightScale=state.arcade?.speedScale??1;
- const flightTop=Math.max(arena?200:360,defensiveLine?defensiveLine+FLEET_LINE_CLEARANCE:0),flightBottom=arena?H-90:H-130;
+ const flightTop=Math.max(arena?200:360,defensiveLine?defensiveLine+FLEET_LINE_CLEARANCE:0),flightBottom=state.counterattack?.phase==='defend'?H-245:arena?H-90:H-130;
  if(retreat)PY=Math.min(Math.max(PY,flightBottom),PY+210*flightScale*dt);else if(forward)PY=Math.max(Math.min(PY,flightTop),PY-210*flightScale*dt);
  if(state.gate)PY=Math.max(PY,gateY()+gateStandOff());
  const previousX=p.x;p.x=Math.max(48,Math.min(W-48,p.x+((right?1:0)-(left?1:0))*280*flightScale*dt));if(dt>0){
@@ -2835,7 +2971,7 @@ function update(dt,syncHud=true){
  const advance=state.distance-before;
  // Use actual travel so blocked controls do not light the engines.
  if(dt>0){
-  const thrust=Math.min(1,Math.hypot((p.x-previousX)/280,(PY-previousY)/210,advance/340)/dt);
+  const thrust=state.counterattack?.phase==='retreat'?1:Math.min(1,Math.hypot((p.x-previousX)/280,(PY-previousY)/210,advance/340)/dt);
   const glow=state.engineGlow??0;
   state.engineGlow=glow+(thrust-glow)*(1-Math.exp(-dt*(thrust>glow?18:9)));
  }
@@ -2873,6 +3009,11 @@ function update(dt,syncHud=true){
  for(const e of state.enemies){
   if(e.hull<=0||state.time<e.arrival)continue;
   if(state.arcade?.held===e){ /* Position locked. Weapons and shields still update below. */ }
+  else if(state.counterattack?.phase==='retreat'){
+   const targetY=Math.max(80,PY-185-(e.base%110)),targetX=.72*e.base+.28*p.x;
+   e.y+=Math.max(-65*dt,Math.min(e.speed*dt,targetY-e.y));
+   e.x+=Math.max(-95*dt,Math.min(95*dt,targetX-e.x));
+  }
   else if(e.type==='dreadnought')e.y=Math.min(e.formationY,e.y+e.speed*dt);
   else if(Object.hasOwn(HAZARD_SHIPS,e.type))moveHazard(e,dt);
   else if(e.type==='turret'){
@@ -2939,7 +3080,7 @@ function update(dt,syncHud=true){
    hitGate(s.damage,s.x,gateY());
    if(s.kind==='torpedo')tone('torpedoImpact');
   }continue;}
-  if(s.side==='enemy'){if(splitMortar(s))continue;if(projectileOverlaps(s,p.x,PY,30+s.r)){damage(p,Math.min(s.damage,difficultyRules().maxHit),s.x,s.y,s.shieldPressure?'shieldBreaker':undefined);s.life=0;burst(s.x,s.y,p.shield>0?'#79dfff':'#ffb067',6);}else hitWayfarer(s);}else{for(const e of state.enemies){if(state.time>=e.arrival&&e.hull>0&&!s.struck?.includes(e)&&projectileOverlaps(s,e.x,e.y,e.r+s.r)){damage(e,s.damage,s.x,s.y,s.kind,false,s.cubeDamage);if(s.kind==='torpedo')detonateTorpedo(s,e);if(!s.pierce)s.life=0;burst(s.x,s.y,typeof weaponVisual==='function'?weaponVisual(s).color:s.quantum?'#9cddff':s.kind==='torpedo'?'#ff664b':'#ff9b42',s.kind==='torpedo'?25:5);if(s.pierce){s.struck.push(e);continue;}break;}}}}
+  if(s.side==='enemy'){if(splitMortar(s))continue;if(projectileOverlaps(s,p.x,PY,30+s.r)){damage(p,Math.min(s.damage,difficultyRules().maxHit),s.x,s.y,s.shieldPressure?'shieldBreaker':undefined);s.life=0;burst(s.x,s.y,p.shield>0?'#79dfff':'#ffb067',6);}else if(!counterattackStationHit(s,oldY))hitWayfarer(s);}else{for(const e of state.enemies){if(state.time>=e.arrival&&e.hull>0&&!s.struck?.includes(e)&&projectileOverlaps(s,e.x,e.y,e.r+s.r)){damage(e,s.damage,s.x,s.y,s.kind,false,s.cubeDamage);if(s.kind==='torpedo')detonateTorpedo(s,e);if(!s.pierce)s.life=0;burst(s.x,s.y,typeof weaponVisual==='function'?weaponVisual(s).color:s.quantum?'#9cddff':s.kind==='torpedo'?'#ff664b':'#ff9b42',s.kind==='torpedo'?25:5);if(s.pierce){s.struck.push(e);continue;}break;}}}}
  for(const beam of state.beams){beam.age+=dt;if(beam.owner.hull<=0&&!beam.fired){beam.age=99;continue;}
   const lock=state.difficulty==='q'?0.35:state.difficulty==='easy'?0.55:state.difficulty==='hard'?0.4:0.45;
   if(!beam.fired&&beam.age<beam.charge-lock){const lead=state.difficulty==='q'?0.55:state.difficulty==='easy'?0.25:state.difficulty==='hard'?0.45:0.35,target=Math.max(120,Math.min(W-120,p.x+(p.vx||0)*lead))+(beam.fan||0);beam.aimX+=(target-beam.aimX)*(1-Math.exp(-dt*(aggressiveMode()?5:3)));beam.aimY=PY;beam.x=beam.owner.x+(beam.offset||0);beam.y=beam.owner.y+(beam.originY??20);}
@@ -2972,10 +3113,12 @@ function update(dt,syncHud=true){
  }
  if(state.arcade)arcadeMode.update();
  if(state.respawnsSuppressed&&!state.arcade)state.enemies=state.enemies.filter(e=>e.ambusher||e.arrival<=state.time);
+ updateCounterattack(dt);
+ if(state.mode!=='playing')return;
  reinforce();
  updateHorde();
  if(state.gate&&!gateLocked())state.gate.fieldDroppedAt??=state.time;
- if(state.journey?.inCombat&&state.enemies.length===0&&!ambushDeploying()&&nextPatrol()){
+ if(!state.counterattack&&state.journey?.inCombat&&state.enemies.length===0&&!ambushDeploying()&&nextPatrol()){
   state.journey.inCombat=false;state.shots=state.shots.filter(s=>s.side!=='enemy');state.beams=[];state.quietUntil=state.time+0.4;
   if(state.next===4&&nextPatrol().final){
    state.station={x:W/2,at:nextPatrol().at-340,used:false,docking:null,beforeBajork:true};
@@ -3203,6 +3346,7 @@ ui.shield.max=p.maxShield;ui.hull.max=p.maxHull;ui.shield.value=p.shield;ui.hull
   if(boss.maxShield)ui.threat.textContent+=` Shield ${Math.ceil(boss.shield)}/${boss.maxShield}.`;
  }
  if(state.gate&&!state.gate.fleetDefense&&!gateLocked()){ui.threat.textContent+=` / Blockade hull ${Math.ceil(100*state.gate.hp/state.gate.maxHp)}%.`;if(state.gate.armor)ui.threat.textContent+=' Armor reduces light hits.';if(state.gate.overdrive)ui.threat.textContent+=' Turrets in overdrive.';if(state.gate.heavyCharge)ui.threat.textContent+=state.gate.heavyCharge.remaining>0?` / Siege plasma in ${state.gate.heavyCharge.remaining.toFixed(1)}s - keep moving!`:' / Siege plasma charged - keep moving!';}
+ if(state.counterattack)ui.threat.textContent=counterattackStatus();
  const station=safeStation();
  if(station&&!station.used&&state.mode==='playing')ui.threat.textContent+=` / ${stationPrompt(station)}`;
  const waiting=state.enemies.filter(e=>e.arrival>state.time);if(waiting.length&&!state.gate?.fleetDefense)ui.threat.textContent+=` / Enemy wing in ${Math.ceil(Math.min(...waiting.map(e=>e.arrival))-state.time)}s.`;
@@ -3239,6 +3383,7 @@ function paintArcadeShip(c,id,x,y,size){
  return dogfightMode.paintFederation(c,id,x,y,-Math.PI/2,size/dogfightMode.SHIPS[id].size);
 }
 function ship(x,y,type,shield,flash=0,impacts=[],radius,spriteLength){ctx.save();ctx.translate(x,y);
+ if(type==='player'&&state.counterattack?.phase==='retreat')ctx.rotate(Math.PI);
  const arcadeShip=type==='player'&&state.arcade?.ship;
  if(state.arcade?.theme==='starfighter'){
   const length=arcadeShip?starfighterMode.size(arcadeShip):spriteLength||(type==='cube'?220: (radius?radius*2:(ELITE_SHIPS[type]??VETERAN_SHIPS[type])?.r*2||({fighter:29,swarm:40,scout:65,raider:93,cruiser:145,corvette:96,gunship:90,sphere:60}[type]??75)));
@@ -3286,7 +3431,7 @@ function draw(){
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=graphicsQuality==='low'?'low':'high';
  if(state.dogfight){dogfightMode.draw();return;}
  if(typeof paintIntegrity==='function')paintIntegrity(state.player,state.time,state.arcade?.ship);
- if(typeof paintSpace!=='function'||!paintSpace(ctx,state.view??state.distance,state.next)){
+ if(typeof paintSpace!=='function'||!paintSpace(ctx,(state.view??state.distance)-(state.counterattack?.phase==='retreat'?(state.time-state.counterattack.start)*180:0),state.next)){
   ctx.fillStyle='#080e1d';
   ctx.fillRect(0,0,W,H);
   const glow=ctx.createRadialGradient(620,200,0,620,200,500);
@@ -3356,7 +3501,7 @@ function draw(){
   ctx.beginPath();ctx.moveTo(trace.x,trace.y);ctx.lineTo(trace.endX??trace.x,trace.endY);ctx.stroke();
   ctx.strokeStyle='#fffdf7';ctx.lineWidth=targetPhaser?1.35:1.5;ctx.stroke();ctx.restore();
  }
- const starDistance=state.view??state.distance;
+ const starDistance=(state.view??state.distance)-(state.counterattack?.phase==='retreat'?(state.time-state.counterattack.start)*180:0);
  ctx.fillStyle='#c3e2ff';
  for(const s of stars){
   ctx.globalAlpha=0.4+s.d*0.6;
@@ -3377,7 +3522,7 @@ function draw(){
   if(typeof paintShieldPickup==='function'&&paintShieldPickup(ctx,item))continue;
   const large=item.amount===55,r=large?20:13;ctx.save();ctx.translate(item.x,item.y);ctx.shadowColor=large?'#78ffe0':'#55dfff';ctx.shadowBlur=15;ctx.fillStyle='#163c58';ctx.strokeStyle=large?'#93ffdf':'#7fecff';ctx.lineWidth=2;ctx.fillRect(-r,-r,r*2,r*2);ctx.strokeRect(-r,-r,r*2,r*2);if(large)ctx.strokeRect(-r+4,-r+4,r*2-8,r*2-8);ctx.fillStyle=large?'#93ffdf':'#9eefff';ctx.fillRect(-3,-9,6,18);ctx.fillRect(-9,-3,18,6);ctx.font='10px monospace';ctx.fillText(`+${item.amount??25}`, -10,r+15);ctx.restore();
  }
- paintRocks();paintNebula();paintEscortAlly();paintWeaponHint();
+ paintRocks();paintNebula();paintEscortAlly();paintCounterattack();paintWeaponHint();
  for(const e of state.enemies){if(e.arrival>state.time)continue;
   const shield=e.shield/e.maxShield;
   if(hiddenByNebula(e)){

@@ -32,6 +32,11 @@ vm.runInContext(fs.readFileSync(`${__dirname}/game.js`, 'utf8'), sandbox);
 vm.runInContext(`function reachFinalDefenders(){
  while(nextPatrol()){
   state.enemies.forEach(e=>e.hull=0);update(0);
+  while(state.counterattack){
+   if(state.mode==='story')dismissStory();
+   if(state.counterattack.phase==='retreat')state.time+=8;else state.time+=3;
+   state.enemies.forEach(e=>e.hull=0);update(0);
+  }
   const wave=nextPatrol();if(!wave)break;
   state.distance=wave.at;state.time=Math.max(state.time,state.quietUntil);update(0);
  }
@@ -94,7 +99,7 @@ check('all 24 sectors require every patrol and offer six modules and six full re
  state=fresh();state.mode='playing';let correct=true;
  for(let i=0;i<encounters.length;i++){state.distance=encounters[i].at;state.time=state.quietUntil;update(0);reachFinalDefenders();state.enemies.forEach(e=>e.hull=0);update(0);if(i!==3){correct=correct&&!!state.gate&&state.mode==='playing';hitGate(99999,400,gateY());update(0);}correct=correct&&((i+1)%2===0?state.mode==='upgrade':state.mode==='playing');if(state.mode==='upgrade')chooseUpgrade(1);}
  state.distance=ROUTE;state.time=state.quietUntil;update(0);
- correct && state.next===24 && state.kills===encounters.reduce((n,e,i)=>n+e.waves.reduce((sum,w,j)=>{const mini=!w.final&&Object.values(MINIBOSSES).some(m=>m.sector===i+1&&m.wave===j+1);return sum+(mini?3:patrolDeployment(w).length+(w.final?0:hazardsForWave(i+1,j+1).length));},0),0) && state.upgrades.length===12 && state.mode==='won'
+ correct && state.next===24 && state.kills===encounters.reduce((n,e,i)=>n+e.waves.reduce((sum,w,j)=>{const mini=!w.final&&Object.values(MINIBOSSES).some(m=>m.sector===i+1&&m.wave===j+1);if(i+1===COUNTERATTACK_SECTOR&&j+1===COUNTERATTACK_PATROL){const r=COUNTERATTACK_RULES[state.difficulty];return sum+r.pursuers*3+r.waves.reduce((n,x)=>n+x,0);}return sum+(mini?3:patrolDeployment(w).length+(w.final?0:hazardsForWave(i+1,j+1).length));},0),0) && state.upgrades.length===12 && state.mode==='won'
 `);
 check('story cards freeze the simulation and are skipped on future attempts after dismissal', `
  state=fresh();state.mode='playing';state.story={seen:new Set()};state.distance=encounters[0].at;update(0);
@@ -168,7 +173,7 @@ check('standard blockade wardens give a different portrait hail at every gate wi
    typeof hail.text==='string'&&!hails.has(hail.text);
   hails.add(hail.text);
  }
- valid&&hails.size===18
+ valid&&hails.size===encounters.length-1-Object.keys(CAMPAIGN_BOSSES).length
 `);
 check('later story encounters have different firing patterns and the finale changes phases', `
  let valid=true;
@@ -614,9 +619,9 @@ check('target-lock does not waste cooldown without a target', `state=fresh();sta
 check('rapid overlapping hits cannot delete the player at once', `state=fresh('q');damage(state.player,30);damage(state.player,30);const first=state.player.shield===70;state.time=0.17;damage(state.player,30);first&&state.player.shield===40`);
 check('all four modes cap simultaneous hostile projectiles', `let safe=true;for(const mode of['easy','medium','hard','q']){state=fresh(mode);spawn('raider',400);const cap=difficultyRules().projectileCap;for(let i=0;i<100;i++)enemyVolley(state.enemies[0]);safe=safe&&state.shots.length<=cap;}safe`);
 check('refit service supports survivability and baseline damage growth', `state=fresh();state.unlocks=['torpedo','target','overload','barrage'];state.next=4;state.player.hull=50;state.player.shield=20;offerUpgrades();state.offers[1]='torpedo';chooseUpgrade(1);state.player.hull===65&&state.player.shield===40&&state.player.phaserDamage===5.5`);
-check('blockade durability grows every sector and across all four modes', `
+check('base blockade durability grows every sector and command bosses add extra armor across all four modes', `
  let valid=true;const modes=['easy','medium','hard','q'];
- for(let sector=1;sector<=24;sector++){let last=0;for(const mode of modes){state=fresh(mode);const rules=blockadeRules(sector),gate=createBlockade(sector,500);valid=valid&&gate.hp===gate.maxHp&&gate.hp===rules.maxHp&&gate.hp>last&&gate.hp>blockadeRules(sector-1).maxHp;last=gate.hp;}}
+ for(let sector=1;sector<=24;sector++){let last=0;for(const mode of modes){state=fresh(mode);const rules=blockadeRules(sector),gate=createBlockade(sector,500);valid=valid&&gate.hp===gate.maxHp&&gate.hp===Math.round(rules.maxHp*(gate.boss?.hpScale??1))&&gate.hp>last&&rules.maxHp>blockadeRules(sector-1).maxHp;last=gate.hp;}}
  state=fresh();valid&&createBlockade(1,500).hp===823&&createBlockade(24,500).hp===1644
 `);
 check('locked blockade freezes both weapons even for queued enemies', `
@@ -671,7 +676,7 @@ check('all 24 sectors are long journeys with plentiful distributed patrols', `
 check('all 24 sectors have larger patrols with the same ships, lanes and arrival times in each mode', `
  let valid=true;
  for(const [index,sector]of encounters.entries())for(const [waveIndex,wave]of sector.waves.entries()){
-  if(wave.gentle)continue;
+  if(wave.gentle||(index+1===COUNTERATTACK_SECTOR&&waveIndex+1===COUNTERATTACK_PATROL))continue;
   const sizes=wave.final?[7,8,9,10]:index<5?[5,6,7,10,11]:[7,8,10,12];
   valid=valid&&sizes.includes(wave.ships.length)&&wave.ships.length<=ENEMY_POPULATION_CAP;
   if(!wave.final&&Object.values(MINIBOSSES).some(m=>m.sector===index+1&&m.wave===waveIndex+1))continue;
@@ -2039,4 +2044,56 @@ check('Expanded campaign story cards trigger at sector entry and retain dismissa
   valid=valid&&state.journey.nextWave===1&&state.enemies.length>0;
  }
  valid&&storyCards['entry-3'][2].includes('Mara Sen')&&storyCards['entry-23'][2].includes('Mara Sen')
+`);
+
+check('Counterattack replaces a pre-midpoint campaign patrol, then returns to normal progression', `
+ let valid=true;
+ for(const difficulty of ['easy','medium','hard','q']){
+  state=fresh(difficulty);state.mode='playing';state.story={seen:new Set()};state.next=COUNTERATTACK_SECTOR;
+  state.journey={index:COUNTERATTACK_SECTOR-1,nextWave:COUNTERATTACK_PATROL-1,inCombat:false};
+  state.distance=nextPatrol().at;state.hadEnemies=true;state.quietUntil=0;state.checkpoint=sectorCheckpoint(state.next-1);
+  updateJourney();const c=state.counterattack,r=COUNTERATTACK_RULES[difficulty];
+  valid=valid&&c.phase==='retreat'&&state.mode==='story'&&state.enemies.length===r.pursuers&&state.distance<halfwayDistance(encounters[state.next-1]);
+  dismissStory();const distance=state.distance;
+  state.enemies=[];state.time=8;updateCounterattack(0);valid=valid&&state.enemies.length===r.pursuers;
+  state.enemies=[];state.time=16;updateCounterattack(0);valid=valid&&state.enemies.length===r.pursuers;
+  state.time=24;updateCounterattack(0);valid=valid&&state.counterattack.phase==='defend'&&c.allies.length===2&&state.mode==='story';
+  dismissStory();state.enemies=[];
+  const shield=c.station.shield,shot={x:c.station.x,y:c.station.y-20,r:5,damage:10,life:1};
+  valid=valid&&counterattackStationHit(shot,c.station.y-100)&&c.station.shield===shield-10&&shot.life===0;
+  for(let i=0;i<r.waves.length;i++){
+   updateCounterattack(0);state.time+=3;updateCounterattack(0);
+   valid=valid&&c.wave===i+1&&state.enemies.length===r.waves[i];
+   state.enemies=[];
+  }
+  updateCounterattack(0);valid=valid&&state.counterattack===null&&state.story.current==='counterattack-victory'&&state.distance===distance;
+  dismissStory();update(0);valid=valid&&areaSecured()&&state.journey.nextWave===COUNTERATTACK_PATROL;
+ }
+ valid
+`);
+check('Station destruction fails the mission without deleting the campaign checkpoint', `
+ state=fresh();state.mode='playing';state.next=COUNTERATTACK_SECTOR;state.journey={index:13,nextWave:3,inCombat:true};state.checkpoint=sectorCheckpoint(13);
+ beginCounterattack();state.time=RETREAT_SECONDS;updateCounterattack(0);state.counterattack.station.hull=0;updateCounterattack(0);
+ state.mode==='lost'&&state.checkpoint.index===13&&state.failureReason.includes('Aegis')
+`);
+check('Additional command boss gates have scaled armor, shields and distinct attack patterns', `
+ let valid=true;
+ for(const [sector,pattern] of [[7,'pulse'],[15,'crossfire'],[23,'sweep']]){
+  state=fresh('hard');state.mode='playing';state.next=sector;state.distance=500;
+  const gate=state.gate=createBlockade(sector,800);
+  updateBlockade(0);
+  valid=valid&&gate.boss.maxShield>0&&gate.maxHp>blockadeRules(sector).maxHp&&gate.boss.attack===pattern;
+  updateBlockade(1.25);valid=valid&&gate.boss.phase==='recovery'&&state.shots.length>0;
+ }
+ valid
+`);
+
+check('Counterattack playtest shortcut opens the retreat, with existing weapons and retry support', `
+ ui.difficulty.value='medium';
+ const opened=startPlaytest('counterattack'),c=state.counterattack;
+ const valid=opened&&state.playtest==='counterattack'&&state.story.current==='counterattack-retreat'&&c.phase==='retreat'&&weaponUnlocked('quantum')&&weaponUnlocked('overload');
+ dismissStory();draw();state.time=c.start+RETREAT_SECONDS;updateCounterattack(0);
+ draw();const defended=c.phase==='defend'&&state.story.current==='counterattack-station';
+ dismissStory();c.station.hull=0;updateCounterattack(0);
+ valid&&defended&&state.mode==='lost'&&continueSector()&&state.counterattack?.phase==='retreat'
 `);

@@ -1123,7 +1123,7 @@ function paintWayfarer(c,ally,time){
  c.restore();
  if(warp<1)return;
  c.save();c.textAlign='center';c.font='bold 11px monospace';c.fillStyle='#99e9d6';
- c.fillText(ally.delivered?'WAYFARER / FRIENDLY':'WAYFARER / REPAIR SHIP',ally.x,ally.y+50);
+ c.fillText(ally.label??(ally.delivered?'WAYFARER / FRIENDLY':'WAYFARER / REPAIR SHIP'),ally.x,ally.y+50);
  c.restore();
 }
 function paintWayfarerArrival(c,progress){
