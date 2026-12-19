@@ -2235,3 +2235,36 @@ check('Restoration cue lasts four simulation seconds and does not alter player s
   labels&&target&&Number.isFinite(target.x)&&Number.isFinite(target.y)
  `);
 }
+
+
+vm.runInContext(fs.readFileSync(`${__dirname}/controller.js`,'utf8'),sandbox);
+sandbox.testPad=(axes=[0,0,0,0],down=[])=>({index:0,connected:true,mapping:'standard',axes,buttons:Array.from({length:17},(_,i)=>({pressed:down.includes(i),value:down.includes(i)?1:0}))});
+check('Standard controller dead zone, diagonal flight and trigger use existing campaign input', `
+ state=fresh();state.mode='playing';state.unlocks=['torpedo'];controllerSupport.step(testPad());
+ controllerSupport.step(testPad([.1,.1,0,0]));const dead=controllerKeys.size===0;
+ const oldX=state.player.x;
+ controllerSupport.step(testPad([.8,-.8,0,0],[7,5]));const fired=controllerKeys.has('Space')&&controllerKeys.has('KeyE')&&state.shots.length>0;
+ update(.10);const flew=state.player.x>oldX&&state.distance>0;
+ controllerSupport.step(testPad());dead&&fired&&flew&&controllerKeys.size===0
+`);
+check('Controller disconnect and button releases do not cancel physical keyboard input', `
+ state=fresh();state.mode='playing';keys.add('Space');controllerSupport.step(testPad());
+ controllerSupport.step(testPad([1,0,0,0],[7]));const both=controllerKeys.has('Space')&&flightHeld('Space')&&keys.has('Space');
+ controllerSupport.step(null);both&&keys.has('Space')&&controllerKeys.size===0
+`);
+check('Controller Start pauses and resumes without leaving weapons held', `
+ state=fresh();state.mode='playing';controllerSupport.step(testPad());
+ controllerSupport.step(testPad([0,0,0,0],[7]));controllerSupport.step(testPad([0,0,0,0],[7,9]));
+ const paused=state.mode==='paused'&&controllerKeys.size===0;
+ controllerSupport.step(testPad());controllerSupport.step(testPad([0,0,0,0],[9]));
+ paused&&state.mode==='playing'&&controllerKeys.size===0
+`);
+check('Battle Arena controller uses independent analogue steering and aiming and releases on disconnect', `
+ dogfightMode.begin('reckoning');controllerSupport.step(testPad());
+ controllerSupport.step(testPad([1,0,0,-1],[7,5]));
+ const run=state.dogfight,old=run.x;
+ const controlled=run.controllerDrive[0]===1&&Math.abs(run.controllerAim+Math.PI/2)<1e-8&&controllerKeys.has('Space')&&controllerKeys.has('KeyQ');
+ update(.2);const moved=run.x>old;
+ controllerSupport.step(null);
+ controlled&&moved&&!run.controllerDrive&&run.controllerAim===undefined&&controllerKeys.size===0
+`);

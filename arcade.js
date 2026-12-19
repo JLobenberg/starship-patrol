@@ -277,7 +277,7 @@ const arcadeMode = (() => {
   if(run.overload)fireXWingOverload(run);
   if(run.held&&(run.held.hull<=0||now>=run.holdUntil))run.held=null;
   if(run.held&&now>=run.hum){tone('tractor');run.hum=now+.41;}
-  for(const key of ['Space','E','F','X','Q'])if(keys.has(key==='Space'?key:'Key'+key))shoot(key);
+  for(const key of ['Space','E','F','X','Q'])if(flightHeld(key==='Space'?key:'Key'+key))shoot(key);
   for(let i=0;i<run.queue.length;){
    if(run.queue[i].at<=now)run.queue.splice(i,1)[0].fn();else i++;
   }

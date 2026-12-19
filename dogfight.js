@@ -357,6 +357,11 @@ const dogfightMode = (() => {
 
  function flyPlayer(run,dt){
   const ship=SHIPS[run.ship];
+  if(run.controllerDrive){
+   const [x,y]=run.controllerDrive,top=ship.speed*run.mods.speed;
+   if(Math.hypot(x,y)>.02){const course=Math.atan2(y,x);run.heading=turnToward(run.heading,course,ship.turn*dt);}
+   steer(run,x*top,y*top,ship.accel*run.mods.speed,dt);return;
+  }
   if(mouse.left)run.target={x:run.camX+mouse.x,y:run.camY+mouse.y};
   let wantX=0,wantY=0;
   if(run.target){
@@ -378,7 +383,7 @@ const dogfightMode = (() => {
 
  // Every weapon fires wherever the mouse points, whichever way the ship is heading.
  function aimAngle(run){
-  return Math.atan2(run.camY+mouse.y-run.y,run.camX+mouse.x-run.x);
+  return run.controllerAim??Math.atan2(run.camY+mouse.y-run.y,run.camX+mouse.x-run.x);
  }
 
  // World position of the saucer centre, and the ring the phaser strip runs on.
@@ -480,10 +485,10 @@ const dogfightMode = (() => {
  // are left to a fresh press so they are not wasted.
  function autoFire(run){
   KEYS.forEach((code,i)=>{
-   if(!held.has(code)||WEAPONS[SHIPS[run.ship].guns[i]].type==='buff')return;
+   if((!held.has(code)&&!controllerKeys.has(code))||WEAPONS[SHIPS[run.ship].guns[i]].type==='buff')return;
    run.weapon=code;fire(run);
   });
-  if((held.has('Space')||mouse.right)&&state.time>=run.ready.cannon){
+  if((held.has('Space')||controllerKeys.has('Space')||mouse.right)&&state.time>=run.ready.cannon){
    run.ready.cannon=state.time+WEAPONS.cannon.cooldown*run.mods.cool;
    launchBolts(run,'cannon',WEAPONS.cannon);
   }
@@ -908,17 +913,18 @@ const dogfightMode = (() => {
  // ---- Controls ----
 
  // Press or hold Q, W, E or R to fire at the pointer; hold Space for the main gun.
- function key(event){
+ function key(event,input=held){
   if(event.code!=='Space'&&!KEYS.includes(event.code))return;
   event.preventDefault();
   if(event.repeat)return;
-  held.add(event.code);
+  input.add(event.code);
   if(event.code==='Space')return;
   state.dogfight.weapon=event.code;
   fire(state.dogfight);
  }
 
  function track(event){
+  if(state.dogfight){delete state.dogfight.controllerDrive;delete state.dogfight.controllerAim;}
   const box=canvas.getBoundingClientRect();
   const scale=Math.min(box.width/W,box.height/H);
   mouse.x=clamp((event.clientX-box.left-(box.width-W*scale)/2)/scale,0,W)*ZOOM;
@@ -932,6 +938,14 @@ const dogfightMode = (() => {
   const run=state.dogfight;run.target={x:run.camX+mouse.x,y:run.camY+mouse.y};
  }
  function releaseKey(code){held.delete(code);}
+ function controllerHelm(x,y,ax,ay,engaged){
+  const run=state.dogfight;if(!run)return;
+  if(!engaged){delete run.controllerDrive;delete run.controllerAim;return;}
+  if(!run.controllerDrive)run.target=null;
+  run.controllerDrive=[x,y];
+  if(Math.hypot(ax,ay)>.02)run.controllerAim=Math.atan2(ay,ax);
+  else if(run.controllerAim===undefined)run.controllerAim=run.heading;
+ }
  // The canvas belongs to game.js, which loads later, so wire the mouse on first use.
  let wired=false;
  function wire(){
@@ -955,5 +969,5 @@ const dogfightMode = (() => {
 
  }
 
- return {menu,begin,update,draw,hud,key,fire,closePicker,showShipPicker,portraitUrl,paintFederation,releaseControls,touchAim,releaseKey,SHIPS,LOOT,WEAPONS};
+ return {menu,begin,update,draw,hud,key,fire,closePicker,showShipPicker,portraitUrl,paintFederation,releaseControls,touchAim,releaseKey,controllerHelm,SHIPS,LOOT,WEAPONS};
 })();
