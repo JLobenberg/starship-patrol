@@ -907,7 +907,7 @@ function showHowToPlay(){
  const mode=document.getElementById('gameMode').value||'campaign';
  for(const section of panel.querySelectorAll?.('[data-how]')??[])section.hidden=section.dataset.how!==mode;
 }
-function overlay(label,title,message,button){if(typeof dogfightMode!=='undefined')dogfightMode.closePicker();ui.overlay.hidden=false;ui.overlay.className='overlay';ui.label.textContent=label;ui.title.textContent=title;ui.message.textContent=message;ui.start.textContent=button;ui.start.hidden=false;ui.storySkip.hidden=true;ui.continue.hidden=true;ui.choices.hidden=true;ui.save.hidden=true;ui.load.hidden=true;ui.saveStatus.hidden=true;const bajorkShortcut=state.playtest==='bajork';
+function overlay(label,title,message,button){if(typeof dogfightMode!=='undefined')dogfightMode.closePicker();ui.overlay.hidden=false;ui.overlay.className='overlay';ui.label.hidden=false;ui.label.textContent=label;ui.title.textContent=title;ui.message.textContent=message;ui.start.textContent=button;ui.start.hidden=false;ui.storySkip.hidden=true;ui.continue.hidden=true;ui.choices.hidden=true;ui.save.hidden=true;ui.load.hidden=true;ui.saveStatus.hidden=true;const bajorkShortcut=state.playtest==='bajork';
  document.getElementById('gameModeField').hidden=!['briefing','lost','won'].includes(state.mode);
  showHowToPlay();showCampaignSlots();
  document.getElementById('playtestMenu').hidden=bajorkShortcut||!(['briefing','lost','won'].includes(state.mode)||(state.mode==='paused'&&state.playtest));}
@@ -3165,14 +3165,16 @@ const gameModeSelector=document.getElementById('gameMode');
 ui.difficulty.addEventListener?.('change',updateArcadeMenuScore);
 gameModeSelector.onchange=()=>{
  const arcade=['arcade','starfighter'].includes(gameModeSelector.value),dogfight=gameModeSelector.value==='dogfight';
- if(typeof dogfightMode!=='undefined'&&dogfightMode.closePicker()&&state.mode==='briefing'){
-  ui.label.textContent=mainMenu.label;ui.title.textContent=mainMenu.title;
- }
+ if(typeof dogfightMode!=='undefined')dogfightMode.closePicker();
  showHowToPlay();
  ui.start.hidden=false;
  ui.start.textContent=dogfight||arcade?'Choose ship':'Begin patrol';
  showCampaignSlots();
  if(state.mode!=='briefing')return;
+ const campaign=!(arcade||dogfight);
+ ui.label.hidden=!campaign;
+ ui.label.textContent=campaign?'Command briefing':'';
+ ui.title.textContent=campaign?'Take the conn.':dogfight?'Battle Arena':gameModeSelector.value==='starfighter'?'Star Wars Arcade':'Arcade';
  ui.message.textContent=dogfight
   ?'Pick a Federation ship and duel enemy vessels in open space. Fly with the mouse, fire Q, W, E and R weapons, and manage heavy shields.'
   :arcade
@@ -3683,7 +3685,8 @@ if(typeof shipAtlas!=='undefined'){
 requestGameFrame();
 
 // Quit to the main menu, after asking.
-const mainMenu={label:ui.label.textContent,title:ui.title.textContent,message:ui.message.textContent,button:ui.start.textContent};
+const mainMenu={label:'Command briefing',title:'Take the conn.',message:ui.message.textContent,button:ui.start.textContent};
+if(state.mode==='briefing')gameModeSelector.onchange();
 ui.quitDialog=document.getElementById('quitDialog');
 ui.menuButton=document.getElementById('menuButton');
 let resumeAfterDialog=false;

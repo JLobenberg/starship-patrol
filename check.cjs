@@ -2097,3 +2097,14 @@ check('Counterattack playtest shortcut opens the retreat, with existing weapons 
  dismissStory();c.station.hull=0;updateCounterattack(0);
  valid&&defended&&state.mode==='lost'&&continueSector()&&state.counterattack?.phase==='retreat'
 `);
+
+check('Shared Starship Patrol menu title leaves campaign briefing exclusive to campaign', `
+ const saved=gameModeSelector.value;let valid=true;
+ state=fresh();
+ for(const [mode,title] of [['campaign','Take the conn.'],['arcade','Arcade'],['starfighter','Star Wars Arcade'],['dogfight','Battle Arena'],['campaign','Take the conn.']]){
+  gameModeSelector.value=mode;gameModeSelector.onchange();
+  valid=valid&&ui.title.textContent===title&&ui.label.hidden===(mode!=='campaign')&&(mode!=='campaign'||ui.label.textContent==='Command briefing');
+ }
+ state.mode='story';overlay('Engineering','Systems restored','Testing','Continue');valid=valid&&!ui.label.hidden&&ui.title.textContent==='Systems restored';
+ gameModeSelector.value=saved;state=fresh();gameModeSelector.onchange();valid
+`);
