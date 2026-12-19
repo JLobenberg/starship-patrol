@@ -6,7 +6,7 @@ const weaponReadouts=document.querySelectorAll?.('[data-weapon]')??[];
 const BASE_W=1000;let W=BASE_W;
 const H=950,BASE_PY=595,SECTOR_LENGTH=8000,ROUTE=500+24*SECTOR_LENGTH+600,REFIT_INTERVAL=4,keys=new Set();
 let PY=BASE_PY;
-const GRAPHICS_QUALITY_KEY='starship-patrol.graphics-quality',GRAPHICS_SCALE={low:1,medium:1,high:1.5};
+const GRAPHICS_QUALITY_KEY='starship-patrol.graphics-quality',GRAPHICS_SCALE={low:1,medium:1,high:1.5,cartoony:1};
 let graphicsQuality='medium';
 try{const saved=window.localStorage.getItem(GRAPHICS_QUALITY_KEY);if(Object.hasOwn(GRAPHICS_SCALE,saved))graphicsQuality=saved;}catch{}
 function resizeRenderBuffer(){

@@ -3,7 +3,30 @@
 function viewportWidth(c){return c.canvas?.logicalWidth||c.canvas?.width||800;}
 function viewportHeight(c){return c.canvas?.logicalHeight||c.canvas?.height||760;}
 function enhancedGraphics(){return typeof graphicsQuality!=='undefined'&&graphicsQuality!=='low';}
-const sharpSpriteCache=new WeakMap();
+function cartoonGraphics(){return typeof graphicsQuality!=='undefined'&&graphicsQuality==='cartoony';}
+const sharpSpriteCache=new WeakMap(),cartoonSpriteCache=new WeakMap(),cartoonSkyCache=new WeakMap();
+// Alternate color treatment of the existing art, with its silhouette, atlas coordinates and alpha intact.
+function cartoonArt(art,sky=false){
+ if(!art||typeof document.createElement!=='function')return art;
+ const cache=sky?cartoonSkyCache:cartoonSpriteCache;
+ if(cache.has(art))return cache.get(art);
+ const w=art.naturalWidth||art.width,h=art.naturalHeight||art.height;
+ if(!w||!h||w*h>2000000)return art;
+ try{
+  const buffer=document.createElement('canvas');buffer.width=w;buffer.height=h;
+  const k=buffer.getContext('2d',{willReadFrequently:true});k.drawImage(art,0,0);
+  const pixels=k.getImageData(0,0,w,h),data=pixels.data;
+  const step=sky?18:28, saturation=sky?1.28:1.34;
+  for(let i=0;i<data.length;i+=4){
+   if(data[i+3]===0)continue;
+   const l=data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722;
+   const band=Math.round(l/step)*step,flat=l+(band-l)*(sky?.50:.82);
+   // Preserve highlights and black space while simplifying tones into painted color bands.
+   for(let j=0;j<3;j++)data[i+j]=flat+(data[i+j]-l)*saturation;
+  }
+  k.putImageData(pixels,0,0);cache.set(art,buffer);return buffer;
+ }catch{cache.set(art,art);return art;}
+}
 // A small, cached unsharp mask preserves every original pixel position and alpha.
 function sharpenedSprite(art){
  if(!enhancedGraphics()||!art||typeof document.createElement!=='function')return art;
@@ -27,7 +50,11 @@ function sharpenedSprite(art){
   k.putImageData(pixels,0,0);sharpSpriteCache.set(art,buffer);return buffer;
  }catch{sharpSpriteCache.set(art,art);return art;}
 }
-function drawSharpSprite(c,art,...args){c.drawImage(sharpenedSprite(art),...args);}
+function drawSharpSprite(c,art,...args){
+ if(!cartoonGraphics()){c.drawImage(sharpenedSprite(art),...args);return;}
+ c.save();c.shadowColor='#060b15dd';c.shadowBlur=2;c.shadowOffsetX=0;c.shadowOffsetY=1;
+ c.drawImage(cartoonArt(art),...args);c.restore();
+}
 // Painted ship atlas is optional: the original geometry remains a loading fallback.
 const shipAtlas=typeof Image==='function'?new Image():null;
 if(shipAtlas)shipAtlas.src='assets/ship-atlas.png';
@@ -842,6 +869,7 @@ let shownRegion=null,fadingRegion=null,fadeStarted=0;
 // width is the field's width in the sky's 760-high units: 800 at the base size, more on a wide screen.
 // The 800-wide art repeats mirrored sideways so it is never stretched.
 function paintRegionSky(c,background,region,distance,width=800){
+ const texture=cartoonGraphics()?cartoonArt(background,true):background;
  if(background===veilSkyArt){
   // Keep the image's natural aspect ratio and mirror successive tiles vertically for a seamless scroll.
   const tile=width*background.naturalHeight/background.naturalWidth;
@@ -850,7 +878,7 @@ function paintRegionSky(c,background,region,distance,width=800){
    const y=offset+i*tile;if(y>=760||y+tile<=0)continue;
    c.save();const mirrored=Math.abs(i)%2===1;
    c.translate(0,mirrored?y+tile:y);c.scale(1,mirrored?-1:1);
-   c.drawImage(background,0,0,width,tile);c.restore();
+   c.drawImage(texture,0,0,width,tile);c.restore();
   }
   return;
  }
@@ -863,7 +891,7 @@ function paintRegionSky(c,background,region,distance,width=800){
    c.save();
    c.translate(column*800+(mirrored?800:0),i%2?y+tile:y);
    c.scale(mirrored?-1:1,i%2?-1:1);
-   c.drawImage(background,0,0);
+   c.drawImage(texture,0,0);
    c.restore();
   }
  }

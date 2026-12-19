@@ -1995,3 +1995,27 @@ check('Graphics quality changes only backing resolution, preserves logical battl
   console.log('PASS Enhanced opening sky draws at logical size, other regions and Low keep classic skies');
  }catch(e){console.error('FAIL Enhanced opening sky: '+e.message);process.exitCode=1;}
 }
+
+check('Cartoony is a separate persisted visual preset and keeps the standard simulation resolution', `
+ const oldQuality=graphicsQuality,prior=window.localStorage,storage=new Map();
+ try{
+  window.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
+  arcadeMode.start('aurelian');const e=state.enemies[0],x=e.x,hull=e.hull;
+  setGraphicsQuality('cartoony');draw();
+  graphicsQuality==='cartoony'&&canvas.width===W&&canvas.height===H&&e.x===x&&e.hull===hull&&storage.get(GRAPHICS_QUALITY_KEY)==='cartoony'
+ }finally{setGraphicsQuality(oldQuality);window.localStorage=prior;}
+`);
+
+{
+ const pixels=new Uint8ClampedArray([125,96,45,255,0,0,0,0,80,105,160,100]);
+ let rendered;
+ const device={drawImage(){},getImageData(){return {data:new Uint8ClampedArray(pixels)}},putImageData(p){rendered=p.data}};
+ const graphics=vm.createContext({graphicsQuality:'cartoony',document:{getElementById:()=>({getContext:()=>device}),createElement:()=>({getContext:()=>device})},Image:class{addEventListener(){}}});
+ vm.runInContext(fs.readFileSync(`${__dirname}/graphics.js`,'utf8'),graphics);
+ try{
+  const src={width:3,height:1},out=graphics.cartoonArt(src);
+  assert(out!==src&&graphics.cartoonArt(src)===out);
+  assert(rendered[0]!==pixels[0]&&rendered[3]===255&&rendered[7]===0&&rendered[11]===100);
+  console.log('PASS Cartoony shader changes colors, preserves original transparency and caches the result');
+ }catch(e){console.error('FAIL Cartoony shader: '+e.message);process.exitCode=1;}
+}
