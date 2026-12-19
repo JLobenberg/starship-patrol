@@ -925,6 +925,13 @@ const dogfightMode = (() => {
   mouse.y=clamp((event.clientY-box.top-(box.height-H*scale)/2)/scale,0,H)*ZOOM;
  }
  const flying=()=>state.dogfight&&state.mode==='playing';
+ function touchAim(event,phase){
+  if(phase==='end'){mouse.left=false;return;}
+  if(!flying()||!event)return;
+  track(event);mouse.left=true;
+  const run=state.dogfight;run.target={x:run.camX+mouse.x,y:run.camY+mouse.y};
+ }
+ function releaseKey(code){held.delete(code);}
  // The canvas belongs to game.js, which loads later, so wire the mouse on first use.
  let wired=false;
  function wire(){
@@ -948,5 +955,5 @@ const dogfightMode = (() => {
 
  }
 
- return {menu,begin,update,draw,hud,key,fire,closePicker,showShipPicker,portraitUrl,paintFederation,releaseControls,SHIPS,LOOT,WEAPONS};
+ return {menu,begin,update,draw,hud,key,fire,closePicker,showShipPicker,portraitUrl,paintFederation,releaseControls,touchAim,releaseKey,SHIPS,LOOT,WEAPONS};
 })();

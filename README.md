@@ -175,3 +175,7 @@ Pick **Battle Arena** in the game-mode selector, then choose one of five Federat
 Destroyed ships can drop salvage. Fly close to collect it: phaser arrays, torpedo warheads, weapon capacitors, shield emitters, ablative plating, impulse engines or damage control. Gold (rare) drops count twice. Upgrades last until your ship is lost.
 
 The code is in `dogfight.js`.
+
+## Phone controls
+
+Choose **Auto**, **Mobile / touch**, or **Desktop / keyboard** on the main menu. Auto selects touch controls on devices reporting a coarse pointer. In mobile mode, steer with the left virtual joystick and hold/tap the ship-specific weapon buttons on the right. Campaign weapons appear as they unlock; the Dock and Switch primary buttons appear when relevant. In Battle Arena, drag the battlefield to steer and aim, and use the weapon buttons with the other thumb. The compact HUD shows hull, shields, sector/wave and communications. Both portrait and landscape are supported; landscape provides a dedicated control strip on either side. Touch holds clear on pause, cancellation, and rotation. Desktop simulation, saves, and key bindings are unchanged.

@@ -700,7 +700,7 @@ function setBattlefieldWidth(width){
 }
 function configureBattlefield(){
  if(typeof window.innerWidth!=='number'||!document.querySelector||!ui.gameShell.dataset)return;
- if(window.innerWidth<=1080){setBattlefieldWidth(BASE_W);return;}
+ if((typeof mobileControls!=='undefined'&&mobileControls.enabled())||window.innerWidth<=1080){setBattlefieldWidth(BASE_W);return;}
  // Measure the game grid before launching; both HUDs come back synchronously.
  ui.gameShell.dataset.screen='game';
  const viewport=document.querySelector('.viewport');
@@ -872,7 +872,7 @@ function dismissStory(){
  if(card==='davis-arrival')deployWayfarerSupport();
  if(card==='davis-exit'&&state.wayfarer)startWayfarerDeparture();
  if(card==='obsidian-armada')launchObsidianArmada();
- canvas.focus({preventScroll:true});requestGameFrame();
+ canvas.focus({preventScroll:true});if(typeof mobileControls!=='undefined')mobileControls.sync();requestGameFrame();
 }
 function startObsidianEncounter(){
  configureBattlefield();
@@ -1413,7 +1413,7 @@ function chooseUpgrade(index){
  canvas.focus({preventScroll:true});updateAlarm();hud();tone('refitInstall');requestGameFrame();if(state.next===4)showStory('chapter-1');return true;
 }
 for(let i=0;i<3;i++)ui[`choice${i}`].onclick=()=>chooseUpgrade(i);
-function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();keys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest||state.arcade||state.dogfight)||(!state.journey&&!state.gate&&!encounters[state.next]);if(!ui.save.hidden){ui.save.textContent='Save checkpoint / Slot '+activeSaveSlot;showSaveStatus((state.journey||state.gate)&&state.midSectorCheckpoint?'Save resumes at the sector halfway point with a repaired ship.':state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});requestGameFrame();}}
+function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();keys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest||state.arcade||state.dogfight)||(!state.journey&&!state.gate&&!encounters[state.next]);if(typeof mobileControls!=='undefined')mobileControls.sync();if(!ui.save.hidden){ui.save.textContent='Save checkpoint / Slot '+activeSaveSlot;showSaveStatus((state.journey||state.gate)&&state.midSectorCheckpoint?'Save resumes at the sector halfway point with a repaired ship.':state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});if(typeof mobileControls!=='undefined')mobileControls.sync();requestGameFrame();}}
 ui.storySkip.onclick=dismissStory;
 ui.start.onclick=()=>{if(state.mode==='story'){dismissStory();return;}if(state.mode==='upgrade')return;state.mode==='paused'?pause():['lost','won'].includes(state.mode)&&!state.arcade&&!state.dogfight&&!state.playtest?quitToMenu():start();ui.start.blur();};
 ui.pause.onclick=()=>{pause();ui.pause.blur();};
@@ -3275,7 +3275,7 @@ function hud(){const p=state.player;
  if(ui.gameShell.dataset)ui.gameShell.dataset.mode=state.dogfight?'dogfight':state.arcade?'arcade':'';
  const shipName=document.querySelector?.('.ship-name');if(shipName&&!state.dogfight)shipName.textContent=state.arcade?(state.arcade.theme==='starfighter'?starfighterMode.ships[state.arcade.ship].name:dogfightMode.SHIPS[state.arcade.ship].name):'USS Reckoning';
  ui.gameShell.classList?.toggle('opening-emergency',Boolean(state.mode==='playing'&&state.rebuild&&state.rebuild.stage<3));
- if(state.dogfight){syncShipRender();ui.gameShell.dataset&&(ui.gameShell.dataset.boot='3');dogfightMode.hud();return;}
+ if(state.dogfight){syncShipRender();ui.gameShell.dataset&&(ui.gameShell.dataset.boot='3');dogfightMode.hud();if(typeof mobileControls!=='undefined')mobileControls.sync();return;}
  document.getElementById('campaignRouteReadouts').hidden=Boolean(state.arcade);
  const boot=leavingVeil()&&state.mode==='playing'?Math.min(3,Math.floor(state.time/0.68)):3;
  if(ui.gameShell.dataset&&ui.gameShell.dataset.boot!==String(boot))ui.gameShell.dataset.boot=String(boot);
@@ -3371,6 +3371,7 @@ ui.shield.max=p.maxShield;ui.hull.max=p.maxHull;ui.shield.value=p.shield;ui.hull
  ui.status.className=lowShields()?'small critical':'small';ui.shield.className=lowShields()?'critical':'';
  if(state.arcade)arcadeMode.updateHud();
  syncShipRender();
+ if(typeof mobileControls!=='undefined')mobileControls.sync();
 }
 function ellipse(x,y,rx,ry,fill,stroke){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}}
 function metal(light,dark){const gradient=ctx.createLinearGradient(-40,-35,40,45);gradient.addColorStop(0,light);gradient.addColorStop(0.45,'#8da3b6');gradient.addColorStop(1,dark);return gradient;}
@@ -3674,6 +3675,7 @@ function requestGameFrame(){
 function frame(t){
  framePending=false;
  if(document.hidden)return;
+ if(typeof mobileControls!=='undefined'&&state.mode!=='playing')mobileControls.sync();
  if(state.mode!=='playing'&&state.mode!=='dying'&&state.mode!=='cutscene'&&state.mode!=='rescue'&&state.mode!=='departure'){
   if(state.mode!=='story'&&state.mode!=='paused')dialoguePlayer?.stop();
   previousFrame=null;

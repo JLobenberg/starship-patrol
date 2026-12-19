@@ -2165,3 +2165,73 @@ check('Restoration cue lasts four simulation seconds and does not alter player s
   console.log('PASS Opening voice pilot preserves the original dialogue fallback and other voices');
  }catch(e){console.error('FAIL Menu playlist: '+e.message);process.exitCode=1}
 }
+
+// Touch cockpit runs against the same live game state and keyboard handlers.
+{
+ const listeners=new Map(), touchNodes=new Map();
+ const makeNode=()=>({
+  dataset:{},style:{},children:[],hidden:false,disabled:false,textContent:'',
+  classList:{add(){},remove(){},toggle(){}},
+  addEventListener(type,fn){(this.listeners??={})[type]=fn},
+  append(...nodes){this.children.push(...nodes)},
+  getBoundingClientRect(){return {left:0,top:0,width:120,height:120}},
+  setPointerCapture(){},focus(){},blur(){}
+ });
+ const ids=['controlLayout','mobileJoystick','mobileKnob','mobileAimHelp','mobileWeapons','mobileHelp','mobileTelemetry','mobileShield','mobileHull','mobileShieldText','mobileHullText','mobileMission','mobileEvent'];
+ const originalGet=sandbox.document.getElementById;
+ sandbox.document.getElementById=id=>{
+  if(ids.includes(id)){if(!touchNodes.has(id))touchNodes.set(id,makeNode());return touchNodes.get(id);}
+  return originalGet.call(sandbox.document,id);
+ };
+ sandbox.document.createElement=makeNode;
+ sandbox.document.querySelector=()=>null;
+ sandbox.window.matchMedia=()=>({matches:true});
+ const shell=sandbox.document.getElementById('gameShell');shell.dataset={};
+ const testCanvas=sandbox.document.getElementById('game');testCanvas.addEventListener=()=>{};
+ testCanvas.getBoundingClientRect=()=>({left:0,top:0,width:1000,height:950});
+ vm.runInContext(fs.readFileSync(`${__dirname}/mobile.js`,'utf8'),sandbox);
+ sandbox.mobileButton=key=>touchNodes.get('mobileWeapons').children.find(n=>n.dataset.key===key);
+ sandbox.touchEvent=(pointerId,x=105,y=15)=>({pointerId,clientX:x,clientY:y,preventDefault(){}});
+
+ check('Mobile Auto detects touch; explicit desktop toggle preserves the normal keyboard layout', `
+  state=fresh();mobileControls.setPreference('auto');const automatic=mobileControls.enabled()&&ui.gameShell.dataset.touchActive==='false';
+  mobileControls.setPreference('desktop');const desktop=!mobileControls.enabled();
+  state.mode='playing';handleKeyDown({code:'ArrowUp',preventDefault(){}});const keyboard=keys.has('ArrowUp');
+  mobileControls.setPreference('mobile');automatic&&desktop&&keyboard&&ui.gameShell.dataset.touchActive==='true'
+ `);
+ check('Mobile joystick and weapons support simultaneous touch, diagonal movement and cancellation', `
+  state=fresh();state.mode='playing';state.unlocks=['torpedo'];mobileControls.sync();
+  const main=mobileButton('Space'),torp=mobileButton('E');
+  mobileControls.beginJoystick(touchEvent(1));mobileControls.pressButton(touchEvent(2),'Space',main);
+  const together=keys.has('ArrowUp')&&keys.has('ArrowRight')&&keys.has('Space');
+  const oldX=state.player.x;update(.10);const moved=state.player.x>oldX&&state.distance>0;
+  mobileControls.pressButton(touchEvent(3),'E',torp);const firing=keys.has('KeyE');
+  mobileControls.endButton(touchEvent(2));const released=!keys.has('Space')&&keys.has('ArrowUp')&&keys.has('KeyE');
+  mobileControls.endJoystick(touchEvent(1));mobileControls.endButton(touchEvent(3));
+  together&&moved&&firing&&released&&keys.size===0
+ `);
+ check('Mobile controls expose only unlocked campaign systems and refresh each Arcade loadout', `
+  state=fresh();state.mode='playing';startRebuild();mobileControls.sync();
+  const offline=mobileButton('Space').disabled&&mobileButton('E').hidden;
+  state.rebuild.stage=4;state.unlocks=['torpedo','quantum'];mobileControls.sync();
+  const unlocked=!mobileButton('Space').disabled&&!mobileButton('T').hidden&&!mobileButton('F').hidden&&mobileButton('Q').hidden;
+  state=fresh();state.mode='playing';state.arcade={ship:'aurelian',theme:'arcade',ready:{},wave:1};mobileControls.sync();
+  const assault=!mobileButton('X').hidden&&mobileButton('G').hidden;
+  state.arcade={ship:'meridian',theme:'starfighter',ready:{},wave:1};mobileControls.sync();
+  offline&&unlocked&&assault&&mobileButton('X').hidden&&!mobileButton('G').hidden&&mobileButton('Space').children[0].textContent==='Ion cannon'
+ `);
+ check('Mobile controls discard held input when paused, and do not reapply it on resume', `
+  state=fresh();state.mode='playing';mobileControls.sync();mobileControls.beginJoystick(touchEvent(4));
+  mobileControls.pressButton(touchEvent(5),'Space',mobileButton('Space'));
+  state.mode='paused';mobileControls.sync();const released=keys.size===0&&ui.gameShell.dataset.touchActive==='false';
+  state.mode='playing';mobileControls.sync();released&&keys.size===0&&ui.gameShell.dataset.touchActive==='true'
+ `);
+ check('Battle Arena touch steering targets the playfield and uses ship-specific weapon buttons', `
+  dogfightMode.begin('reckoning');mobileControls.sync();
+  const labels=mobileButton('Q').children[0].textContent==='Phaser array'&&!mobileButton('W').hidden&&mobileButton('T').hidden;
+  dogfightMode.touchAim(touchEvent(6,500,350),'start');const target=state.dogfight.target;
+  dogfightMode.touchAim(null,'end');
+  mobileControls.pressButton(touchEvent(7),'Space',mobileButton('Space'));mobileControls.endButton(touchEvent(7));
+  labels&&target&&Number.isFinite(target.x)&&Number.isFinite(target.y)
+ `);
+}
