@@ -1855,3 +1855,30 @@ check('Aurelian transphasic torpedo retains direct shield bypass and hits nearby
  const nearHull=near.hull;arcadeMode.tickWeapons(.5);
  payload.kind==='transphasic'&&payload.power===160&&hit&&near.hull===nearHull&&state.arcade.fx.some(f=>f.ring===260)&&dogfightMode.WEAPONS.transphasic.splash===260&&dogfightMode.WEAPONS.tricobalt.splash===240
 `);
+
+check('Arcade quantum torpedoes have stronger and wider splash than twin photons, including heavy variants', `
+ let ok=true;
+ function blast(ship,key){
+  arcadeMode.start(ship);state.enemies=[];
+  for(const dx of [0,75,150,185]){spawn('cruiser',state.player.x+dx);Object.assign(state.enemies.at(-1),{arrival:0,y:PY-160,r:35,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});}
+  arcadeMode.shoot(key);arcadeMode.tickWeapons(.5);
+  return {loss:state.enemies.map(e=>1000-e.hull),rings:state.arcade.fx.filter(f=>f.ring).map(f=>f.ring)};
+ }
+ for(const ship of ['resolute','aurelian']){
+  const photon=blast(ship,'E'),quantum=blast(ship,'F');
+  ok=ok&&photon.rings.every(r=>r===105)&&photon.rings.length===2&&quantum.rings[0]===180&&quantum.loss[1]>photon.loss[1]&&quantum.loss[2]>0&&photon.loss[2]===0&&quantum.loss[3]===0&&quantum.loss[0]===(ship==='aurelian'?220:135);
+ }
+ ok&&dogfightMode.WEAPONS.quantum.splash===180
+`);
+check('Campaign quantum splash is stronger than photons without changing the direct hit or photon refits', `
+ function blast(quantum){
+  state=fresh();state.mode='playing';state.player.photonSplashBonus=8;
+  for(const x of [300,375,450,485,350]){spawn('cruiser',x);Object.assign(state.enemies.at(-1),{arrival:0,y:200,hull:1000,hp:1000,shield:0,secondaryShield:0,armor:0});}
+  const [center,near,far,outside,pending]=state.enemies;pending.arrival=10;
+  const shot={damage:quantum?150:65,quantum};
+  damage(center,shot.damage);detonateTorpedo(shot,center);
+  return {loss:state.enemies.map(e=>1000-e.hull),trace:state.traces.at(-1)};
+ }
+ const p=blast(false),q=blast(true);
+ p.trace.radius===113&&p.trace.kind==='photonBlast'&&q.trace.radius===180&&q.trace.kind==='quantumBlast'&&q.loss[0]===150&&q.loss[1]>2*p.loss[1]&&p.loss[2]===0&&q.loss[2]>0&&q.loss[3]===0&&q.loss[4]===0
+`);

@@ -250,13 +250,13 @@ const arcadeMode = (() => {
    damage(hit,s.power-bypass,s.x,s.y,s.kind,false,s.cubeDamage);
    burst(hit.x,hit.y,s.color,s.kind==='pulse'?4:19);
    if(s.kind!=='pulse'&&s.kind!=='ion'){
-    const bomb=s.kind==='protonBomb',tri=s.kind==='tricobalt',trans=s.kind==='transphasic',radius=bomb?330:trans?260:tri?225:s.kind==='photon'?105:0;
+    const bomb=s.kind==='protonBomb',tri=s.kind==='tricobalt',trans=s.kind==='transphasic',quantum=s.kind==='quantum',radius=bomb?330:trans?260:tri?225:quantum?180:s.kind==='photon'?105:0;
     if(bomb||tri||trans||now>=(run.impactAt||0)){tone(bomb||tri||trans?'tricobaltHit':'torpedoImpact');run.impactAt=now+.09;}
     if(radius){
-     run.fx.push({x:hit.x,y:hit.y,color:s.color,start:now,duration:bomb||trans?.55:.32,ring:radius});
+     run.fx.push({x:hit.x,y:hit.y,color:s.color,start:now,duration:bomb||trans?.55:quantum?.42:.32,ring:radius});
      for(const e of enemies)if(e!==hit&&e.hull>0){
       const fraction=1-Math.hypot(e.x-hit.x,e.y-hit.y)/radius;
-      if(fraction>0)damage(e,s.power*(bomb?.95:tri||trans?.85:.45)*(bomb||trans?fraction**.65:fraction),hit.x,hit.y,s.kind,false,s.cubeDamage);
+      if(fraction>0)damage(e,s.power*(bomb?.95:tri||trans?.85:quantum?.70:.45)*(bomb||trans?fraction**.65:fraction),hit.x,hit.y,s.kind,false,s.cubeDamage);
      }
     }
    }

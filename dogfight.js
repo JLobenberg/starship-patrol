@@ -24,7 +24,7 @@ const dogfightMode = (() => {
   photon:{name:'Photon torpedoes',type:'bolt',color:'#ff664b',cooldown:0.9,damage:45,shield:0.6,hull:1.6,speed:520,life:2.2,r:9,count:2,spread:0.09},
   salvo:{name:'Photon salvo',type:'bolt',color:'#ff664b',cooldown:1.3,damage:40,shield:0.6,hull:1.6,speed:520,life:2.3,r:9,count:3,spread:0.11},
   broadside:{name:'Torpedo broadside',type:'bolt',color:'#ff664b',cooldown:2,damage:36,shield:0.6,hull:1.6,speed:480,life:2.4,r:9,count:6,spread:0.13},
-  quantum:{name:'Quantum torpedo',type:'bolt',color:'#9cddff',cooldown:2.8,damage:150,shield:0.8,hull:1.5,speed:460,life:3.2,r:13,count:1},
+  quantum:{name:'Quantum torpedo',type:'bolt',color:'#9cddff',cooldown:2.8,damage:150,shield:0.8,hull:1.5,speed:460,life:3.2,r:13,count:1,splash:180},
   transphasic:{name:'Transphasic torpedo',type:'bolt',color:'#c9a2ff',cooldown:4,damage:145,shield:1,hull:1.3,speed:430,life:3.2,r:13,count:1,bypass:0.6,splash:260,look:'glow',size:30},
   tricobalt:{name:'Tricobalt device',type:'bolt',color:'#ffd166',cooldown:4.5,damage:180,shield:1,hull:1.3,speed:300,life:3.6,r:16,count:1,splash:240,look:'glow',size:38},
   ablative:{name:'Ablative armor',type:'buff',color:'#c7d2dc',cooldown:18,seconds:5,cut:0.7},
@@ -613,10 +613,13 @@ const dogfightMode = (() => {
     const foe=arrived(run).find(f=>Math.hypot(s.x-f.x,s.y-f.y)<f.spec.radius+s.r);
     if(foe){
      s.life=0;
-     // Tricobalt and transphasic blasts also catch ships near the impact.
+     // Area-effect warheads also catch ships near the impact.
      const near=s.splash?arrived(run).filter(f=>f!==foe&&Math.hypot(s.x-f.x,s.y-f.y)<s.splash):[];
      hitFoe(run,foe,s.damage,s,s.x,s.y);
-     for(const other of near)hitFoe(run,other,s.damage*0.5,s,other.x,other.y);
+     for(const other of near){
+      const amount=s.quantum?s.damage*.70*(1-Math.hypot(s.x-other.x,s.y-other.y)/s.splash):s.damage*.5;
+      hitFoe(run,other,amount,s,other.x,other.y);
+     }
      if(s.splash)run.blasts.push({x:s.x,y:s.y,age:0});
      if(!s.rapid)tone('torpedoImpact');
     }

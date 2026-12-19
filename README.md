@@ -2,7 +2,7 @@
 
 ## Current Playtest
 
-Arcade uses five independent loadouts. Hold Space for the primary, E for the photon launchers and Q/F/X for equipped repeat-fire weapons. Tap R, V or G for the equipped special. Select a ship to see its recharge meters. Best scores are stored per ship and difficulty, with previous records retained in the overall best. Every fifth wave brings a Borg assault. Clear a wave for a repair break.
+Arcade uses five independent loadouts. Hold Space for the primary, E for the photon launchers and Q/F/X for equipped repeat-fire weapons. Tap R, V or G for the equipped special. Select a ship to see its recharge meters. Best scores are stored per ship and difficulty, with previous records retained in the overall best. Quantum torpedoes have a 180-unit splash radius and up to 70% of their direct-hit damage as splash (photons: 105 units, 45%). Every fifth wave brings a Borg assault. Clear a wave for a repair break.
 
 | Ship | Space | E | Other systems |
 |---|---|---|---|
@@ -100,7 +100,7 @@ Weapons come online automatically on a fixed schedule. Engineering announces eac
 | Sector 6 | V | Phaser fan, three wide sweeps | 10s |
 | Sector 8 | Q | Seven piercing phaser pulses | 5s |
 | Sector 10 | G | Weapons Overload, charged at unlock | 80s charge |
-| Sector 12 | F | 150-damage quantum torpedo, plus photon-tuning bonuses | 8s |
+| Sector 12 | F | 150-damage quantum torpedo with wide splash, plus photon-tuning bonuses | 8s |
 | Sector 15 | X | Heavy beam that pierces aligned enemies | 10s |
 
 The forward phaser charges along the saucer rim for 0.1 seconds, fires straight ahead and follows the first ship struck within an 8° arc either side of center, turning at up to 24° per second. Maintain contact for six increasing pulses (8, 10, 12, 14, 16, 20 base damage). Breaking contact resets the ramp. The beam lasts 0.6 seconds and cycles every 1.25 seconds.

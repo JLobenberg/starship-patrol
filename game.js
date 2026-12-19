@@ -1735,19 +1735,20 @@ function damage(target,n,hitX=target.x,hitY=target===state.player?PY-45:target.y
  if(weapon&&n>0&&state.next===3&&target!==state.player)target.nebulaRevealUntil=state.time+NEBULA_HIT_REVEAL_TIME;
  if(absorbed>0){target.impacts??=[];target.impacts.push({angle:Math.atan2(hitY-(target===state.player?PY:target.y),hitX-target.x),life:0.55,layer:outer>0?'primary':'secondary'});target.impacts=target.impacts.slice(-6);}
  if(target===state.player){target.lastHit=state.time;tone(target.hull<beforeHull?'playerHull':'hit');}else if(n>0){target.lastShieldHit=state.time;target.shieldRecharging=false;if(target.shield<=0)target.shieldGeneratorOffline=true;if(!continuing&&state.time>=state.impactSoundAt){tone(absorbed>0?'enemyShield':'enemyHull');state.impactSoundAt=state.time+0.055;}}}
-const PHOTON_BLAST_RADIUS=105;
+const PHOTON_BLAST_RADIUS=105,QUANTUM_BLAST_RADIUS=180;
 function detonateTorpedo(shot,target){
  tone('torpedoImpact');
- if(shot.quantum)return;
- const radius=PHOTON_BLAST_RADIUS+state.player.photonSplashBonus;
+ const radius=shot.quantum?QUANTUM_BLAST_RADIUS:PHOTON_BLAST_RADIUS+state.player.photonSplashBonus;
+ const splash=shot.quantum?0.70:0.45;
  // The struck ship takes the full hit once. Nearby targets catch the blast.
  for(const enemy of state.enemies){
   if(enemy===target||enemy.hull<=0||enemy.arrival>state.time||crossesWayfarerBarrier(target.y,enemy.y))continue;
   const distance=Math.hypot(enemy.x-target.x,enemy.y-target.y);
-  if(distance<radius)damage(enemy,shot.damage*0.45*(1-distance/radius),target.x,target.y,'torpedo',false,shot.cubeDamage);
+  if(distance<radius)damage(enemy,shot.damage*splash*(1-distance/radius),target.x,target.y,'torpedo',false,shot.cubeDamage);
  }
  state.traces??=[];
- state.traces.push({kind:'photonBlast',x:target.x,y:target.y,radius,life:0.28,duration:0.28});
+ const duration=shot.quantum?0.42:0.28;
+ state.traces.push({kind:shot.quantum?'quantumBlast':'photonBlast',x:target.x,y:target.y,radius,life:duration,duration});
 }
 function tickImpacts(target,dt){
  if(target.impacts?.length)target.impacts=target.impacts.filter(impact=>(impact.life-=dt)>0);
@@ -3290,11 +3291,11 @@ function draw(){if(state.dogfight){dogfightMode.draw();return;}
    ctx.save();ctx.globalAlpha=Math.min(1,trace.life*3);ctx.strokeStyle='#69f2d7';ctx.lineWidth=2;
    ctx.beginPath();ctx.moveTo(trace.x,trace.y);ctx.lineTo(trace.endX,trace.endY);ctx.stroke();ctx.restore();continue;
   }
-  if(trace.kind==='photonBlast'){
+  if(trace.kind==='photonBlast'||trace.kind==='quantumBlast'){
    const fade=trace.life/trace.duration;
    ctx.globalAlpha=fade*0.8;
    const radius=trace.radius*(1-fade);
-   ellipse(trace.x,trace.y,radius,radius,null,'#ff7955');
+   ellipse(trace.x,trace.y,radius,radius,null,trace.kind==='quantumBlast'?'#92dcff':'#ff7955');
    ctx.globalAlpha=1;
    continue;
   }
