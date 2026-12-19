@@ -1889,9 +1889,9 @@ check('Aurelian Type XII primary pierces all aligned active enemies without chan
   spawn('cruiser',state.player.x+dx);Object.assign(state.enemies.at(-1),{arrival,y:PY-dy,r:20,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});
  }
  const [first,second,third,off,pending,behind]=state.enemies;
- arcadeMode.shoot('Space');const pierced=first.hull===946&&second.hull===946&&third.hull===946&&off.hull===1000&&pending.hull===1000&&behind.hull===1000&&state.arcade.fx[0].hit===null;
+ arcadeMode.shoot('Space');for(let i=1;i<=6;i++){state.time=i*.06;arcadeMode.tickWeapons(.06);}const pierced=first.hull===946&&second.hull===946&&third.hull===946&&off.hull===1000&&pending.hull===1000&&behind.hull===1000&&!state.arcade.heavyBeam;
  arcadeMode.shoot('Space');const cooldown=first.hull===946&&state.arcade.ready.Space===.62;
- state.time=.62;arcadeMode.shoot('Space');const repeat=first.hull===892&&second.hull===892&&third.hull===892;
+ state.time=.62;arcadeMode.shoot('Space');for(let i=1;i<=6;i++){state.time=.62+i*.06;arcadeMode.tickWeapons(.06);}const repeat=first.hull===892&&second.hull===892&&third.hull===892;
  arcadeMode.shoot('X');const lance=first.hull===647&&second.hull===647&&third.hull===647;
  arcadeMode.start('aurelian','starfighter');arcadeMode.shoot('Space');
  pierced&&cooldown&&repeat&&lance&&state.arcade.rounds.length===2&&state.arcade.rounds.every(s=>s.kind==='pulse')
@@ -1903,7 +1903,20 @@ check('Aurelian primary can snipe slightly off-axis targets while piercing the s
  for(const [dy,dx] of [[250,250*Math.tan(angle)],[400,400*Math.tan(angle)],[250,-100]]){
   spawn('cruiser',state.player.x+dx);Object.assign(state.enemies.at(-1),{arrival:0,y:originY-dy,r:10,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});
  }
- arcadeMode.shoot('Space');
+ arcadeMode.shoot('Space');const initialAngle=state.arcade.heavyBeam.angle;for(let i=1;i<=5;i++){state.time=i*.06;arcadeMode.tickWeapons(.06);}
  const [near,far,miss]=state.enemies;
- near.hull===946&&far.hull===946&&miss.hull===1000&&Math.abs(state.arcade.fx[0].angle-angle)<1e-6
+ near.hull===946&&far.hull===946&&miss.hull===1000&&Math.abs(initialAngle-angle)<1e-6
+`);
+
+check('Aurelian beam damages ships entering or swept across its ray after the initial shot, but not after expiration', `
+ arcadeMode.start('aurelian');state.enemies=[];
+ const x=state.player.x;
+ for(const dx of [0,40,95,160]){spawn('cruiser',x+dx);Object.assign(state.enemies.at(-1),{arrival:0,y:PY-220,r:12,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});}
+ const [initial,crossed,entered,late]=state.enemies;
+ arcadeMode.shoot('Space');const before=initial.hull===991&&crossed.hull===1000&&entered.hull===1000;
+ state.time=.12;state.player.x=x+95;arcadeMode.tickWeapons(.12);
+ const during=crossed.hull<1000&&entered.hull<1000&&late.hull===1000;
+ const held=entered.hull;state.time=.24;arcadeMode.tickWeapons(.12);const sustained=entered.hull<held;
+ state.time=.36;arcadeMode.tickWeapons(.12);state.player.x=x+160;state.time=.5;arcadeMode.tickWeapons(.14);
+ before&&during&&sustained&&late.hull===1000&&!state.arcade.heavyBeam
 `);
