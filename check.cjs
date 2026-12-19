@@ -1843,3 +1843,15 @@ check('Arcade distress calls scale by difficulty, overlap the ambush and reset e
   console.log('PASS Shared caution triangle flashes exactly four times and keeps the caption visible');
  }catch(e){console.error('FAIL Shared caution triangle: '+e.message);process.exitCode=1;}
 }
+
+check('Aurelian transphasic torpedo retains direct shield bypass and hits nearby ships in a 260-unit blast', `
+ ui.difficulty.value='medium';arcadeMode.start('aurelian');state.enemies=[];
+ for(const dx of [0,110,210,265,80]){
+  spawn('cruiser',state.player.x+dx);Object.assign(state.enemies.at(-1),{arrival:0,y:PY-160,r:20,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});
+ }
+ const [center,near,far,outside,future]=state.enemies;center.shield=200;future.arrival=10;
+ arcadeMode.shoot('Q');const payload=state.arcade.rounds[0];arcadeMode.tickWeapons(.5);
+ const hit=center.hull===912&&center.shield===128&&near.hull<910&&far.hull<960&&outside.hull===1000&&future.hull===1000;
+ const nearHull=near.hull;arcadeMode.tickWeapons(.5);
+ payload.kind==='transphasic'&&payload.power===160&&hit&&near.hull===nearHull&&state.arcade.fx.some(f=>f.ring===260)&&dogfightMode.WEAPONS.transphasic.splash===260&&dogfightMode.WEAPONS.tricobalt.splash===240
+`);

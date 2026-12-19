@@ -9,7 +9,7 @@ Arcade uses five independent loadouts. Hold Space for the primary, E for the pho
 | Resolute | Dual pulses | Twin | F quantum, Q scatter, G ablative armor for 4s |
 | Meridian | Auto-tracking forward array | Single | R tractor for 3s, Q tricobalt blast, G nearby shield drain |
 | Reckoning | Dual beams, T switches to pulses | Triple salvo | F quantum, R multi-target, V fan, G boosts phasers and photons for 7s |
-| Aurelian | Type XII beam | Heavy twin | F heavy quantum, X piercing lance, Q transphasic with partial shield bypass |
+| Aurelian | Type XII beam | Heavy twin | F heavy quantum, X piercing lance, Q transphasic with partial shield bypass and a wide blast radius |
 | Colossus | Quad pulses | Four-shot salvo | Q six-photon fan, V sweeping barrage, G shield reinforcement |
 
 ## Campaign
@@ -165,7 +165,7 @@ Pick **Battle Arena** in the game-mode selector, then choose one of five Federat
 | Resolute | Light escort | Pulse phasers | Quantum torpedo | Phaser strip | Ablative armor |
 | Meridian | Medium cruiser | Phaser array | Photon torpedoes | Tractor beam | Tricobalt device |
 | Reckoning | Flagship | Phaser array | Photon torpedoes | Pulse phasers | Quantum torpedo |
-| Aurelian | Heavy cruiser | Type XII phasers | Photon salvo | Quantum torpedo | Transphasic torpedo |
+| Aurelian | Heavy cruiser | Type XII phasers | Photon salvo | Quantum torpedo | Transphasic torpedo (area damage) |
 | Colossus | Tank dreadnought | Type XII phasers | Torpedo broadside | Shield reinforcement | Phaser lance |
 
 Destroyed ships can drop salvage. Fly close to collect it: phaser arrays, torpedo warheads, weapon capacitors, shield emitters, ablative plating, impulse engines or damage control. Gold (rare) drops count twice. Upgrades last until your ship is lost.
