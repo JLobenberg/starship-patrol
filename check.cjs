@@ -1882,3 +1882,28 @@ check('Campaign quantum splash is stronger than photons without changing the dir
  const p=blast(false),q=blast(true);
  p.trace.radius===113&&p.trace.kind==='photonBlast'&&q.trace.radius===180&&q.trace.kind==='quantumBlast'&&q.loss[0]===150&&q.loss[1]>2*p.loss[1]&&p.loss[2]===0&&q.loss[2]>0&&q.loss[3]===0&&q.loss[4]===0
 `);
+
+check('Aurelian Type XII primary pierces all aligned active enemies without changing its damage, cooldown or lance identity', `
+ arcadeMode.start('aurelian');state.enemies=[];
+ for(const [dx,dy,arrival] of [[0,120,0],[0,230,0],[0,350,0],[70,230,0],[0,230,10],[0,40,0]]){
+  spawn('cruiser',state.player.x+dx);Object.assign(state.enemies.at(-1),{arrival,y:PY-dy,r:20,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});
+ }
+ const [first,second,third,off,pending,behind]=state.enemies;
+ arcadeMode.shoot('Space');const pierced=first.hull===946&&second.hull===946&&third.hull===946&&off.hull===1000&&pending.hull===1000&&behind.hull===1000&&state.arcade.fx[0].hit===null;
+ arcadeMode.shoot('Space');const cooldown=first.hull===946&&state.arcade.ready.Space===.62;
+ state.time=.62;arcadeMode.shoot('Space');const repeat=first.hull===892&&second.hull===892&&third.hull===892;
+ arcadeMode.shoot('X');const lance=first.hull===647&&second.hull===647&&third.hull===647;
+ arcadeMode.start('aurelian','starfighter');arcadeMode.shoot('Space');
+ pierced&&cooldown&&repeat&&lance&&state.arcade.rounds.length===2&&state.arcade.rounds.every(s=>s.kind==='pulse')
+`);
+
+check('Aurelian primary can snipe slightly off-axis targets while piercing the selected firing line', `
+ arcadeMode.start('aurelian');state.enemies=[];
+ const originY=PY-51*arcadeMode.shipScale('aurelian'),angle=.12;
+ for(const [dy,dx] of [[250,250*Math.tan(angle)],[400,400*Math.tan(angle)],[250,-100]]){
+  spawn('cruiser',state.player.x+dx);Object.assign(state.enemies.at(-1),{arrival:0,y:originY-dy,r:10,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});
+ }
+ arcadeMode.shoot('Space');
+ const [near,far,miss]=state.enemies;
+ near.hull===946&&far.hull===946&&miss.hull===1000&&Math.abs(state.arcade.fx[0].angle-angle)<1e-6
+`);

@@ -9,7 +9,7 @@ Arcade uses five independent loadouts. Hold Space for the primary, E for the pho
 | Resolute | Dual pulses | Twin | F quantum, Q scatter, G ablative armor for 4s |
 | Meridian | Auto-tracking forward array | Single | R tractor for 3s, Q tricobalt blast, G nearby shield drain |
 | Reckoning | Dual beams, T switches to pulses | Triple salvo | F quantum, R multi-target, V fan, G boosts phasers and photons for 7s |
-| Aurelian | Type XII beam | Heavy twin | F heavy quantum, X piercing lance, Q transphasic with partial shield bypass and a wide blast radius |
+| Aurelian | Piercing Type XII beam (narrow aim assist) | Heavy twin | F heavy quantum, X piercing lance, Q transphasic with partial shield bypass and a wide blast radius |
 | Colossus | Quad pulses | Four-shot salvo | Q six-photon fan, V sweeping barrage, G shield reinforcement |
 
 ## Campaign

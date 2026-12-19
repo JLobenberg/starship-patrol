@@ -35,8 +35,8 @@ const arcadeMode = (() => {
    guns:{Space:['Adaptive array',.33],E:['Photon torpedo',1.8],R:['Tractor beam',7],Q:['Tricobalt device',8],G:['Shield harmonics',15]}},
   reckoning:{role:'Flagship',tip:'Switch beams and pulses with T',arc:[-28,29,24],tube:[7,-38],
    guns:{Space:['Dual frontal phasers',.18],E:['Triple photons',3.3],F:['Quantum torpedo',8],R:['Phaser array',8],V:['Phaser fan',14],G:['Weapons overload',45]}},
-  aurelian:{role:'Heavy assault',tip:'Cracks cubes, narrow firing lanes',arc:[-22,21,29],tube:[8,-32],
-   guns:{Space:['Type XII phaser',.62],E:['Heavy twin photons',3.8],F:['Heavy quantum',9],X:['Phaser lance',11],Q:['Transphasic torpedo',13]}},
+  aurelian:{role:'Heavy assault',tip:'Piercing primary beam, heavy torpedoes',arc:[-22,21,29],tube:[8,-32],
+   guns:{Space:['Type XII piercing phaser',.62],E:['Heavy twin photons',3.8],F:['Heavy quantum',9],X:['Phaser lance',11],Q:['Transphasic torpedo',13]}},
   colossus:{role:'Dreadnought',tip:'Wide coverage, slow to evade',arc:[-20,28,25],tube:[10,-31],
    guns:{Space:['Quad pulse cannons',.33],E:['Four photons',4],Q:['Torpedo fan',7],V:['Phaser barrage',12],G:['Shield reinforcement',22]}}
  };
@@ -68,18 +68,29 @@ const arcadeMode = (() => {
   while(run.arrayAmmo<capacity&&now+1e-8>=run.arrayNext){run.arrayAmmo++;run.arrayNext+=reload;}
   if(run.arrayAmmo>=capacity)run.arrayNext=0;
  }
- function ray(bank,color,width,power,angle=0,lock=null,pierce=false,duration=.16){
+ function ray(bank,color,width,power,angle=0,lock=null,pierce=false,duration=.16,weapon=pierce?'lance':'phaser'){
   const port=mount(state.arcade.ship,bank),x=state.player.x+port[0],y=PY+port[1];
   const dx=Math.sin(angle),dy=-Math.cos(angle);
   let hit=null;
   const enemies=lock?[lock]:targets().sort((a,b)=>b.y-a.y);
   for(const e of enemies){
    if(!lock&&(e.y>y||Math.abs((e.x-x)*dy-(e.y-y)*dx)>e.r+width/2))continue;
-   damage(e,power,x,y,pierce?'lance':'phaser');
+   damage(e,power,x,y,weapon);
    burst(e.x,e.y,color,3);
    if(!pierce){hit=e;break;}
   }
   effect(port,color,duration,{width,hit,angle});
+ }
+ // Match the Campaign's narrow forward aim assist without sacrificing the beam's piercing line.
+ function heavyPrimary(){
+  const port=mount(state.arcade.ship,0),x=state.player.x+port[0],y=PY+port[1];
+  const forward=targets().filter(e=>e.y<y);
+  let angle=0;
+  if(!forward.some(e=>Math.abs(e.x-x)<=e.r+5)){
+   const lock=forward.find(e=>Math.abs(Math.atan2(e.x-x,y-e.y))<=8*Math.PI/180);
+   if(lock)angle=Math.atan2(lock.x-x,y-lock.y);
+  }
+  ray(0,red,10,54,angle,null,true,.35,'phaser');
  }
  function launch(bank,angle,power,kind='photon',color='#ff4930',speed=570,r=8,options={}){
   const run=state.arcade,port=mount(run.ship,bank,kind!=='pulse'&&kind!=='ion');
@@ -101,7 +112,7 @@ const arcadeMode = (() => {
     ray(0,blue,4,15,Math.max(-.78,Math.min(.78,Math.atan2(e.x-p.x,PY-e.y)+(Math.random()-.5)*.06)));tone('adaptive');
     if(run.arrayAmmo>=ARRAY_CAPACITY)run.arrayNext=now+ARRAY_RELOAD;
     run.arrayAmmo--;
-   }else if(heavy){ray(0,red,10,54,0,null,false,.35);tone('heavyBeam');}
+   }else if(heavy){heavyPrimary();tone('heavyBeam');}
    else if(ship==='reckoning'&&!run.pulse){
     for(const bank of [-.43,.43])ray(bank,amber,4,6.4*boost,0,null,false,.19);
     if(now>=(run.voiceAt||0)){tone('dualBeam');run.voiceAt=now+.52;}
