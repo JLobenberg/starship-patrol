@@ -82,7 +82,7 @@ const arcadeMode = (() => {
   effect(port,color,duration,{width,hit,angle});
  }
  // The active Type XII beam is a damaging, sweeping ray for its entire visible discharge.
- const HEAVY_BEAM_DURATION=.35,HEAVY_BEAM_TICK=.06,HEAVY_BEAM_DAMAGE=9,HEAVY_BEAM_MAX_TICKS=6;
+ const HEAVY_BEAM_DURATION=.50,HEAVY_BEAM_TICK=.06,HEAVY_BEAM_CONTACT=36,HEAVY_BEAM_DAMAGE=6,HEAVY_BEAM_MAX_TICKS=4;
  function heavyAim(x,y){
   const forward=targets().filter(e=>e.y<y);
   if(forward.some(e=>Math.abs(e.x-x)<=e.r+5))return 0;
@@ -92,7 +92,7 @@ const arcadeMode = (() => {
  function heavyPrimary(){
   const run=state.arcade,port=mount(run.ship,0),x=state.player.x+port[0],y=PY+port[1];
   const beam={port,color:red,start:state.time,duration:HEAVY_BEAM_DURATION,width:10,hit:null,
-   angle:heavyAim(x,y),x,y,lastAt:state.time,contacts:new Map()};
+   angle:heavyAim(x,y),x,y,lastAt:state.time,contacts:new Map(),positions:new Map()};
   run.fx.push(beam);run.heavyBeam=beam;
   updateHeavyBeam(run);
  }
@@ -106,11 +106,13 @@ const arcadeMode = (() => {
   const angle=beam.angle+Math.max(-turn,Math.min(turn,aim-beam.angle));
   const lateral=(e,ox,oy,a)=>(e.x-ox)*Math.cos(a)+(e.y-oy)*Math.sin(a);
   for(const e of state.enemies){
-   if(e.hull<=0||e.arrival>now||e.y<0||e.y>=Math.max(y,beam.y))continue;
-   const before=lateral(e,beam.x,beam.y,beam.angle),after=lateral(e,x,y,angle),radius=e.r+beam.width/2;
-   const wasOn=e.y<beam.y&&Math.abs(before)<=radius,on=e.y<y&&Math.abs(after)<=radius;
+   if(e.hull<=0||e.arrival>now||e.y<0)continue;
+   const previous=beam.positions.get(e)??e;
+   beam.positions.set(e,{x:e.x,y:e.y});
+   const before=lateral(previous,beam.x,beam.y,beam.angle),after=lateral(e,x,y,angle),radius=e.r+beam.width/2;
+   const wasOn=previous.y<beam.y&&Math.abs(before)<=radius,on=e.y<y&&Math.abs(after)<=radius;
    // Catch a ship crossed between frames, not just those under the final ray.
-   const swept=wasOn||on||(e.y<Math.min(y,beam.y)&&before*after<0);
+   const swept=wasOn||on||(previous.y<beam.y&&e.y<y&&before*after<0);
    if(!swept)continue;
    const contact=beam.contacts.get(e)??{count:0,lastAt:-Infinity};
    const available=HEAVY_BEAM_MAX_TICKS-contact.count;
@@ -120,8 +122,8 @@ const arcadeMode = (() => {
     (wasOn&&on?Math.floor((elapsed+1e-8)/HEAVY_BEAM_TICK):1):0;
    ticks=Math.min(available,ticks);
    if(ticks){
-    damage(e,HEAVY_BEAM_DAMAGE*ticks,x,y,'phaser',contact.count>0);
-    burst(e.x,e.y,red,2);
+    damage(e,contact.count===0?HEAVY_BEAM_CONTACT:HEAVY_BEAM_DAMAGE*ticks,x,y,'phaser',contact.count>0);
+    burst(e.x,e.y,red,contact.count===0?9:3);
     contact.lastAt=contact.count>0&&wasOn&&on?contact.lastAt+ticks*HEAVY_BEAM_TICK:now;
     contact.count+=ticks;beam.contacts.set(e,contact);
    }
@@ -681,5 +683,6 @@ const arcadeMode = (() => {
   meters(run);
  }
 
- return {fleet,shipScale,shoot,tickWeapons,paint,menu,start,update,defeat,updateHud,formations,bestScore,arcadeAmbushPlan,distressCountdown};
+ function resolveHeavyBeam(){updateHeavyBeam(state.arcade);}
+ return {fleet,shipScale,shoot,tickWeapons,resolveHeavyBeam,paint,menu,start,update,defeat,updateHud,formations,bestScore,arcadeAmbushPlan,distressCountdown};
 })();

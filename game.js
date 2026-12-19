@@ -2860,6 +2860,8 @@ function update(dt,syncHud=true){
   if(barrier)e.y=Math.min(e.y,barrier.y-e.r-6);
   e.x=Math.max(e.r+15,Math.min(W-e.r-15,e.x));e.flash=Math.max(0,e.flash-dt);tickImpacts(e,dt);e.fire-=dt;updateEnemyShield(e,dt);
  }
+ // Resolve the active beam again at final enemy positions, matching the rendered frame.
+ if(state.arcade)arcadeMode.resolveHeavyBeam();
  updateCrossfire();
  const enemyCount=state.enemies.length,cursor=(state.attackCursor||0)%Math.max(1,enemyCount);
  for(let index=0;index<enemyCount;index++){
