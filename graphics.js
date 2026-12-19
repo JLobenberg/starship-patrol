@@ -1249,6 +1249,12 @@ function paintRepairStation(c,x,y,time,docking){
 // A small, reusable cloud layer keeps the first three seconds off the asset path.
 let veilMist;
 function paintVeilExit(c,x,y,t){
+ const w=viewportWidth(c),h=viewportHeight(c),fade=Math.max(0,1-t/3)**1.5;
+ if(retroGraphics()){
+  c.save();c.globalAlpha=fade*.6;c.fillStyle="#394d79";
+  for(let i=0;i<24;i++)c.fillRect((i*353)%w,(i*97+t*220)%h,w*.16+(i%4)*40,5+i%5*4);
+  c.restore();return;
+ }
  if(!veilMist){
   veilMist=document.createElement('canvas');veilMist.width=600;veilMist.height=630;
   const g=veilMist.getContext('2d');
@@ -1262,14 +1268,13 @@ function paintVeilExit(c,x,y,t){
    g.fillStyle=cloud;g.fillRect(px-r,py-r,r*2,r*2);
   }
  }
- const fade=(1-t/3)**1.5;
  c.save();c.globalCompositeOperation='screen';c.globalAlpha=fade*0.88;
- c.drawImage(veilMist,-95-t*30,-330+t*110,1250,1360);
- c.globalAlpha=fade*0.47;c.drawImage(veilMist,-260+t*70,-180+t*60,1420,1200);
+ c.drawImage(veilMist,-w*.1-t*30,-h*.35+t*110,w*1.25,h*1.43);
+ c.globalAlpha=fade*0.47;c.drawImage(veilMist,-w*.26+t*70,-h*.19+t*60,w*1.42,h*1.26);
  c.fillStyle='#b8ecff';
  for(let i=0;i<22;i++){
   c.globalAlpha=fade*(0.04+0.06*Math.sin(i)**2);
-  c.fillRect((i*353)%1000,(i*97+Math.floor(t*28)*41)%950,64+i*7,1.4);
+  c.fillRect((i*353)%w,(i*97+Math.floor(t*28)*41)%h,64+i*7,1.4);
  }
  c.translate(x,y);
  const tick=Math.floor(t*18);
@@ -1288,7 +1293,7 @@ function paintRetrofit(c,rb,now,playerY,report){
  const hue=ready?'#78f3bd':'#8adfff';
  const pct=Math.min(100,Math.floor(100*elapsed/REBUILD_BOLT_AFTER));
  const label=ready?'DISRUPTOR ONLINE':integrating?'DISRUPTOR INTEGRATION':'EMERGENCY RETROFIT';
- c.save();c.translate(90,playerY>696?100:786);
+ c.save();c.translate((viewportWidth(c)-820)/2,playerY>696?100:786);
  c.fillStyle='#051420f2';c.fillRect(0,0,820,116);
  c.fillStyle=hue;c.fillRect(0,0,4,116);
  c.font='bold 15px monospace';c.fillText('ENGINEERING   /   USS RECKONING',24,24);
@@ -1298,6 +1303,42 @@ function paintRetrofit(c,rb,now,playerY,report){
  for(let i=0;i<50;i++){
   c.fillStyle=i*2<pct?hue:'#253948';c.fillRect(24+i*15.5,68,13,5);
  }
- c.textAlign='left';c.font='18px sans-serif';c.fillStyle='#dce9f5';c.fillText(report,24,101);
+ c.textAlign='left';c.font='18px sans-serif';c.fillStyle='#dce9f5';c.fillText(report,24,101,772);
+ c.restore();
+}
+
+
+// Deterministic, lightweight damage emissions diminish as engineering restores the ship.
+function paintOpeningDamage(c,x,y,time,stage){
+ const severity=[1,.85,.6,.38,.22,.1][stage]||0;
+ if(!severity)return;
+ c.save();c.translate(x,y);
+ const retro=retroGraphics();
+ for(let i=0;i<12;i++){
+  const age=(time*(.55+i%3*.12)+i*.37)%1,side=i%2?1:-1;
+  const px=side*(26+age*8)+Math.sin(time*3+i*4)*age*15,py=35+age*95;
+  c.globalAlpha=severity*(1-age)*.42;
+  c.fillStyle=i%3===0?'#ffb36a':'#8095ab';
+  const size=retro?4:5+age*15;
+  if(retro)c.fillRect(px,py,size,size);
+  else{c.beginPath();c.arc(px,py,size,0,Math.PI*2);c.fill();}
+  if(i%3===0&&age<.4){
+   c.globalAlpha=severity*(1-age)*.8;c.strokeStyle='#ffd8a0';c.lineWidth=1.5;
+   c.beginPath();c.moveTo(px,py);c.lineTo(px+side*5,py+9);c.stroke();
+  }
+ }
+ c.restore();
+}
+function paintOpeningStatus(c,rb,cue,time,inCombat){
+ const active=cue&&time<cue.until;
+ if(!active&&(!rb||rb.stage>=2))return;
+ const width=Math.min(540,viewportWidth(c)-48),left=(viewportWidth(c)-width)/2,top=102;
+ const hue=active?'#78f3bd':'#ff897d';
+ const label=active?cue.label:inCombat?'RED ALERT / EMERGENCY POWER':'DISTRESS SIGNAL / CONVOY ONE';
+ const detail=active?cue.detail:inCombat?'SHIELDS OFFLINE · EVADE INCOMING FIRE':'SHIELDS & WEAPONS OFFLINE · HOLD W / ↑ TO ADVANCE';
+ c.save();c.fillStyle='#07101bea';c.fillRect(left,top,width,57);
+ c.fillStyle=hue;c.fillRect(left,top,4,57);c.textAlign='center';
+ c.font='bold 15px monospace';c.fillText(label,left+width/2,top+21,width-18);
+ c.fillStyle='#e1eaf0';c.font='12px monospace';c.fillText(detail,left+width/2,top+42,width-18);
  c.restore();
 }

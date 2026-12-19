@@ -23,7 +23,6 @@ const OVERLOAD_BEAM_ANGLES=[-0.42,-0.21,0,0.21,0.42],OVERLOAD_BEAM_INTERVAL=0.11
 const TORPEDO_CAPACITY=3,TORPEDO_FIRE_DELAY=0.2;
 // Campaign magazines. Arcade uses independent launcher cooldowns.
 const torpedoCapacity=()=>TORPEDO_CAPACITY;
-const quantumCapacity=()=>1;
 const QUANTUM_GAP=0.35;
 const DISRUPTOR_BURST_SIZE=5,DISRUPTOR_SHOT_SPACING=0.075,DISRUPTOR_RECOVERY=0.42;
 const DISRUPTOR_CYCLE=(DISRUPTOR_BURST_SIZE-1)*DISRUPTOR_SHOT_SPACING+DISRUPTOR_RECOVERY;
@@ -91,6 +90,7 @@ function rebuildNotice(id){
 }
 function startRebuild(){state.rebuild={stage:0,t0:null};state.player.shield=0;}
 function leavingVeil(){return state.rebuild?.emerge&&state.time<3&&!state.journey;}
+function rebuildCue(label,detail){state.rebuildCue={label,detail,until:state.time+4};}
 function retrofitVisible(){
  const rb=state.rebuild;
  return rb&&rb.t0!=null&&state.journey?.nextWave===1&&state.journey.inCombat&&
@@ -111,6 +111,7 @@ function updateRebuild(){
  const since=state.time-rb.t0,progress=(state.distance-encounters[0].at)/SECTOR_LENGTH;
  if(!rb.patched&&rb.stage>=2&&state.journey&&state.journey.nextWave>=2&&!state.journey.inCombat&&!state.enemies.some(e=>e.hull>0)){
   rb.patched=true;p.hull=Math.min(p.maxHull,p.hull+REBUILD_HULL_PATCH);
+  rebuildCue("HULL BREACHES SEALED","SALVAGE PLATING INSTALLED");
   rebuildNotice('rebuild-hull');
   tone('pickup');
   if(state.mode!=='playing')return;
@@ -126,6 +127,7 @@ function updateRebuild(){
  }
  if(rb.stage===2&&progress>=REBUILD_SHIELD_AT){
   rb.stage=3;p.shield=p.maxShield*REBUILD_SHIELD_CHARGE;
+  rebuildCue("SHIELD EMITTERS ONLINE","25% CAPACITY / EMERGENCY POWER");
   rebuildNotice('rebuild-shields');
   tone('pickup');
  }
@@ -140,17 +142,20 @@ function updateRebuild(){
  }
  if(!rb.twin&&rb.stage>=2&&rb.fight3!==undefined&&state.time-rb.fight3>=REBUILD_TWIN_AFTER){
   rb.twin=true;
+  rebuildCue("DUAL DISRUPTOR BURST","SECOND BOLT CALIBRATED");
   transmit('rebuild-twin','ENGINEERING','Captain, engineering. Things are heating up out there. The enemy has taken notice of us and is sending more ships. We have coaxed a second bolt out of the disruptor, and we are working to get more systems back online to give us a better chance. Hold on.');
   tone('pickup');
  }
  if(rb.fight4===undefined&&state.journey?.nextWave>=4)rb.fight4=state.time;
  if(rb.stage===3&&rb.fight4!==undefined&&state.time-rb.fight4>=REBUILD_BURST_AT){
   rb.stage=4;p.forwardPhaser=true;
+  rebuildCue("FORWARD PHASER ONLINE","HOLD SPACE / T TO SWITCH PRIMARY");
   rebuildNotice('rebuild-calibrated');
   tone('pickup');
  }
  if(rb.stage===4&&state.time-rb.fight4>=REBUILD_SHIELDS_AT){
   rb.stage=5;p.shield=p.maxShield;
+  rebuildCue("SHIELDS RESTORED","FULL GENERATOR CAPACITY");
   rebuildNotice('rebuild-shields-full');
   tone('pickup');
   if(state.mode!=='playing')return;
@@ -158,6 +163,7 @@ function updateRebuild(){
  if(rb.fight5===undefined&&state.journey?.nextWave>=5)rb.fight5=state.time;
  if(rb.stage===5&&rb.fight5!==undefined&&state.time-rb.fight5>=REBUILD_TORPEDO_AFTER){
   state.rebuild=null;
+  rebuildCue("PHOTON TORPEDOES ONLINE","PRESS E TO LAUNCH");
   if(!weaponUnlocked('torpedo'))(state.unlocks??=[]).push('torpedo');
   state.weaponHint={id:'torpedo',name:'Photon torpedoes',key:'E'};
   rebuildNotice('rebuild-torpedoes');
@@ -217,8 +223,9 @@ function tickMusic(){
  if(!musicOn||!soundOn||!audio)return;
  const ducked=state?.mode==='story'||state?.mode==='upgrade'||ui.quitDialog?.open||dialoguePlayer?.speaking;
  const critical=playing&&!ducked&&lowShields();
- const volume=musicVolume*(ducked?POPUP_MUSIC_LEVEL:1);
- if(recordedMusic&&!recordedMusic.failed){recordedMusic.update(true,critical,volume);return;}
+ const openingLevel=playing&&state.rebuild&&state.rebuild.stage<2?(state.journey?0.75:0.42):1;
+ const volume=musicVolume*(ducked?POPUP_MUSIC_LEVEL:1)*openingLevel;
+ if(recordedMusic&&!recordedMusic.failed){recordedMusic.update(true,critical,volume,state?.mode==='briefing');return;}
  if(!soundstage||audio.state!=='running')return;
  soundstage.setMusicVolume(volume);
  const now=audio.currentTime;
@@ -860,6 +867,7 @@ function dismissStory(){
  state.story.seen.add(card);state.story.current=null;
  state.mode='playing';keys.clear();ui.overlay.hidden=true;ui.storySkip.hidden=true;
  document.getElementById('storyPortrait').hidden=true;
+ if(card==='entry-1'&&state.rebuild?.emerge&&!state.journey)transmit('mission-start','FLEET OPS','Hold W or ↑ to clear the nebula. Convoy One is counting on us.');
  if(card==='bajork')releaseBajorkFleet();
  if(card==='davis-arrival')deployWayfarerSupport();
  if(card==='davis-exit'&&state.wayfarer)startWayfarerDeparture();
@@ -889,7 +897,7 @@ function launchObsidianArmada(){
 function start(){
  if(document.getElementById('gameMode').value==='dogfight'&&typeof dogfightMode!=='undefined'){dogfightMode.menu();return;}
  if(['arcade','starfighter'].includes(document.getElementById('gameMode').value)&&typeof arcadeMode!=='undefined'){arcadeMode.menu(document.getElementById('gameMode').value);return;}
- configureBattlefield();dialoguePlayer?.stop();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';transmit('mission-start','FLEET OPS','Hold W or ↑ to clear the nebula. Convoy One is counting on us.');keys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
+ configureBattlefield();dialoguePlayer?.stop();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';keys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
 function updateArcadeMenuScore(){
  const score=document.getElementById('arcadeMenuScore');
  if(!score)return;
@@ -2442,8 +2450,7 @@ function showDefeat(){
 }
 function specialWeapon(id){
  const p=state.player,field={target:'targetCooldown',spread:'spreadCooldown',quantum:'quantumCooldown',lance:'lanceCooldown',barrage:'barrageCooldown'}[id];
- const owed=id==='quantum'?(quantumCapacity()-1)*QUANTUM_RECHARGE:0;
- if(!field||(id==='barrage'&&state.barrage)||!weaponUnlocked(id)||(p[field]||0)>owed)return false;
+ if(!field||(id==='barrage'&&state.barrage)||!weaponUnlocked(id)||(p[field]||0)>0)return false;
  if(id==='quantum'&&state.time-(p.quantumFiredAt??-Infinity)<QUANTUM_GAP)return false;
  if(id==='target'){
   if(!fireTargetPhaser(45+p.phaserDamage*3))return false;
@@ -3267,6 +3274,7 @@ function hud(){const p=state.player;
  syncScreen();
  if(ui.gameShell.dataset)ui.gameShell.dataset.mode=state.dogfight?'dogfight':state.arcade?'arcade':'';
  const shipName=document.querySelector?.('.ship-name');if(shipName&&!state.dogfight)shipName.textContent=state.arcade?(state.arcade.theme==='starfighter'?starfighterMode.ships[state.arcade.ship].name:dogfightMode.SHIPS[state.arcade.ship].name):'USS Reckoning';
+ ui.gameShell.classList?.toggle('opening-emergency',Boolean(state.mode==='playing'&&state.rebuild&&state.rebuild.stage<3));
  if(state.dogfight){syncShipRender();ui.gameShell.dataset&&(ui.gameShell.dataset.boot='3');dogfightMode.hud();return;}
  document.getElementById('campaignRouteReadouts').hidden=Boolean(state.arcade);
  const boot=leavingVeil()&&state.mode==='playing'?Math.min(3,Math.floor(state.time/0.68)):3;
@@ -3323,11 +3331,9 @@ ui.shield.max=p.maxShield;ui.hull.max=p.maxHull;ui.shield.value=p.shield;ui.hull
   meter.max=full;meter.value=full-cooldown;
   text.textContent=cooldown>0?`${(Math.ceil(cooldown*10)/10).toFixed(1)}s`:'READY';
  }
- // Quantum shows charges when there is more than one.
- const quantumOwed=p.quantumCooldown||0,quantumFull=quantumCapacity()*QUANTUM_RECHARGE;
+ const quantumOwed=p.quantumCooldown||0,quantumFull=QUANTUM_RECHARGE;
  ui.quantumCharge.max=quantumFull;ui.quantumCharge.value=quantumFull-quantumOwed;
- ui.quantumChargeText.textContent=quantumCapacity()>1?`${quantumCapacity()-Math.ceil(quantumOwed/QUANTUM_RECHARGE)}/${quantumCapacity()}`:
-  quantumOwed>0?`${(Math.ceil(quantumOwed*10)/10).toFixed(1)}s`:'READY';
+ ui.quantumChargeText.textContent=quantumOwed>0?`${(Math.ceil(quantumOwed*10)/10).toFixed(1)}s`:'READY';
  ui.ultimateCharge.max=ULTIMATE_CHARGE_TIME;
  ui.ultimateCharge.value=p.ultimateCharge;
  ui.ultimateChargeText.textContent=state.ultimate?
@@ -3568,7 +3574,9 @@ function draw(){
  }
  if(typeof paintBeam==='function')for(const beam of state.beams)if(beam.superlaser)paintBeam(ctx,beam,PY);
  for(const s of state.shots){if(state.arcade?.theme==='starfighter'&&s.side==='enemy'){starfighterMode.paintShot(ctx,s);continue;}if(typeof paintWeapon==='function'){paintWeapon(ctx,s,state.time);continue;}ctx.save();ctx.shadowBlur=12;ctx.shadowColor=ctx.fillStyle=s.side==='enemy'?'#b5f07c':s.kind==='torpedo'?'#ffb066':s.kind==='disruptor'?'#a6ffc7':'#86dfff';if(s.kind==='phaser')ctx.fillRect(s.x-1.5,s.y-13,3,24);else{ellipse(s.x,s.y,s.r,s.r,ctx.fillStyle);if(s.kind==='torpedo'){ctx.fillStyle='#fff1cc';ctx.fillRect(s.x-2,s.y-9,4,18);ctx.fillRect(s.x-9,s.y-2,18,4);}}ctx.restore();}
- if(state.player.hull>0){ship(state.player.x,PY,'player',state.player.shield/state.player.maxShield,state.player.flash,state.player.impacts);
+ if(state.player.hull>0){
+  if(state.rebuild&&typeof paintOpeningDamage==='function')paintOpeningDamage(ctx,state.player.x,PY,state.time,state.rebuild.stage);
+  ship(state.player.x,PY,'player',state.player.shield/state.player.maxShield,state.player.flash,state.player.impacts);
   if(state.arcade)arcadeMode.paint(ctx);
   else if(typeof paintMuzzle==='function')paintMuzzle(ctx,state.player,PY);
   if(leavingVeil()&&typeof paintVeilExit==='function')paintVeilExit(ctx,state.player.x,PY,state.time);
@@ -3609,7 +3617,10 @@ function draw(){
   const mission=missionStatus();ctx.save();ctx.textAlign='right';ctx.fillStyle='#c0d7dc';ctx.font='bold 13px monospace';ctx.fillText(mission.opened===6?'ALL CONVOYS CLEAR / REACH EXTRACTION':`${mission.goal.toUpperCase()} / ${mission.opened}/6 ROUTES OPEN`,W-24,53);ctx.font='11px monospace';ctx.fillStyle='#c7a883';ctx.fillText(`TARGET: ${mission.target.toUpperCase()}`,W-24,73);ctx.restore();
  }
  if(retrofitVisible()&&state.comms&&typeof paintRetrofit==='function')paintRetrofit(ctx,state.rebuild,state.time,PY,state.comms.text);
- else if(typeof paintTransmission==='function')paintTransmission(ctx,state.comms,state.time);
+ else {
+  if(typeof paintOpeningStatus==='function'&&state.mode==='playing')paintOpeningStatus(ctx,state.rebuild,state.rebuildCue,state.time,Boolean(state.journey));
+  if(typeof paintTransmission==='function')paintTransmission(ctx,state.comms,state.time);
+ }
 }
 const FRAME_RATES={standard:60,auto:120},HUD_INTERVAL=1000/15;
 const FRAME_RATE_KEY='starship-patrol.frame-rate';

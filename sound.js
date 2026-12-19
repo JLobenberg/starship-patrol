@@ -2,13 +2,13 @@
 const GENERATED_TRACKS=['assets/halcyon-veil-a.mp3','assets/halcyon-battle.mp3','assets/halcyon-veil-b.mp3','assets/silent-flank.mp3'];
 function createRecordedPlaylist(tracks=GENERATED_TRACKS){
  const player=new Audio();player.preload='auto';player.volume=0.25;
- const playlist={player,index:0,requested:false,failed:false,errors:0,
-  update(enabled,critical,volume=0.25){if(!enabled){this.pause();return;}player.volume+=((critical?volume*0.48:volume)-player.volume)*0.08;if(!this.requested&&!this.failed){this.requested=true;player.play().catch(()=>{this.requested=false;});}},
+ const playlist={player,index:0,requested:false,failed:false,errors:0,menu:false,
+  update(enabled,critical,volume=0.25,menu=false){if(this.menu!==menu){this.menu=menu;player.loop=menu;if(menu&&this.index!==0){this.index=0;player.src=tracks[0];this.requested=false;}}if(!enabled){this.pause();return;}player.volume+=((critical?volume*0.48:volume)-player.volume)*0.08;if(!this.requested&&!this.failed){this.requested=true;player.play().catch(()=>{this.requested=false;});}},
   pause(){player.pause();this.requested=false;}
  };
  player.src=tracks[0];
- player.addEventListener('ended',()=>{playlist.index=(playlist.index+1)%tracks.length;player.src=tracks[playlist.index];if(playlist.requested)player.play().catch(()=>{playlist.requested=false;});});
- player.addEventListener('error',()=>{if(++playlist.errors>=tracks.length){playlist.failed=true;playlist.pause();return;}playlist.index=(playlist.index+1)%tracks.length;player.src=tracks[playlist.index];});
+ player.addEventListener('ended',()=>{playlist.index=playlist.menu?0:(playlist.index+1)%tracks.length;player.src=tracks[playlist.index];if(playlist.requested)player.play().catch(()=>{playlist.requested=false;});});
+ player.addEventListener('error',()=>{if(playlist.menu||++playlist.errors>=tracks.length){playlist.failed=true;playlist.pause();return;}playlist.index=(playlist.index+1)%tracks.length;player.src=tracks[playlist.index];});
  return playlist;
 }
 function createSoundstage(a){
@@ -424,16 +424,22 @@ const dialogueClipDurations={
 function createDialoguePlayer(){
  const clip=new Audio();
  clip.volume=0.82;
+ const pilotId="entry-1",pilotDuration=30.768;
+ const legacySource=id=>"assets/dialogue/"+id+".wav?v=voice-cast-1";
  let active=false;
  return {
   get speaking(){return active&&!clip.paused&&!clip.ended;},
   play(id){
    if(!Object.hasOwn(dialogueClipDurations,id))return 0;
    clip.pause();
-   clip.src='assets/dialogue/'+id+'.wav?v=voice-cast-1';
+   clip.onerror=null;
+   if(id===pilotId){
+    clip.onerror=()=>{clip.onerror=null;if(active){clip.src=legacySource(id);clip.play().catch(()=>{});}};
+    clip.src='assets/dialogue/entry-1-pilot.mp3?v=voice-pilot-1';
+   }else clip.src=legacySource(id);
    active=true;
    clip.play().catch(()=>{});
-   return dialogueClipDurations[id];
+   return id===pilotId?pilotDuration:dialogueClipDurations[id];
   },
   stop(){active=false;clip.pause();},
   pause(){clip.pause();},

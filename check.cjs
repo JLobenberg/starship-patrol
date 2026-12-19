@@ -2134,3 +2134,34 @@ check('Death Star superlaser tracks the scaled dish through aim lock and deals d
  }
  valid
 `);
+
+
+check('Opening briefing releases the navigation transmission only after dismissal', `
+ state=fresh();state.mode='playing';state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;
+ showStory('entry-1');const quiet=!state.comms;
+ dismissStory();const underway=state.mode==='playing'&&state.commsSeen.has('mission-start')&&state.comms.text.includes('Hold W');
+ state.time=3;quiet&&underway&&!leavingVeil()&&state.rebuild.stage===0
+`);
+check('Restoration cue lasts four simulation seconds and does not alter player stats', `
+ state=fresh();startRebuild();state.time=8;const hull=state.player.hull;
+ rebuildCue('HULL BREACHES SEALED','SALVAGE PLATING INSTALLED');
+ state.rebuildCue.until===12&&state.player.hull===hull&&state.player.shield===0&&state.rebuild.stage===0
+`);
+{
+ const players=[];
+ const audioSandbox=vm.createContext({Audio:class{constructor(){this.events={};players.push(this)}addEventListener(k,f){this.events[k]=f}play(){return Promise.resolve()}pause(){}}});
+ vm.runInContext(fs.readFileSync(`${__dirname}/sound.js`,'utf8'),audioSandbox);
+ try{
+  const list=audioSandbox.createRecordedPlaylist(['one','two','three','four']),p=players[0];
+  list.update(true,false,.25,true);assert.equal(p.loop,true);p.events.ended();assert.equal(p.src,'one');
+  list.update(true,false,.25,false);assert.equal(p.loop,false);p.events.ended();assert.equal(p.src,'two');
+  p.events.ended();assert.equal(p.src,'three');p.events.ended();assert.equal(p.src,'four');
+  list.update(true,false,.25,true);assert.equal(p.src,'one');assert.equal(list.index,0);
+  console.log('PASS Menu loops only track one while gameplay rotates all recordings');
+  const dialogue=audioSandbox.createDialoguePlayer(),clip=players[1];
+  assert(dialogue.play('entry-1')>30);assert(clip.src.includes('entry-1-pilot.mp3'));
+  clip.onerror();assert(clip.src.includes('entry-1.wav'));
+  dialogue.play('bajork');assert(clip.src.includes('bajork.wav'));
+  console.log('PASS Opening voice pilot preserves the original dialogue fallback and other voices');
+ }catch(e){console.error('FAIL Menu playlist: '+e.message);process.exitCode=1}
+}
