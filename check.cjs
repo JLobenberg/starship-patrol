@@ -2098,12 +2098,12 @@ check('Counterattack playtest shortcut opens the retreat, with existing weapons 
  valid&&defended&&state.mode==='lost'&&continueSector()&&state.counterattack?.phase==='retreat'
 `);
 
-check('Shared Starship Patrol menu title leaves campaign briefing exclusive to campaign', `
+check('Shared Starship Patrol menu title and campaign-specific subtitle follow game selection', `
  const saved=gameModeSelector.value;let valid=true;
  state=fresh();
- for(const [mode,title] of [['campaign','Take the conn.'],['arcade','Arcade'],['starfighter','Star Wars Arcade'],['dogfight','Battle Arena'],['campaign','Take the conn.']]){
+ for(const [mode,title] of [['campaign','The Halcyon Veil'],['arcade','Arcade'],['starfighter','Star Wars Arcade'],['dogfight','Battle Arena'],['campaign','The Halcyon Veil']]){
   gameModeSelector.value=mode;gameModeSelector.onchange();
-  valid=valid&&ui.title.textContent===title&&ui.label.hidden===(mode!=='campaign')&&(mode!=='campaign'||ui.label.textContent==='Command briefing');
+  valid=valid&&ui.title.textContent===title&&ui.label.hidden&&(mode!=='campaign'||ui.message.textContent.includes('Drazhi Directorate'));
  }
  state.mode='story';overlay('Engineering','Systems restored','Testing','Continue');valid=valid&&!ui.label.hidden&&ui.title.textContent==='Systems restored';
  gameModeSelector.value=saved;state=fresh();gameModeSelector.onchange();valid

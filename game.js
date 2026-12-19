@@ -3173,14 +3173,14 @@ gameModeSelector.onchange=()=>{
  showCampaignSlots();
  if(state.mode!=='briefing')return;
  const campaign=!(arcade||dogfight);
- ui.label.hidden=!campaign;
- ui.label.textContent=campaign?'Command briefing':'';
- ui.title.textContent=campaign?'Take the conn.':dogfight?'Battle Arena':gameModeSelector.value==='starfighter'?'Star Wars Arcade':'Arcade';
+ ui.label.hidden=true;
+ ui.label.textContent='';
+ ui.title.textContent=campaign?'The Halcyon Veil':dogfight?'Battle Arena':gameModeSelector.value==='starfighter'?'Star Wars Arcade':'Arcade';
  ui.message.textContent=dogfight
   ?'Pick a Federation ship and duel enemy vessels in open space. Fly with the mouse, fire Q, W, E and R weapons, and manage heavy shields.'
   :arcade
   ?(gameModeSelector.value==='starfighter'?'Choose a Rebel ship and survive Imperial attack waves. Laser cannons, ion weapons and proton torpedoes are at your command.':'Choose a loadout and survive escalating waves. Clear waves to earn points and recover hull and shields.')
-  :'Cross six deep-space regions and 24 hostile sectors. Reopen the Halcyon Veil evacuation corridor. Salvage a module or refit after every second blockade.';
+  :'The USS Reckoning emerges from the Halcyon Veil crippled and outnumbered. Rebuild your ship, battle the Drazhi Directorate across 24 sectors, and free six civilian convoys before a mysterious force takes control of the corridor.';
 };
 const shieldRings=document.querySelector?.('.shield-rings');
 function updateShieldRings(player){
@@ -3686,7 +3686,7 @@ if(typeof shipAtlas!=='undefined'){
 requestGameFrame();
 
 // Quit to the main menu, after asking.
-const mainMenu={label:'Command briefing',title:'Take the conn.',message:ui.message.textContent,button:ui.start.textContent};
+const mainMenu={label:'',title:'The Halcyon Veil',message:ui.message.textContent,button:ui.start.textContent};
 if(state.mode==='briefing')gameModeSelector.onchange();
 ui.quitDialog=document.getElementById('quitDialog');
 ui.menuButton=document.getElementById('menuButton');
