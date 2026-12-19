@@ -2268,3 +2268,41 @@ check('Battle Arena controller uses independent analogue steering and aiming and
  controllerSupport.step(null);
  controlled&&moved&&!run.controllerDrive&&run.controllerAim===undefined&&controllerKeys.size===0
 `);
+
+check('Arcade every ship weapon fires from its displayed Xbox button and mode switches on input', `
+ const originalGet=document.getElementById,originalCreate=document.createElement;
+ const make=()=>({children:[],textContent:'',dataset:{},append(...nodes){this.children.push(...nodes)},replaceChildren(){this.children=[]},setAttribute(){}});
+ const panels=make(),controls=make(),oldDataset=ui.gameShell.dataset;
+ document.createElement=make;ui.gameShell.dataset={};
+ document.getElementById=id=>id==='arcadePanels'?panels:id==='arcadeKeys'?controls:originalGet.call(document,id);
+ let valid=true;
+ const buttons={Space:[7,'RT / L3'],E:[5,'RB'],F:[6,'LT'],X:[4,'LB'],R:[2,'X'],Q:[3,'Y'],V:[1,'B'],G:[0,'A']};
+ try{
+  for(const ship of Object.keys(arcadeMode.fleet)){
+   controllerSupport.step(null);arcadeMode.start(ship);controllerSupport.step(testPad());
+   const run=state.arcade;
+   for(const key of Object.keys(arcadeMode.fleet[ship].guns)){
+    const [button,label]=buttons[key];controllerSupport.step(testPad());
+    state.enemies=[];spawn('warden',state.player.x);Object.assign(state.enemies[0],{y:PY-180,arrival:0,hull:10000,shield:1000});
+    state.player.shield=state.player.maxShield-20;
+    controllerSupport.step(testPad([0,0,0,0],[button]));
+    valid=valid&&run.ready[key]>state.time&&run.meters[key].label.textContent.endsWith('['+label+']');
+    if(key!=='Space')valid=valid&&run.keyLabels[key].textContent===label;
+   }
+   controllerSupport.keyboardInput();valid=valid&&run.meters.Space.label.textContent.endsWith('[Space]')&&ui.gameShell.dataset.input==='keyboard';
+   controllerSupport.step(testPad());controllerSupport.step(testPad([.8,0,0,0]));valid=valid&&run.meters.Space.label.textContent.endsWith('[RT / L3]');
+   controllerSupport.step(null);valid=valid&&run.meters.Space.label.textContent.endsWith('[Space]');
+  }
+ }finally{document.getElementById=originalGet;document.createElement=originalCreate;ui.gameShell.dataset=oldDataset;}
+ valid
+`);
+check('Arcade alternate fire aliases, R3 switching and View pause work without stuck holds', `
+ controllerSupport.step(null);arcadeMode.start('reckoning');controllerSupport.step(testPad());
+ controllerSupport.step(testPad([0,0,0,0],[10]));const alternate=controllerKeys.has('Space');
+ controllerSupport.step(testPad([0,0,0,0],[7,10]));controllerSupport.step(testPad([0,0,0,0],[7]));const stillHeld=controllerKeys.has('Space');
+ controllerSupport.step(testPad());const released=!controllerKeys.has('Space');
+ controllerSupport.step(testPad([0,0,0,0],[11]));const switched=state.arcade.pulse;
+ controllerSupport.step(testPad([0,0,0,0],[8]));const paused=state.mode==='paused'&&controllerKeys.size===0;
+ controllerSupport.step(testPad());controllerSupport.step(testPad([0,0,0,0],[8]));const resumed=state.mode==='playing';
+ controllerSupport.step(null);alternate&&stillHeld&&released&&switched&&paused&&resumed
+`);

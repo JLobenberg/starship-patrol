@@ -363,20 +363,43 @@ const arcadeMode = (() => {
   const score=document.createElement('b');score.textContent='Best '+bestScore(ui.difficulty.value,id,theme).toLocaleString();
   score.dataset.fleetScore=id;button.append(info,tip,score);
  }
+ let keyHint=key=>key;
+ function setKeyHints(resolve){keyHint=resolve;}
+ function refreshPrompts(){
+  const run=state.arcade;if(!run)return;
+  for(const [key,{label,bar}] of Object.entries(run.meters??{})){
+   const name=key==='Space'&&run.ship==='reckoning'
+    ?(run.theme==='starfighter'?(run.pulse?'Burst laser cannons':'Dual laser cannons'):(run.pulse?'Twin pulses':'Dual phasers'))
+    :themeFleet(run.theme)[run.ship].guns[key][0];
+   const text=name+' ['+keyHint(key)+']';
+   if(label.textContent!==text){label.textContent=text;bar.setAttribute('aria-label',name+' recharge');}
+  }
+  for(const [key,node] of Object.entries(run.keyLabels??{})){
+   const text=keyHint(key);if(node.textContent!==text)node.textContent=text;
+  }
+  if(run.toggle){
+   const action=run.theme==='starfighter'?(run.pulse?'Switch to dual lasers':'Switch to burst lasers'):(run.pulse?'Switch to beams':'Switch to pulses');
+   const text=keyHint('T')+' · '+action;
+   if(run.toggle.textContent!==text)run.toggle.textContent=text;
+  }
+  const spec=themeFleet(run.theme)[run.ship];
+  const tip=(spec.tip??spec.style).replace(/ with T$/, ' with '+keyHint('T'));
+  const build=spec.role+' · '+tip;if(ui.build.textContent!==build)ui.build.textContent=build;
+ }
  function setupPanel(run){
   const host=document.getElementById('arcadePanels');
   if(!host?.replaceChildren)return;
-  host.replaceChildren();run.meters={};
+  host.replaceChildren();run.meters={};run.keyLabels={};
   const controls=document.getElementById('arcadeKeys');
   controls.replaceChildren();
   for(const [key,[name]] of Object.entries(themeFleet(run.theme)[run.ship].guns)){
    if(key==='Space')continue;
    const dt=document.createElement('dt'),dd=document.createElement('dd');
-   dt.textContent=name;dd.textContent=key;controls.append(dt,dd);
+   dt.textContent=name;dd.textContent=keyHint(key);run.keyLabels[key]=dd;controls.append(dt,dd);
   }
   if(run.ship==='reckoning'){
    const dt=document.createElement('dt'),dd=document.createElement('dd');
-   dt.textContent=run.theme==='starfighter'?'Switch laser firing mode':'Switch phasers';dd.textContent='T';controls.append(dt,dd);
+   dt.textContent=run.theme==='starfighter'?'Switch laser firing mode':'Switch phasers';dd.textContent=keyHint('T');run.keyLabels.T=dd;controls.append(dt,dd);
   }
   for(const [heading,group,style] of [['Special Weapons',['R','Q','V','G'],'specials'],['Primary Weapons',['Space','E','F','X'],'weapons']]){
    const section=document.createElement('section');section.className='panel '+style;
@@ -385,7 +408,7 @@ const arcadeMode = (() => {
     const gun=themeFleet(run.theme)[run.ship].guns[key];if(!gun)continue;
     const row=document.createElement('div');row.className='readout';
     const label=document.createElement('span'),status=document.createElement('span'),bar=document.createElement('progress');
-    label.textContent=gun[0]+' ['+key+']';bar.max=gun[1];bar.setAttribute('aria-label',gun[0]+' recharge');
+    label.textContent=gun[0]+' ['+keyHint(key)+']';bar.max=gun[1];bar.setAttribute('aria-label',gun[0]+' recharge');
     row.append(label,status);section.append(row,bar);run.meters[key]={bar,status,label};
     if(key==='Space'&&run.ship==='reckoning'){
      const toggle=document.createElement('button');toggle.type='button';toggle.className='fleet-switch';
@@ -414,16 +437,8 @@ const arcadeMode = (() => {
    if(status.textContent!==text)status.textContent=text;
    bar.value=bar.max-left;
   }
-  if(run.toggle){
-   run.toggle.disabled=state.mode!=='playing';
-   const text=run.theme==='starfighter'?(run.pulse?'T · Switch to dual lasers':'T · Switch to burst lasers'):(run.pulse?'T · Switch to beams':'T · Switch to pulses');
-   if(run.toggle.textContent!==text){
-    run.toggle.textContent=text;
-    const {label,bar}=run.meters.Space;
-    label.textContent=(run.theme==='starfighter'?(run.pulse?'Burst laser cannons':'Dual laser cannons'):(run.pulse?'Twin pulses':'Dual phasers'))+' [Space]';
-    bar.setAttribute('aria-label',label.textContent+' recharge');
-   }
-  }
+  if(run.toggle)run.toggle.disabled=state.mode!=='playing';
+  refreshPrompts();
  }
 
  function bestScore(difficulty,ship,theme='arcade'){
@@ -682,10 +697,10 @@ const arcadeMode = (() => {
   if(countdown!==null)ui.threat.textContent+=` / Distress call in ${Math.ceil(countdown)}s`;
   const h=state.horde;
   if(h?.arcade&&run.nextWaveAt===null)ui.threat.textContent+=h.nextGroup>0?` / AMBUSH: ${ambushShipsRemaining(h)} inbound`:h.waitingForRoom?' / Ambush queued':` / Ambush in ${Math.ceil(Math.max(0,h.at-state.time))}s`;
-  const spec=themeFleet(run.theme)[run.ship];ui.build.textContent=spec.role+' · '+(spec.tip??spec.style);
   meters(run);
+  if(!run.meters)refreshPrompts();
  }
 
  function resolveHeavyBeam(){updateHeavyBeam(state.arcade);}
- return {fleet,shipScale,shoot,tickWeapons,resolveHeavyBeam,paint,menu,start,update,defeat,updateHud,formations,bestScore,arcadeAmbushPlan,distressCountdown};
+ return {fleet,shipScale,shoot,tickWeapons,resolveHeavyBeam,paint,menu,start,update,defeat,updateHud,refreshPrompts,setKeyHints,formations,bestScore,arcadeAmbushPlan,distressCountdown};
 })();
