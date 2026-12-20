@@ -6,8 +6,9 @@ const weaponReadouts=document.querySelectorAll?.('[data-weapon]')??[];
 const BASE_W=1000;let W=BASE_W;
 const H=950,BASE_PY=595,SECTOR_LENGTH=8000,ROUTE=500+24*SECTOR_LENGTH+600,REFIT_INTERVAL=4,keys=new Set();
 let PY=BASE_PY;
-const controllerKeys=new Set();
-function flightHeld(code){return keys.has(code)||controllerKeys.has(code);}
+const controllerKeys=new Set(),touchKeys=new Set();
+function clearFlightInput(){keys.clear();controllerKeys.clear();touchKeys.clear();}
+function flightHeld(code){return keys.has(code)||touchKeys.has(code)||controllerKeys.has(code);}
 const GRAPHICS_QUALITY_KEY='starship-patrol.graphics-quality',GRAPHICS_SCALE={low:1,medium:1,high:1.5,cartoony:1};
 let graphicsQuality='medium';
 try{const saved=window.localStorage.getItem(GRAPHICS_QUALITY_KEY);if(Object.hasOwn(GRAPHICS_SCALE,saved))graphicsQuality=saved;}catch{}
@@ -850,7 +851,7 @@ function showStory(id,replay=false){
  const card=storyCards[id],story=state.story;
  if(!card||!story||(!replay&&story.seen.has(id)))return false;
  dialoguePlayer?.stop();
- story.current=id;state.mode='story';keys.clear();controllerKeys.clear();state.player.torpedoQueued=0;
+ story.current=id;state.mode='story';clearFlightInput();state.player.torpedoQueued=0;
  if(!/^(entry-|chapter-|extract)/.test(id))commAlert();
  syncAmbushSiren();soundstage?.setAmbience(false);
  overlay(card[1],card[0],card[2],'Continue');
@@ -867,7 +868,7 @@ function dismissStory(){
  dialoguePlayer?.stop();
  const card=state.story.current;
  state.story.seen.add(card);state.story.current=null;
- state.mode='playing';keys.clear();controllerKeys.clear();ui.overlay.hidden=true;ui.storySkip.hidden=true;
+ state.mode='playing';clearFlightInput();ui.overlay.hidden=true;ui.storySkip.hidden=true;
  document.getElementById('storyPortrait').hidden=true;
  if(card==='entry-1'&&state.rebuild?.emerge&&!state.journey)transmit('mission-start','FLEET OPS','Hold W or ↑ to clear the nebula. Convoy One is counting on us.');
  if(card==='bajork')releaseBajorkFleet();
@@ -899,7 +900,7 @@ function launchObsidianArmada(){
 function start(){
  if(document.getElementById('gameMode').value==='dogfight'&&typeof dogfightMode!=='undefined'){dogfightMode.menu();return;}
  if(['arcade','starfighter'].includes(document.getElementById('gameMode').value)&&typeof arcadeMode!=='undefined'){arcadeMode.menu(document.getElementById('gameMode').value);return;}
- configureBattlefield();dialoguePlayer?.stop();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';keys.clear();controllerKeys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
+ configureBattlefield();dialoguePlayer?.stop();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';clearFlightInput();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
 function updateArcadeMenuScore(){
  const score=document.getElementById('arcadeMenuScore');
  if(!score)return;
@@ -951,7 +952,7 @@ function startPlaytest(id){
  const scenario=Object.hasOwn(PLAYTEST_SCENARIOS,id)?PLAYTEST_SCENARIOS[id]:null;
  if(!scenario)return false;
  configureBattlefield();
- dialoguePlayer?.stop();enableAudio();PY=BASE_PY;keys.clear();controllerKeys.clear();
+ dialoguePlayer?.stop();enableAudio();PY=BASE_PY;clearFlightInput();
  state=fresh(ui.difficulty.value);state.playtest=id;state.story={seen:new Set()};state.mode='playing';
  state.player.x=W/2;
  for(const module of scenario.modules){upgrades[module].apply(state.player);state.upgrades.push(module);}
@@ -1145,7 +1146,7 @@ function startBajorkEntrance(roster){
  flagship.y=BAJORK_ENTRANCE_START;
  state.bajorkIntro={flagship,escorts:fleet.filter(ship=>ship.type!=='bajork'),elapsed:0};
  PY=Math.max(PY,WAYFARER_BARRIER_Y+FLEET_LINE_CLEARANCE);
- state.mode='cutscene';keys.clear();controllerKeys.clear();state.player.torpedoQueued=0;
+ state.mode='cutscene';clearFlightInput();state.player.torpedoQueued=0;
  state.shots=[];state.beams=[];state.traces=[];state.forwardBeam=null;
  syncAmbushSiren();
  tone('enemyCharge');
@@ -1251,7 +1252,7 @@ function updateCounterattack(dt){
  }
  if(c.station.hull<=0){
   state.failureReason='Station Aegis was destroyed. Retry the counterattack from the sector checkpoint.';
-  state.shots=[];state.beams=[];state.traces=[];keys.clear();controllerKeys.clear();showDefeat();return;
+  state.shots=[];state.beams=[];state.traces=[];clearFlightInput();showDefeat();return;
  }
  counterattackSupport(c,dt);
  if(state.enemies.some(e=>e.hull>0))return;
@@ -1362,7 +1363,7 @@ function restoreCheckpoint(checkpoint,time){
  if(checkpoint.midpoint)restoreSectorMidpoint(checkpoint);
  else if(checkpoint.bajork){state.playtest=playtest;restoreBajorkCheckpoint(checkpoint);}
  else if(checkpoint.index===0)startRebuild();
- keys.clear();controllerKeys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;ui.continue.hidden=true;ui.continue.blur();ui.difficulty.value=difficulty;enableAudio();canvas.focus({preventScroll:true});hud();requestGameFrame();return true;
+ clearFlightInput();ui.overlay.hidden=true;ui.choices.hidden=true;ui.continue.hidden=true;ui.continue.blur();ui.difficulty.value=difficulty;enableAudio();canvas.focus({preventScroll:true});hud();requestGameFrame();return true;
 }
 ui.continue.onclick=continueSector;
 ui.save.onclick=savePatrol;
@@ -1401,7 +1402,7 @@ function deleteCampaignSlot(slot){
 }
 showCampaignSlots();
 function offerUpgrades(){
- state.mode='upgrade';keys.clear();controllerKeys.clear();state.ultimate=null;state.forwardBeam=null;state.disruptorBurst=null;state.player.torpedoQueued=0;state.shots=[];soundstage?.setAmbience(false);
+ state.mode='upgrade';clearFlightInput();state.ultimate=null;state.forwardBeam=null;state.disruptorBurst=null;state.player.torpedoQueued=0;state.shots=[];soundstage?.setAmbience(false);
  state.moduleRefit=state.next%REFIT_INTERVAL===2;
  if(state.moduleRefit)state.offers=['salvageArmor','salvageYield','salvageBlast'];
  else{
@@ -1417,11 +1418,11 @@ function chooseUpgrade(index){
  const id=state.offers[index];upgrades[id].apply(state.player);
  if(!state.moduleRefit){state.player.hull=Math.min(state.player.maxHull,state.player.hull+15);state.player.shield=Math.min(state.player.maxShield,state.player.shield+20);state.player.phaserDamage+=0.5;}
  state.upgrades.push(id);state.offers=[];state.moduleRefit=false;
- state.mode='playing';state.quietUntil=state.time+(aggressiveMode()?1.5:3);keys.clear();controllerKeys.clear();ui.overlay.hidden=true;ui.choices.hidden=true;
+ state.mode='playing';state.quietUntil=state.time+(aggressiveMode()?1.5:3);clearFlightInput();ui.overlay.hidden=true;ui.choices.hidden=true;
  canvas.focus({preventScroll:true});updateAlarm();hud();tone('refitInstall');requestGameFrame();if(state.next===4)showStory('chapter-1');return true;
 }
 for(let i=0;i<3;i++)ui[`choice${i}`].onclick=()=>chooseUpgrade(i);
-function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';previousFrame=null;syncAmbushSiren();keys.clear();controllerKeys.clear();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest||state.arcade||state.dogfight)||(!state.journey&&!state.gate&&!encounters[state.next]);if(typeof mobileControls!=='undefined')mobileControls.sync();if(!ui.save.hidden){ui.save.textContent='Save checkpoint / Slot '+activeSaveSlot;showSaveStatus((state.journey||state.gate)&&state.midSectorCheckpoint?'Save resumes at the sector halfway point with a repaired ship.':state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});if(typeof mobileControls!=='undefined')mobileControls.sync();requestGameFrame();}}
+function pause(){if(state.mode==='playing'){dialoguePlayer?.pause();state.mode='paused';if(state.dogfight)dogfightMode.releaseControls();previousFrame=null;syncAmbushSiren();clearFlightInput();state.player.torpedoQueued=0;overlay('Conn suspended','Patrol paused','Your ship and all combat are paused.','Resume patrol');ui.save.hidden=Boolean(state.playtest||state.arcade||state.dogfight)||(!state.journey&&!state.gate&&!encounters[state.next]);if(typeof mobileControls!=='undefined')mobileControls.sync();if(!ui.save.hidden){ui.save.textContent='Save checkpoint / Slot '+activeSaveSlot;showSaveStatus((state.journey||state.gate)&&state.midSectorCheckpoint?'Save resumes at the sector halfway point with a repaired ship.':state.checkpoint?.bajork?'Save resumes at the Wayfarer’s arrival with a repaired ship.':'Save resumes from the start of the sector with a repaired ship.');}}else if(state.mode==='paused'){state.mode='playing';if(soundOn){enableAudio();dialoguePlayer?.resume();}ui.overlay.hidden=true;canvas.focus({preventScroll:true});if(typeof mobileControls!=='undefined')mobileControls.sync();requestGameFrame();}}
 ui.storySkip.onclick=dismissStory;
 ui.start.onclick=()=>{if(state.mode==='story'){dismissStory();return;}if(state.mode==='upgrade')return;state.mode==='paused'?pause():['lost','won'].includes(state.mode)&&!state.arcade&&!state.dogfight&&!state.playtest?quitToMenu():start();ui.start.blur();};
 ui.pause.onclick=()=>{pause();ui.pause.blur();};
@@ -1478,7 +1479,7 @@ function recordSoundtrackStatus(){
   if(recordedMusic.failed)status.textContent='Local tracks could not play. Using the built-in score.';
  });
 }
-ui.musicVolume.oninput=()=>{musicVolume=Math.max(0,Math.min(1,Number(ui.musicVolume.value)/100));ui.musicLevel.textContent=`${Math.round(musicVolume*100)}%`;tickMusic();};
+ui.musicVolume.oninput=()=>{musicVolume=Math.max(0,Math.min(1,Number(ui.musicVolume.value)/100));if(!musicVolume&&recordedMusic?.player)recordedMusic.player.volume=0;ui.musicLevel.textContent=`${Math.round(musicVolume*100)}%`;tickMusic();};
 ui.engine.onclick=()=>{engineOn=!engineOn;if(!engineOn)soundstage?.setAmbience(false);ui.engine.textContent=`Engine: ${engineOn?'ON':'OFF'}`;ui.engine.blur();};
 const movementKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight']);
 const flightKeys=new Set([...movementKeys,'Space','KeyE','KeyR','KeyQ','KeyF','KeyV','KeyX','KeyG','KeyC','KeyT']);
@@ -1544,7 +1545,7 @@ window.addEventListener('keyup',e=>{
  if(state.mode==='upgrade'&&e.code==='Space')e.preventDefault();
  keys.delete(e.code);
 });
-window.addEventListener('blur',()=>{keys.clear();controllerKeys.clear();if(state.mode==='playing')pause();});
+window.addEventListener('blur',()=>{clearFlightInput();if(state.mode==='playing')pause();});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
   dialoguePlayer?.pause();
@@ -2062,7 +2063,7 @@ function deployWayfarerSupport(){
  tone('refitInstall');hud();
 }
 function startWayfarerDeparture(){
- state.mode='departure';state.wayfarer.warpElapsed=0;keys.clear();controllerKeys.clear();
+ state.mode='departure';state.wayfarer.warpElapsed=0;clearFlightInput();
 }
 function updateWayfarerDeparture(dt){
  const ally=state.wayfarer;
@@ -2082,7 +2083,7 @@ function updateWayfarer(dt=0){
   ally.x=p.x<W/2?W-130:130;
   ally.secondPhaserAt=Infinity;
   ally.warpElapsed=0;ally.warpProgress=0;ally.y=H+55;
-  state.mode='rescue';keys.clear();controllerKeys.clear();p.torpedoQueued=0;
+  state.mode='rescue';clearFlightInput();p.torpedoQueued=0;
   syncAmbushSiren();
   return;
  }
@@ -2446,7 +2447,7 @@ function reloadTorpedoes(p,dt){
  }
  if(p.torpedoAmmo===torpedoCapacity())p.torpedoRecharge=0;
 }
-function beginDeath(){state.mode='dying';state.targetSalvo=null;state.deathTimer=0;keys.clear();controllerKeys.clear();state.ultimate=null;state.disruptorBurst=null;state.shots=[];state.beams=[];state.traces=[];state.forwardBeam=null;ui.overlay.hidden=true;burst(state.player.x,PY,'#ffbf79',100);burst(state.player.x,PY,'#cddce2',35);tone('explosion');}
+function beginDeath(){state.mode='dying';state.targetSalvo=null;state.deathTimer=0;clearFlightInput();state.ultimate=null;state.disruptorBurst=null;state.shots=[];state.beams=[];state.traces=[];state.forwardBeam=null;ui.overlay.hidden=true;burst(state.player.x,PY,'#ffbf79',100);burst(state.player.x,PY,'#cddce2',35);tone('explosion');}
 function showDefeat(){
  state.mode='lost';
  if(state.arcade){arcadeMode.defeat();return;}
@@ -2907,7 +2908,7 @@ function requestDock(){
   (p.maxShield-p.shield)/p.maxShield
  );
  station.docking={elapsed:0,x:p.x,y:PY,approachY:Math.min(H-64,berthY+112),repairTime,fullRepairTime,startHull:p.hull,startShield:p.shield};
- keys.clear();controllerKeys.clear();
+ clearFlightInput();
  p.vx=0;
  return true;
 }
@@ -2935,7 +2936,7 @@ function updateDocking(station,dt){
  const exit=Math.max(0,Math.min(1,(serviceTime-docking.repairTime)/DOCK_EXIT_TIME));
  PY=berthY+(docking.approachY-berthY)*exit;
  if(exit<1)return;
- station.docking=null;station.used=true;keys.clear();controllerKeys.clear();
+ station.docking=null;station.used=true;clearFlightInput();
  state.notice={text:'REPAIRS COMPLETE / HULL AND SHIELDS RESTORED',until:state.time+4};
  tone('refitInstall');
 }
@@ -3131,7 +3132,7 @@ function update(dt,syncHud=true){
  state.shots=state.shots.filter(s=>s.life>0&&s.y>-70&&s.y<H+70&&s.x>-70&&s.x<W+70);
  state.enemies=state.enemies.filter(e=>{if(e.hull>0)return true;if(e.gone)return false;if(e.wing?.opening&&!e.wing.defensive)scatterPicket();if(e.name==='FEZ GAZAR')transmit('defeat-gazar','PATROL COMMANDER FEZ GAZAR','Then log it as something else. Bajork holds the next lane, USS Reckoning, and he does not file reports.');if(e.type==='courier')courierCaught();if(e.type==='mine'){burst(e.x,e.y,'#ff6a3d',14);return false;}if(e.type==='cube'){state.respawnsSuppressed=true;state.notice={text:state.arcade?.theme==='starfighter'?'DEATH STAR DESTROYED / REINFORCEMENTS CUT OFF':'COMMAND CUBE DESTROYED / REINFORCEMENTS CUT OFF',until:state.time+5};}if(Object.hasOwn(MINIBOSSES,e.type))miniBossDefeated(e);state.kills++;burst(e.x,e.y,'#ffb25d',35);tone('explosion');dropHullSalvage(e);dropShieldSalvage(e);return false;});
  if(state.playtest==='obsidian'&&state.enemies.length===0){
-  state.mode='won';keys.clear();controllerKeys.clear();state.shots=[];
+  state.mode='won';clearFlightInput();state.shots=[];
   overlay('Obsidian Armada','Fifteen down','Engineering reports that the enemy lances were most effective at lighting up the viewscreen.','Begin patrol');
   return;
  }
@@ -3183,7 +3184,7 @@ function update(dt,syncHud=true){
    trace.endY=trace.lockTarget.y;
   }
  }
- if(p.hull<=0){beginDeath();}else if(state.pendingRefit&&state.enemies.length===0){state.pendingRefit=false;offerUpgrades();}else if(!state.gate&&!state.journey&&state.distance>=ROUTE&&state.enemies.length===0&&state.next===encounters.length){if(showStory('extract'))return;state.mode='won';keys.clear();controllerKeys.clear();overlay('Extraction complete','Patrol survived',`${state.kills} hostiles destroyed. Structural integrity: ${Math.ceil(p.hull)} / ${p.maxHull}. Refits installed: ${state.upgrades.length}.`,'Fly again');}syncAmbushSiren();updateAlarm();if(syncHud||state.mode!=='playing')hud();
+ if(p.hull<=0){beginDeath();}else if(state.pendingRefit&&state.enemies.length===0){state.pendingRefit=false;offerUpgrades();}else if(!state.gate&&!state.journey&&state.distance>=ROUTE&&state.enemies.length===0&&state.next===encounters.length){if(showStory('extract'))return;state.mode='won';clearFlightInput();overlay('Extraction complete','Patrol survived',`${state.kills} hostiles destroyed. Structural integrity: ${Math.ceil(p.hull)} / ${p.maxHull}. Refits installed: ${state.upgrades.length}.`,'Fly again');}syncAmbushSiren();updateAlarm();if(syncHud||state.mode!=='playing')hud();
 }
 const gameModeSelector=document.getElementById('gameMode');
 ui.difficulty.addEventListener?.('change',updateArcadeMenuScore);
@@ -3728,7 +3729,7 @@ ui.quitDialog=document.getElementById('quitDialog');
 ui.menuButton=document.getElementById('menuButton');
 let resumeAfterDialog=false;
 function quitToMenu(){
- dialoguePlayer?.stop();keys.clear();controllerKeys.clear();
+ dialoguePlayer?.stop();clearFlightInput();
  if(typeof dogfightMode!=='undefined')dogfightMode.releaseControls();
  PY=BASE_PY;previousFrame=null;
  state=fresh(ui.difficulty.value);

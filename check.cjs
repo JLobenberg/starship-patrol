@@ -2214,12 +2214,12 @@ check('Restoration cue lasts four simulation seconds and does not alter player s
   state=fresh();state.mode='playing';state.unlocks=['torpedo'];mobileControls.sync();
   const main=mobileButton('Space'),torp=mobileButton('E');
   mobileControls.beginJoystick(touchEvent(1));mobileControls.pressButton(touchEvent(2),'Space',main);
-  const together=keys.has('ArrowUp')&&keys.has('ArrowRight')&&keys.has('Space');
+  const together=touchKeys.has('ArrowUp')&&touchKeys.has('ArrowRight')&&touchKeys.has('Space');
   const oldX=state.player.x;update(.10);const moved=state.player.x>oldX&&state.distance>0;
-  mobileControls.pressButton(touchEvent(3),'E',torp);const firing=keys.has('KeyE');
-  mobileControls.endButton(touchEvent(2));const released=!keys.has('Space')&&keys.has('ArrowUp')&&keys.has('KeyE');
+  mobileControls.pressButton(touchEvent(3),'E',torp);const firing=touchKeys.has('KeyE');
+  mobileControls.endButton(touchEvent(2));const released=!touchKeys.has('Space')&&touchKeys.has('ArrowUp')&&touchKeys.has('KeyE');
   mobileControls.endJoystick(touchEvent(1));mobileControls.endButton(touchEvent(3));
-  together&&moved&&firing&&released&&keys.size===0
+  together&&moved&&firing&&released&&touchKeys.size===0
  `);
  check('Mobile controls expose only unlocked campaign systems and refresh each Arcade loadout', `
   state=fresh();state.mode='playing';startRebuild();mobileControls.sync();
@@ -2234,8 +2234,18 @@ check('Restoration cue lasts four simulation seconds and does not alter player s
  check('Mobile controls discard held input when paused, and do not reapply it on resume', `
   state=fresh();state.mode='playing';mobileControls.sync();mobileControls.beginJoystick(touchEvent(4));
   mobileControls.pressButton(touchEvent(5),'Space',mobileButton('Space'));
-  state.mode='paused';mobileControls.sync();const released=keys.size===0&&ui.gameShell.dataset.touchActive==='false';
-  state.mode='playing';mobileControls.sync();released&&keys.size===0&&ui.gameShell.dataset.touchActive==='true'
+  state.mode='paused';mobileControls.sync();const released=touchKeys.size===0&&ui.gameShell.dataset.touchActive==='false';
+  state.mode='playing';mobileControls.sync();released&&touchKeys.size===0&&ui.gameShell.dataset.touchActive==='true'
+ `);
+ check('Keyboard and touch can release the same controls independently', `
+  state=fresh();state.mode='playing';mobileControls.sync();clearFlightInput();
+  keys.add('ArrowUp');keys.add('Space');
+  mobileControls.beginJoystick(touchEvent(8));mobileControls.pressButton(touchEvent(9),'Space',mobileButton('Space'));
+  mobileControls.endJoystick(touchEvent(8));mobileControls.endButton(touchEvent(9));
+  const keyboard=flightHeld('ArrowUp')&&flightHeld('Space')&&!touchKeys.size;
+  mobileControls.pressButton(touchEvent(10),'Space',mobileButton('Space'));keys.clear();
+  const touch=flightHeld('Space');mobileControls.endButton(touchEvent(10));
+  keyboard&&touch&&!flightHeld('Space')
  `);
  check('Battle Arena touch steering targets the playfield and uses ship-specific weapon buttons', `
   dogfightMode.begin('reckoning');mobileControls.sync();

@@ -646,7 +646,7 @@ const arcadeMode = (() => {
  function menu(theme='arcade'){
   dialoguePlayer?.stop();
   enableAudio();
-  keys.clear();
+  clearFlightInput();
   state=fresh(ui.difficulty.value);
   overlay(theme==='starfighter'?'Star Wars Arcade':'Arcade','Choose your ship.','Select a ship to launch. Each carries its own weapons and special systems.','');
   ui.start.hidden=true;
@@ -660,7 +660,7 @@ const arcadeMode = (() => {
   configureBattlefield();
   dialoguePlayer?.stop();
   enableAudio();
-  keys.clear();
+  clearFlightInput();
   PY=BASE_PY;
   state=fresh(ui.difficulty.value);
   state.mode='playing';

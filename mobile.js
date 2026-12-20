@@ -18,14 +18,13 @@ const mobileControls=(()=>{
  function setText(node,value){if(node&&node.textContent!==value)node.textContent=value;}
  function dispatch(key){
   if(!active())return;
-  handleKeyDown({code:codeFor(key),repeat:false,preventDefault(){}});
+  handleKeyDown({code:codeFor(key),repeat:false,preventDefault(){}},touchKeys);
  }
  function release(key){
-  const code=codeFor(key);keys.delete(code);
-  if(state.dogfight)dogfightMode.releaseKey(code);
+  touchKeys.delete(codeFor(key));
  }
  function stopJoystick(){
-  for(const code of directional)keys.delete(code);
+  for(const code of directional)touchKeys.delete(code);
   joystickId=null;
   if(knob?.style)knob.style.transform='translate(-50%,-50%)';
  }
@@ -39,9 +38,9 @@ const mobileControls=(()=>{
   if(!active()||state.dogfight)return;
   const rect=joystick.getBoundingClientRect(),radius=Math.max(1,Math.min(rect.width,rect.height)/2);
   const dx=(e.clientX-rect.left-rect.width/2)/radius,dy=(e.clientY-rect.top-rect.height/2)/radius;
-  for(const code of directional)keys.delete(code);
-  if(dx<-.22)keys.add('ArrowLeft');if(dx>.22)keys.add('ArrowRight');
-  if(dy<-.22)keys.add('ArrowUp');if(dy>.22)keys.add('ArrowDown');
+  for(const code of directional)touchKeys.delete(code);
+  if(dx<-.22)touchKeys.add('ArrowLeft');if(dx>.22)touchKeys.add('ArrowRight');
+  if(dy<-.22)touchKeys.add('ArrowUp');if(dy>.22)touchKeys.add('ArrowDown');
   const scale=0.55/Math.max(1,Math.hypot(dx,dy));
   knob.style.transform=`translate(-50%,-50%) translate(${dx*radius*scale}px,${dy*radius*scale}px)`;
  }

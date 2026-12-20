@@ -162,9 +162,9 @@ Phaser bolts use a sharp onset and descending spring chirps. Beams use a sustain
 
 From the project folder, run `node check.cjs`, `node browser-check.cjs`, or `node balance-audit.cjs`. Browser checks need Playwright and Edge; normal gameplay does not. They test input, audio rendering, recorded playlist looping, generated assets, and mission flow. Balance still requires human playtests.
 
-`node playtest-bot.cjs` runs seeded scripted play probes across all modes. Add `hard q --continue` to test sector retries. This limited agent cannot represent all human strategies or prove final balance, especially on Q.
+`node playtest-bot.cjs` runs seeded campaign probes across all four difficulties, including the opening repairs. Use `node playtest-bot.cjs --sectors=1` for the opening alone. Add `hard q --continue` to test sector retries. This limited agent cannot represent all human strategies or prove final balance, especially on Q.
 
-`package-portable.ps1` creates a ZIP containing the runtime files and artwork. Suno recordings are omitted by default; `-IncludePersonalMusic` includes them for the owner's personal copy. Older ZIPs do not update automatically when source files change.
+`package-portable.ps1` creates a ZIP containing the runtime files and artwork. Suno recordings are omitted by default; `-IncludePersonalMusic` includes them for the owner's personal copy. Rebuild after source changes. After extraction, run `node browser-check.cjs "path/to/StarshipPatrol/index.html" --smoke` to exercise all four modes without the optional soundtrack.
 
 Visual references: [TNG-era phasers](https://memory-alpha.fandom.com/wiki/Phaser), [photon/quantum torpedo appearances](https://en.wikipedia.org/wiki/Weapons_in_Star_Trek), and [licensed Klingon disruptor artwork, page 161](https://gaming.trekcore.com/starfleetcommand3/downloads/sfc3.pdf#page=161). Colors vary across series; these are the chosen era conventions. No images, sounds or other assets were copied from those references.
 

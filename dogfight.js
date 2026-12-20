@@ -163,7 +163,7 @@ const dogfightMode = (() => {
 
  function menu(){
   wire();
-  dialoguePlayer?.stop();enableAudio();keys.clear();releaseControls();
+  dialoguePlayer?.stop();enableAudio();clearFlightInput();releaseControls();
   state=fresh(ui.difficulty.value);
   overlay('Battle Arena','Choose your ship.','Five ships, each with its own strengths and weapons.','');
   ui.start.hidden=true;
@@ -485,10 +485,10 @@ const dogfightMode = (() => {
  // are left to a fresh press so they are not wasted.
  function autoFire(run){
   KEYS.forEach((code,i)=>{
-   if((!held.has(code)&&!controllerKeys.has(code))||WEAPONS[SHIPS[run.ship].guns[i]].type==='buff')return;
+   if((!held.has(code)&&!controllerKeys.has(code)&&!touchKeys.has(code))||WEAPONS[SHIPS[run.ship].guns[i]].type==='buff')return;
    run.weapon=code;fire(run);
   });
-  if((held.has('Space')||controllerKeys.has('Space')||mouse.right)&&state.time>=run.ready.cannon){
+  if((held.has('Space')||controllerKeys.has('Space')||touchKeys.has('Space')||mouse.right)&&state.time>=run.ready.cannon){
    run.ready.cannon=state.time+WEAPONS.cannon.cooldown*run.mods.cool;
    launchBolts(run,'cannon',WEAPONS.cannon);
   }
@@ -937,7 +937,6 @@ const dogfightMode = (() => {
   track(event);mouse.left=true;
   const run=state.dogfight;run.target={x:run.camX+mouse.x,y:run.camY+mouse.y};
  }
- function releaseKey(code){held.delete(code);}
  function controllerHelm(x,y,ax,ay,engaged){
   const run=state.dogfight;if(!run)return;
   if(!engaged){delete run.controllerDrive;delete run.controllerAim;return;}
@@ -969,5 +968,5 @@ const dogfightMode = (() => {
 
  }
 
- return {menu,begin,update,draw,hud,key,fire,closePicker,showShipPicker,portraitUrl,paintFederation,releaseControls,touchAim,releaseKey,controllerHelm,SHIPS,LOOT,WEAPONS};
+ return {menu,begin,update,draw,hud,key,fire,closePicker,showShipPicker,portraitUrl,paintFederation,releaseControls,touchAim,controllerHelm,SHIPS,LOOT,WEAPONS};
 })();
