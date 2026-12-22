@@ -2335,6 +2335,18 @@ const FORWARD_PULSES=[8,10,12,14,16,20];
 function startForwardBeam(start, fireState=state){
  fireState.forwardBeam={start:start+FORWARD_CHARGE,lastTime:state.time,angle:0,pulse:0,ramp:0,hitShips:new Set()};
 }
+function steerForwardPhaser(beam,x,y,dt){
+ const ship=beam.ship;
+ if(ship&&ship.hull>0&&state.enemies.includes(ship)&&ship.y<y&&dt>0){
+  // A short estimate of angular motion compensates for steering lag.
+  const bearing=Math.atan2(ship.x-x,y-ship.y);
+  const speed=(bearing-beam.bearing)/dt;
+  beam.bearing=bearing;
+  const aim=Math.max(-FORWARD_ARC,Math.min(FORWARD_ARC,bearing+speed*0.04));
+  const step=FORWARD_TURN_RATE*dt;
+  beam.angle+=Math.max(-step,Math.min(step,aim-beam.angle));
+ }
+}
 function updateForwardBeam(fireState=state){
  const beam=fireState.forwardBeam;
  if(!beam)return;
@@ -2353,16 +2365,7 @@ function updateForwardBeam(fireState=state){
  }
  const dt=state.time-beam.lastTime;
  beam.lastTime=state.time;
- const ship=beam.ship;
- if(ship&&ship.hull>0&&state.enemies.includes(ship)&&ship.y<PY-FORWARD_BOW&&dt>0){
-  // A short estimate of angular motion compensates for steering lag.
-  const bearing=Math.atan2(ship.x-state.player.x,PY-FORWARD_BOW-ship.y);
-  const speed=(bearing-beam.bearing)/dt;
-  beam.bearing=bearing;
-  const aim=Math.max(-FORWARD_ARC,Math.min(FORWARD_ARC,bearing+speed*0.04));
-  const step=FORWARD_TURN_RATE*dt;
-  beam.angle+=Math.max(-step,Math.min(step,aim-beam.angle));
- }
+ steerForwardPhaser(beam,state.player.x,PY-FORWARD_BOW,dt);
  const ray=tracePhaserRay(beam.angle,'forward');
  const contact=ray.target??ray.obstacle;
  if(contact!==beam.contact){
@@ -2621,10 +2624,10 @@ function fireOverloadBeam(angle,cubeDamage){
  firePhaserRay(angle,6+state.player.phaserDamage,false,cubeDamage);
  tone('ultimateBeam');
 }
-function tracePhaserRay(angle,mode){
+function tracePhaserRay(angle,mode,origin){
  const barrage=mode==='barrage',forward=mode==='forward';
  let hitRockTarget=null;
- const x=state.player.x,y=PY-(forward?FORWARD_BOW:barrage?34:35),dx=Math.sin(angle),dy=-Math.cos(angle);
+ const x=origin?.x??state.player.x,y=origin?.y??(PY-(forward?FORWARD_BOW:barrage?34:35)),dx=Math.sin(angle),dy=-Math.cos(angle);
  const edge=dx<0?-x/dx:dx>0?(W-x)/dx:Infinity;
  let reach=Math.min(edge,-y/dy,barrage?730*1.3:Infinity),target=null,blocker=null;
  if(state.gate){

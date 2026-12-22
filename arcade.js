@@ -62,8 +62,8 @@ const arcadeMode = (() => {
    guns:{Space:['Adaptive array',.33],E:['Photon torpedo',1.8],R:['Tractor beam',7],Q:['Tricobalt device',8],G:['Shield harmonics',15]}},
   reckoning:{role:'Flagship',tip:'Flexible firepower; switch beams and pulses with T',arc:[-28,29,24],tube:[7,-38],
    guns:{Space:['Dual frontal phasers',.18],E:['Triple photons',3.3],F:['Quantum torpedo',8],R:['Phaser array',8],V:['Phaser fan',14],G:['Weapons overload',45]}},
-  aurelian:{role:'Heavy assault',tip:'Pierces lined-up targets; slow helm, big gaps between volleys',arc:[-22,21,29],tube:[8,-32],
-   guns:{Space:['Type XII piercing phaser',.92],E:['Heavy twin photons',4.4],F:['Heavy quantum',10],X:['Phaser lance',13],Q:['Transphasic torpedo',15]}},
+  aurelian:{role:'Heavy assault',tip:'Heavy forward beam; piercing lance; slow helm, big gaps between volleys',arc:[-22,21,29],tube:[8,-32],
+   guns:{Space:['Type XII forward phaser',.92],E:['Heavy twin photons',4.4],F:['Heavy quantum',10],X:['Phaser lance',13],Q:['Transphasic torpedo',15]}},
   colossus:{role:'Dreadnought',tip:'Strongest defenses and wide volleys; slowest helm',arc:[-20,28,25],tube:[10,-31],
    guns:{Space:['Quad pulse cannons',.33],E:['Four photons',4],Q:['Torpedo fan',6.5],V:['Phaser barrage',12],G:['Shield reinforcement',20]}}
  };
@@ -116,54 +116,42 @@ const arcadeMode = (() => {
   }
   effect(port,color,duration,{width,hit,angle});
  }
- // The active Type XII beam is a damaging, sweeping ray for its entire visible discharge.
+ // Type XII shares Campaign forward acquisition, steering and ray geometry,
+ // with Arcade's own emitter, duration, recovery and contact damage.
  const HEAVY_BEAM_DURATION=.50,HEAVY_BEAM_TICK=.06,HEAVY_BEAM_CONTACT=36,HEAVY_BEAM_DAMAGE=6,HEAVY_BEAM_MAX_TICKS=4;
- function heavyAim(x,y){
-  const forward=targets().filter(e=>e.y<y);
-  if(forward.some(e=>Math.abs(e.x-x)<=e.r+5))return 0;
-  const lock=forward.find(e=>Math.abs(Math.atan2(e.x-x,y-e.y))<=8*Math.PI/180);
-  return lock?Math.atan2(lock.x-x,y-lock.y):0;
- }
  function heavyPrimary(){
-  const run=state.arcade,port=mount(run.ship,0),x=state.player.x+port[0],y=PY+port[1];
-  const beam={port,color:red,start:state.time,duration:HEAVY_BEAM_DURATION,width:10,hit:null,
-   angle:heavyAim(x,y),x,y,lastAt:state.time,contacts:new Map(),positions:new Map()};
+  const run=state.arcade,port=mount(run.ship,0);
+  const beam={port,color:red,start:state.time,duration:HEAVY_BEAM_DURATION,width:10,
+   angle:0,lastAt:state.time,contact:null,contacts:new Map(),hitShips:new Set()};
   run.fx.push(beam);run.heavyBeam=beam;
   updateHeavyBeam(run);
  }
  function updateHeavyBeam(run){
   const beam=run.heavyBeam;if(!beam)return;
   const end=beam.start+beam.duration,now=Math.min(state.time,end),dt=Math.max(0,now-beam.lastAt);
-  const actualX=state.player.x+beam.port[0],actualY=PY+beam.port[1];
-  const share=state.time>now&&state.time>beam.lastAt?dt/(state.time-beam.lastAt):1;
-  const x=beam.x+(actualX-beam.x)*share,y=beam.y+(actualY-beam.y)*share;
-  const aim=heavyAim(x,y),turn=48*Math.PI/180*dt;
-  const angle=beam.angle+Math.max(-turn,Math.min(turn,aim-beam.angle));
-  const lateral=(e,ox,oy,a)=>(e.x-ox)*Math.cos(a)+(e.y-oy)*Math.sin(a);
-  for(const e of state.enemies){
-   if(e.hull<=0||e.arrival>now||e.y<0)continue;
-   const previous=beam.positions.get(e)??e;
-   beam.positions.set(e,{x:e.x,y:e.y});
-   const before=lateral(previous,beam.x,beam.y,beam.angle),after=lateral(e,x,y,angle),radius=e.r+beam.width/2;
-   const wasOn=previous.y<beam.y&&Math.abs(before)<=radius,on=e.y<y&&Math.abs(after)<=radius;
-   // Catch a ship crossed between frames, not just those under the final ray.
-   const swept=wasOn||on||(previous.y<beam.y&&e.y<y&&before*after<0);
-   if(!swept)continue;
-   const contact=beam.contacts.get(e)??{count:0,lastAt:-Infinity};
-   const available=HEAVY_BEAM_MAX_TICKS-contact.count;
-   if(!available)continue;
-   const elapsed=now-contact.lastAt;
-   let ticks=contact.count===0?1:elapsed+1e-8>=HEAVY_BEAM_TICK?
-    (wasOn&&on?Math.floor((elapsed+1e-8)/HEAVY_BEAM_TICK):1):0;
-   ticks=Math.min(available,ticks);
-   if(ticks){
-    damage(e,contact.count===0?HEAVY_BEAM_CONTACT:HEAVY_BEAM_DAMAGE*ticks,x,y,'phaser',contact.count>0);
-    burst(e.x,e.y,red,contact.count===0?9:3);
-    contact.lastAt=contact.count>0&&wasOn&&on?contact.lastAt+ticks*HEAVY_BEAM_TICK:now;
-    contact.count+=ticks;beam.contacts.set(e,contact);
-   }
+  const x=state.player.x+beam.port[0],y=PY+beam.port[1];
+  steerForwardPhaser(beam,x,y,dt);
+  const ray=tracePhaserRay(beam.angle,'forward',{x,y});
+  const contact=ray.target??ray.obstacle;
+  const stayed=contact===beam.contact;
+  beam.contact=contact;
+  if(!beam.ship&&ray.target){
+   beam.ship=ray.target;
+   beam.bearing=Math.atan2(ray.target.x-x,y-ray.target.y);
   }
-  Object.assign(beam,{x,y,angle,lastAt:now});
+  // Both the visible beam and impacts use the same near-side intersection.
+  Object.assign(beam,{x,y,endX:ray.endX,endY:ray.endY,lastAt:now});
+  const entry=contact&&(beam.contacts.get(contact)??{ticks:0,nextHit:now});
+  if(entry&&entry.ticks<HEAVY_BEAM_MAX_TICKS&&now+1e-8>=entry.nextHit){
+   const first=entry.ticks===0;
+   const ticks=first||!stayed?1:Math.min(HEAVY_BEAM_MAX_TICKS-entry.ticks,1+Math.floor((now+1e-8-entry.nextHit)/HEAVY_BEAM_TICK));
+   const total=first?HEAVY_BEAM_CONTACT:HEAVY_BEAM_DAMAGE*ticks;
+   applyPhaserHit(ray,total,beam,undefined);
+   burst(ray.endX,ray.endY,red,first?9:3);
+   entry.ticks+=ticks;
+   entry.nextHit=stayed?entry.nextHit+ticks*HEAVY_BEAM_TICK:now+HEAVY_BEAM_TICK;
+   beam.contacts.set(contact,entry);
+  }
   if(state.time+1e-8>=end)run.heavyBeam=null;
  }
  function launch(bank,angle,power,kind='photon',color='#ff4930',speed=570,r=8,options={}){
@@ -396,10 +384,10 @@ const arcadeMode = (() => {
    for(const d of [-12,0,12])line(p.x+dx,PY+dy,run.held.x+d,run.held.y,'#51dfff',6);
   }
   for(const f of run.fx){
-   const x=f.port?p.x+f.port[0]:f.x,y=f.port?PY+f.port[1]:f.y;
+   const x=f.endX!==undefined?f.x:f.port?p.x+f.port[0]:f.x,y=f.endY!==undefined?f.y:f.port?PY+f.port[1]:f.y;
    const age=(t-f.start)/f.duration;c.globalAlpha=Math.max(0,1-age*age);
    if(f.ring){ring(x,y,age*f.ring,f.color);continue;}
-   if(f.width)line(x,y,f.hit?.x??x+Math.sin(f.angle)*1400,f.hit?.y??y-Math.cos(f.angle)*1400,run.boost>t?'#ffd9a1':f.color,f.width);
+   if(f.width)line(x,y,f.endX??f.hit?.x??x+Math.sin(f.angle)*1400,f.endY??f.hit?.y??y-Math.cos(f.angle)*1400,run.boost>t?'#ffd9a1':f.color,f.width);
    c.shadowBlur=retro?0:10;c.shadowColor=f.color;c.fillStyle=f.color;c.beginPath();c.arc(x,y,4,0,7);c.fill();c.shadowBlur=0;
   }
   c.globalAlpha=.7;

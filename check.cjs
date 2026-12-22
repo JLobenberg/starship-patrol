@@ -2024,56 +2024,76 @@ check('Campaign quantum splash is stronger than photons without changing the dir
  p.trace.radius===113&&p.trace.kind==='photonBlast'&&q.trace.radius===180&&q.trace.kind==='quantumBlast'&&q.loss[0]===150&&q.loss[1]>2*p.loss[1]&&p.loss[2]===0&&q.loss[2]>0&&q.loss[3]===0&&q.loss[4]===0
 `);
 
-check('Aurelian Type XII primary pierces all aligned active enemies at full damage with a real recovery gap before the next beam', `
- arcadeMode.start('aurelian');state.enemies=[];
- for(const [dx,dy,arrival] of [[0,120,0],[0,230,0],[0,350,0],[70,230,0],[0,230,10],[0,40,0]]){
+check('Type XII hits only the nearest living hull and preserves Aurelian damage, cooldown and Lance', `
+ const picker=dogfightMode.showShipPicker,mode=document.getElementById('gameMode'),priorMode=mode.value;
+ let picked=false;
+ try{
+  mode.value='arcade';
+  dogfightMode.showShipPicker=(launch,options)=>{picked=options.theme==='arcade';launch('aurelian');};
+  start();
+ }finally{dogfightMode.showShipPicker=picker;mode.value=priorMode;}
+ state.enemies=[];
+ for(const [dx,dy,arrival] of [[0,350,0],[0,230,0],[0,120,0],[70,230,0],[0,230,10],[0,40,0]]){
   spawn('cruiser',state.player.x+dx);Object.assign(state.enemies.at(-1),{arrival,y:PY-dy,r:20,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});
  }
- const [first,second,third,off,pending,behind]=state.enemies;
- arcadeMode.shoot('Space');for(let i=1;i<=9;i++){state.time=i*.06;arcadeMode.tickWeapons(.06);}const pierced=first.hull===946&&second.hull===946&&third.hull===946&&off.hull===1000&&pending.hull===1000&&behind.hull===1000&&!state.arcade.heavyBeam;
+ const [third,second,first,off,pending,behind]=state.enemies;
+ arcadeMode.shoot('Space');
+ const b=state.arcade.heavyBeam;
+ const strokes=[],pen=new Proxy({lineTo:(...xy)=>strokes.push(xy)}, {get:(o,k)=>o[k]??(()=>{})});
+ arcadeMode.paint(pen);
+ const clipped=b.endX===first.x&&b.endY===first.y+first.r&&strokes.length===1&&strokes[0][0]===b.endX&&strokes[0][1]===b.endY;
+ for(let i=1;i<=9;i++){state.time=i*.06;arcadeMode.tickWeapons(.06);}
+ const blocked=first.hull===946&&second.hull===1000&&third.hull===1000&&off.hull===1000&&pending.hull===1000&&behind.hull===1000&&!state.arcade.heavyBeam;
  arcadeMode.shoot('Space');const cooldown=first.hull===946&&state.arcade.ready.Space===.92;
- state.time=.92;arcadeMode.shoot('Space');for(let i=1;i<=9;i++){state.time=.92+i*.06;arcadeMode.tickWeapons(.06);}const repeat=first.hull===892&&second.hull===892&&third.hull===892;
- arcadeMode.shoot('X');const lance=first.hull===647&&second.hull===647&&third.hull===647;
+ state.time=.92;arcadeMode.shoot('Space');for(let i=1;i<=9;i++){state.time=.92+i*.06;arcadeMode.tickWeapons(.06);}
+ const repeat=first.hull===892&&second.hull===1000&&third.hull===1000;
+ arcadeMode.shoot('X');const lance=first.hull===647&&second.hull===755&&third.hull===755;
  arcadeMode.start('aurelian','starfighter');arcadeMode.shoot('Space');
- pierced&&cooldown&&repeat&&lance&&state.arcade.rounds.length===2&&state.arcade.rounds.every(s=>s.kind==='pulse')
+ picked&&clipped&&blocked&&cooldown&&repeat&&lance&&state.arcade.rounds.length===2&&state.arcade.rounds.every(s=>s.kind==='pulse')
 `);
 
-check('Aurelian primary can snipe slightly off-axis targets while piercing the selected firing line', `
+check('Type XII stops at shields and reaches the rear only on the update after the blocker dies', `
  arcadeMode.start('aurelian');state.enemies=[];
- const originY=PY-51*arcadeMode.shipScale('aurelian'),angle=.12;
- for(const [dy,dx] of [[250,250*Math.tan(angle)],[400,400*Math.tan(angle)],[250,-100]]){
-  spawn('cruiser',state.player.x+dx);Object.assign(state.enemies.at(-1),{arrival:0,y:originY-dy,r:10,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});
+ for(const dy of [350,120]){
+  spawn('cruiser',state.player.x);Object.assign(state.enemies.at(-1),{arrival:0,y:PY-dy,r:20,armor:0,shield:0,secondaryShield:0,hull:100,hp:100});
  }
- arcadeMode.shoot('Space');const initialAngle=state.arcade.heavyBeam.angle;for(let i=1;i<=5;i++){state.time=i*.06;arcadeMode.tickWeapons(.06);}
- const [near,far,miss]=state.enemies;
- near.hull===946&&far.hull===946&&miss.hull===1000&&Math.abs(initialAngle-angle)<1e-6
+ const [rear,front]=state.enemies;front.shield=45;front.hull=1;
+ arcadeMode.shoot('Space');const beam=state.arcade.heavyBeam;
+ const absorbs=front.hull===1&&front.shield===9&&rear.hull===100;
+ state.time=.12;arcadeMode.tickWeapons(.12);
+ const destroyed=front.hull<=0&&rear.hull===100&&beam.endY===front.y+front.r;
+ state.time=.18;arcadeMode.tickWeapons(.06);
+ absorbs&&destroyed&&rear.hull===64&&beam.endY===rear.y+rear.r
 `);
 
-check('Aurelian beam damages ships entering or swept across its ray after the initial shot, but not after expiration', `
+check('Type XII uses Campaign angular follow, range limit and fallback without off-axis snap', `
  arcadeMode.start('aurelian');state.enemies=[];
- const x=state.player.x;
- for(const dx of [0,40,95,160]){spawn('cruiser',x+dx);Object.assign(state.enemies.at(-1),{arrival:0,y:PY-220,r:12,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});}
- const [initial,crossed,entered,late]=state.enemies;
- arcadeMode.shoot('Space');const before=initial.hull===964&&crossed.hull===1000&&entered.hull===1000;
- state.time=.12;state.player.x=x+95;arcadeMode.tickWeapons(.12);
- const during=crossed.hull<=964&&entered.hull<=964&&late.hull===1000;
- const held=entered.hull;state.time=.24;arcadeMode.tickWeapons(.12);const sustained=entered.hull<held;
- state.time=.54;arcadeMode.tickWeapons(.30);state.player.x=x+160;state.time=.6;arcadeMode.tickWeapons(.06);
- before&&during&&sustained&&late.hull===1000&&!state.arcade.heavyBeam
+ const x=state.player.x,originY=PY-51*arcadeMode.shipScale('aurelian');
+ for(const dx of [0,70]){
+  spawn('cruiser',x+dx);Object.assign(state.enemies.at(-1),{arrival:0,y:originY-250,r:12,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});
+ }
+ const [front,off]=state.enemies;
+ arcadeMode.shoot('Space');const beam=state.arcade.heavyBeam;
+ const initial=beam.angle===0&&beam.ship===front;
+ front.x=x+19;state.time=.12;arcadeMode.tickWeapons(.12);
+ const followed=Math.abs(beam.angle-FORWARD_TURN_RATE*.12)<1e-8&&front.hull<964&&off.hull===1000&&beam.endX>x;
+ front.x=x+70;state.time=.48;arcadeMode.tickWeapons(.36);
+ const limited=beam.angle<=FORWARD_ARC&&off.hull===1000&&Math.abs(beam.endY)<1e-8;
+ state.time=.92;arcadeMode.shoot('Space');
+ initial&&followed&&limited&&state.arcade.heavyBeam.angle===0&&!state.arcade.heavyBeam.ship&&off.hull===1000
 `);
 
-check('Aurelian beam sweeps a stationary formation with regular movement keys in the real update loop', `
- arcadeMode.start('aurelian');state.enemies=[];state.horde=null;
- const x=state.player.x,y=150;
- for(const dx of [0,48,90,220]){
-  spawn('turret',x+dx);
-  Object.assign(state.enemies.at(-1),{arrival:0,y,formationY:y,r:15,speed:0,fire:Infinity,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});
- }
- const [first,swept,second,miss]=state.enemies;
- keys.add('Space');update(0);keys.add('ArrowRight');
- for(let i=0;i<30;i++)update(1/60);
- keys.clear();
- first.hull<=964&&swept.hull<=964&&second.hull<=964&&miss.hull===1000&&state.player.x>x+90
+check('Type XII shares the Campaign near-side collision on the steered ray', `
+ arcadeMode.start('aurelian');state.enemies=[];
+ const x=state.player.x,y=PY-51*arcadeMode.shipScale('aurelian');
+ spawn('cruiser',x);const lock=state.enemies.at(-1);
+ Object.assign(lock,{arrival:0,y:y-300,r:20,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});
+ arcadeMode.shoot('Space');lock.x+=26;
+ spawn('cruiser',x+7);const blocker=state.enemies.at(-1);
+ Object.assign(blocker,{arrival:0,y:y-100,r:12,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});
+ state.time=.12;arcadeMode.tickWeapons(.12);
+ const beam=state.arcade.heavyBeam;
+ blocker.hull===964&&lock.hull===964&&beam.ship===lock&&Math.abs(Math.hypot(beam.endX-blocker.x,beam.endY-blocker.y)-blocker.r)<1e-7
 `);
 
 check('Three campaign slots keep independent difficulty and sector progress, preserve legacy Slot 1, and confirm deletion', `
