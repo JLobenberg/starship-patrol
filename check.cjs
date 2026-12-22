@@ -1498,6 +1498,18 @@ check('Meridian tracks an offset target near the new engagement limit without by
  state.time=1;e.y=PY-490;arcadeMode.shoot('Space');
  inRange&&e.shield===82&&state.arcade.ready.Space===.33
 `);
+check('Arcade projectile broad phase retains tangencies, earliest contact and inactive filtering', `
+ arcadeMode.start('resolute');state.enemies=[];
+ for(const [x,y,arrival] of [[415.0001,480,0],[400,470,1],[415,450,0],[385,450,0],[400,380,0],[710,470,0]]){
+  spawn('fighter',x);
+  Object.assign(state.enemies.at(-1),{arrival,y,r:10,hull:100,shield:0,secondaryShield:0,armor:0});
+ }
+ const shot={x:400,y:500,vx:0,vy:-600,r:5,power:20,kind:'pulse',color:'#fff'};
+ state.arcade.rounds=[shot];arcadeMode.tickWeapons(.25);
+ const swept=state.enemies.map(e=>e.hull).join(',')==='100,100,80,100,100,100'&&state.arcade.rounds.length===0;
+ state.arcade.rounds=[{...shot,x:710,y:470}];arcadeMode.tickWeapons(0);
+ swept&&state.enemies[5].hull===80&&state.arcade.rounds.length===0
+`);
 check('Arcade beam origins match port and starboard, with independent targets', `
  arcadeMode.start('reckoning');state.enemies=[];
  for(const x of [487.53,512.47]){spawn('fighter',x);Object.assign(state.enemies.at(-1),{y:300,arrival:0,r:7,shield:0,hull:100});}

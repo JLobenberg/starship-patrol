@@ -322,12 +322,18 @@ const arcadeMode = (() => {
     if(!s.lock||s.lock.hull<=0||s.lock.arrival>now||s.lock.y>s.y+25)s.lock=enemies.filter(e=>e.hull>0&&e.y<s.y+25).sort((a,b)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y))[0]??null;
     if(s.lock){const angle=Math.atan2(s.vx,-s.vy),desired=Math.atan2(s.lock.x-s.x,s.y-s.lock.y),delta=Math.atan2(Math.sin(desired-angle),Math.cos(desired-angle)),next=angle+Math.max(-2.2*dt,Math.min(2.2*dt,delta)),speed=Math.hypot(s.vx,s.vy);s.vx=Math.sin(next)*speed;s.vy=-Math.cos(next)*speed;}
    }
-   const dx=s.vx*dt,dy=s.vy*dt;
+   const dx=s.vx*dt,dy=s.vy*dt,segmentLengthSquared=dx*dx+dy*dy||1;
+   const minX=Math.min(0,dx),maxX=Math.max(0,dx),minY=Math.min(0,dy),maxY=Math.max(0,dy);
    let first=Infinity,hit;
    for(const e of enemies){
     if(e.hull<=0)continue;
-    const t=Math.max(0,Math.min(1,((e.x-s.x)*dx+(e.y-s.y)*dy)/(dx*dx+dy*dy||1)));
-    if(t<first&&Math.hypot(e.x-s.x-t*dx,e.y-s.y-t*dy)<=s.r+e.r){hit=e;first=t;}
+    const x=e.x-s.x,y=e.y-s.y,r=s.r+e.r;
+    // Reject off-lane centers before projecting onto the swept segment. A little
+    // round-off margin keeps tangencies in the unchanged exact-distance check.
+    const margin=r+1e-8;
+    if(x<minX-margin||x>maxX+margin||y<minY-margin||y>maxY+margin)continue;
+    const t=Math.max(0,Math.min(1,(x*dx+y*dy)/segmentLengthSquared));
+    if(t<first&&Math.hypot(x-t*dx,y-t*dy)<=r){hit=e;first=t;}
    }
    if(!hit){s.x+=dx;s.y+=dy;return s.y>-30&&s.y<H+30&&s.x>-30&&s.x<W+30;}
    if(s.kind==='ion'){const shields=hit.shield+(hit.secondaryShield||0);damage(hit,shields>0?Math.min(s.power,shields):7,s.x,s.y,'ion');hit.fire=Math.max(hit.fire||0,.65);burst(hit.x,hit.y,s.color,10);return false;}
