@@ -1447,6 +1447,24 @@ check('damaged ships stop for a quick repair before the Bajork encounter', `
  }
 `);
 
+check('Federation Arcade scales the escort through dreadnought around the original flagship', `
+ const profiles=[['resolute',.60],['meridian',.80],['reckoning',1],['aurelian',1.60],['colossus',2.05]];
+ profiles.every(([id,scale])=>arcadeMode.shipScale(id)===scale)
+`);
+check('The Arcade helm keeps painted and retro hulls inside both edges without moving other modes', `
+ let ok=true;
+ function checkEdges(edge){
+  state.player.x=1;update(.01);ok=ok&&state.player.x===edge;
+  state.player.x=W-1;update(.01);ok=ok&&state.player.x===W-edge;
+ }
+ for(const [id,edge] of Object.entries({resolute:48,meridian:48,reckoning:48,aurelian:57,colossus:78})){
+  arcadeMode.start(id);checkEdges(edge);
+ }
+ ok=ok&&arcadeMode.sideClearance('reckoning',true)>=53&&arcadeMode.sideClearance('colossus',true)>=98&&arcadeMode.sideClearance('aurelian',true)>=77;
+ arcadeMode.start('colossus','starfighter');checkEdges(48);
+ state=fresh();state.mode='playing';checkEdges(48);
+ ok
+`);
 check('Arcade launch tubes follow moving ships, with independent salvo sizes and no disruptors', `
  let ok=true;
  for(const [id,count] of Object.entries({resolute:2,meridian:1,reckoning:3,aurelian:2,colossus:4})){

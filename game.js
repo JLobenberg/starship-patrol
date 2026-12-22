@@ -2974,7 +2974,9 @@ function update(dt,syncHud=true){
  const flightTop=Math.max(arena?200:360,defensiveLine?defensiveLine+FLEET_LINE_CLEARANCE:0),flightBottom=state.counterattack?.phase==='defend'?H-245:arena?H-90:H-130;
  if(retreat)PY=Math.min(Math.max(PY,flightBottom),PY+210*flightScale*dt);else if(forward)PY=Math.max(Math.min(PY,flightTop),PY-210*flightScale*dt);
  if(state.gate)PY=Math.max(PY,gateY()+gateStandOff());
- const previousX=p.x;p.x=Math.max(48,Math.min(W-48,p.x+((right?1:0)-(left?1:0))*280*flightScale*dt));if(dt>0){
+ const edge=state.arcade?.theme==='arcade'
+  ?arcadeMode.sideClearance(state.arcade.ship,typeof retroGraphics==='function'&&retroGraphics()):48;
+ const previousX=p.x;p.x=Math.max(edge,Math.min(W-edge,p.x+((right?1:0)-(left?1:0))*280*flightScale*dt));if(dt>0){
   const smoothing=Math.exp(-dt*10);
   p.vx=(p.vx||0)*smoothing+(p.x-previousX)/dt*(1-smoothing);
  }
@@ -3388,9 +3390,9 @@ ui.shield.max=p.maxShield;ui.hull.max=p.maxHull;ui.shield.value=p.shield;ui.hull
 }
 function ellipse(x,y,rx,ry,fill,stroke){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}}
 function metal(light,dark){const gradient=ctx.createLinearGradient(-40,-35,40,45);gradient.addColorStop(0,light);gradient.addColorStop(0.45,'#8da3b6');gradient.addColorStop(1,dark);return gradient;}
-function shieldEffect(type,strength,flash,impacts){
+function shieldEffect(type,strength,flash,impacts,engines){
  if(type==='player'){
-  if(typeof paintPropulsion==='function')paintPropulsion(ctx,leavingVeil()?Math.max(state.engineGlow??0,0.72)*(Math.sin(state.time*29)+Math.cos(state.time*17)>0.5?0.15:1):(state.engineGlow??0),state.player.vx??0,state.time);
+  if(typeof paintPropulsion==='function')paintPropulsion(ctx,leavingVeil()?Math.max(state.engineGlow??0,0.72)*(Math.sin(state.time*29)+Math.cos(state.time*17)>0.5?0.15:1):(state.engineGlow??0),state.player.vx??0,state.time,engines);
   if(state.forwardBeam&&typeof paintSaucerCharge==='function')paintSaucerCharge(ctx,state.forwardBeam,state.time);
   if(typeof paintShieldPhase==='function'){
    paintShieldPhase(ctx,impacts,strength);
@@ -3427,7 +3429,7 @@ function ship(x,y,type,shield,flash=0,impacts=[],radius,spriteLength){ctx.save()
  }
  if(arcadeShip&&arcadeShip!=='reckoning'&&paintArcadeShip(ctx,arcadeShip,0,0,110*arcadeMode.shipScale(arcadeShip))){
   const scale=arcadeMode.shipScale(arcadeShip);ctx.scale(scale,scale);
-  shieldEffect(type,shield,flash,impacts);ctx.restore();return;
+  shieldEffect(type,shield,flash,impacts,arcadeMode.engineOffsets(arcadeShip));ctx.restore();return;
  }
  if(typeof paintShip==='function'&&paintShip(ctx,type)){shieldEffect(type,shield,flash,impacts);ctx.restore();return;}
  if(type==='player'){ctx.shadowColor='#50bfff';ctx.shadowBlur=12;for(const s of[-1,1]){ctx.fillStyle='#57798e';ctx.fillRect(s*29-4,-4,8,42);ctx.fillStyle=metal('#e2eff8','#3c566e');ctx.fillRect(s*36-6,4,12,48);ctx.fillStyle='#76dcff';ctx.fillRect(s*36-3,15,6,30);ellipse(s*36,7,6,8,'#ff8b71');ctx.fillStyle='#d8f8ff';ctx.fillRect(s*36-1,18,2,24);}ctx.shadowBlur=0;ellipse(0,20,12,31,metal('#e4f0f7','#405b76'),'#506b84');ctx.fillStyle='#d5e3ec';ctx.fillRect(-6,-20,12,35);ellipse(0,-19,30,23,metal('#f1f5f7','#53728b'),'#6b91aa');ellipse(0,-20,24,18,null,'#7b98ae');ellipse(0,-20,18,13,null,'#839fb4');ellipse(0,-23,8,6,'#e5eff5','#7896aa');ctx.fillStyle='#6ac8ed';ctx.fillRect(-12,-12,24,3);
@@ -3694,7 +3696,8 @@ function requestGameFrame(){
 function frame(t){
  framePending=false;
  if(document.hidden)return;
- if(typeof mobileControls!=='undefined'&&state.mode!=='playing')mobileControls.sync();
+ // Before mobile.js loads the browser exposes the #mobileControls element by name.
+ if(typeof mobileControls!=='undefined'&&state.mode!=='playing')mobileControls.sync?.();
  if(state.mode!=='playing'&&state.mode!=='dying'&&state.mode!=='cutscene'&&state.mode!=='rescue'&&state.mode!=='departure'){
   if(state.mode!=='story'&&state.mode!=='paused')dialoguePlayer?.stop();
   previousFrame=null;

@@ -53,7 +53,6 @@ const arcadeMode = (() => {
 
  // Offsets are in playfield pixels at the rendered Arcade scale. The mirrored
  // Reckoning has its own 144px bitmap; the composites use a 110px baseline.
- // The Aurelian is enlarged as a heavy assault hull, including its weapon mounts.
  // Each hull defines a forward phaser arc and a separate pair of launch tubes.
  const fleet={
   resolute:{role:'Hit and run',tip:'Fastest helm and quick bursts; fragile hull',arc:[-19,26,23],tube:[11,-30],
@@ -78,11 +77,26 @@ const arcadeMode = (() => {
  const gold='#ffda36',amber='#ff9b33',blue='#60caff',red='#ff3152',orange='#ff6130';
  function themeFleet(theme){return theme==='starfighter'?starfighterMode.ships:fleet;}
  function selectedFleet(){return themeFleet(state.arcade?.theme);}
- function shipScale(ship){return ship==='colossus'?1.75:ship==='aurelian'?1.28:1;}
+ // Federation Arcade only. Keep the flagship's original bitmap as the reference.
+ // Hull half-widths and paired exhaust offsets are measured before scaling.
+ const hulls={
+  resolute: {scale:.60,halfWidth:35,retroHalfWidth:32,engines:[29,44]},
+  meridian: {scale:.80,halfWidth:38,retroHalfWidth:41,engines:[32,55]},
+  reckoning:{scale:1,halfWidth:33,retroHalfWidth:49},
+  aurelian: {scale:1.60,halfWidth:33,retroHalfWidth:48,engines:[22,52]},
+  colossus: {scale:2.05,halfWidth:36,retroHalfWidth:48,engines:[30,51]}
+ };
+ function shipScale(ship){return hulls[ship]?.scale??1;}
+ function sideClearance(ship,retro){
+  const hull=hulls[ship];
+  if(!hull)return 48;
+  const halfWidth=retro?hull.retroHalfWidth:hull.halfWidth;
+  return Math.max(48,Math.ceil(halfWidth*hull.scale)+4);
+ }
  function mount(ship,bank,tube=false){
   if(state.arcade?.theme==='starfighter')return starfighterMode.mount(ship,bank,tube);
   const {arc:[y,w,h],tube:[x,t]}=selectedFleet()[ship];
-  const scale=state.arcade?.theme==='starfighter'?1:shipScale(ship);
+  const scale=shipScale(ship);
   return (tube?[bank*x,t]:[w*bank,y-h*Math.sqrt(1-bank*bank)]).map(v=>v*scale);
  }
  function targets(){
@@ -806,5 +820,5 @@ const arcadeMode = (() => {
  }
 
  function resolveHeavyBeam(){updateHeavyBeam(state.arcade);}
- return {fleet,shipScale,shoot,tickWeapons,resolveHeavyBeam,tickBossBolt,paintBossBoltTell,paintBossBolt,paint,menu,start,update,defeat,updateHud,refreshPrompts,setKeyHints,formations,bestScore,bestLabel,ranks,rankAt,nextRank,arcadeAmbushPlan,distressCountdown};
+ return {fleet,shipScale,sideClearance,engineOffsets:ship=>hulls[ship]?.engines,shoot,tickWeapons,resolveHeavyBeam,tickBossBolt,paintBossBoltTell,paintBossBolt,paint,menu,start,update,defeat,updateHud,refreshPrompts,setKeyHints,formations,bestScore,bestLabel,ranks,rankAt,nextRank,arcadeAmbushPlan,distressCountdown};
 })();

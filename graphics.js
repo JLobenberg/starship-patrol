@@ -391,13 +391,14 @@ function paintSaucerCharge(c,beam,time){
 }
 // Follow the long blue nacelle strips on the cruiser.
 
-function paintPropulsion(c,thrust,vx,time){
+function paintPropulsion(c,thrust,vx,time,engines){
  if(thrust<0.01)return;
+ const [offsetX,offsetY]=engines??[25.3,56];
  c.save();
  c.globalCompositeOperation='lighter';
  for(const side of [-1,1]){
   c.save();
-  c.translate(side*25.3,56);
+  c.translate(side*offsetX,offsetY);
   const power=thrust*(0.94+0.06*Math.sin(time*24+side));
   c.globalAlpha=power;
   c.save();
