@@ -78,7 +78,7 @@ const arcadeMode = (() => {
  const gold='#ffda36',amber='#ff9b33',blue='#60caff',red='#ff3152',orange='#ff6130';
  function themeFleet(theme){return theme==='starfighter'?starfighterMode.ships:fleet;}
  function selectedFleet(){return themeFleet(state.arcade?.theme);}
- function shipScale(ship){return ship==='aurelian'?1.28:1;}
+ function shipScale(ship){return ship==='colossus'?1.75:ship==='aurelian'?1.28:1;}
  function mount(ship,bank,tube=false){
   if(state.arcade?.theme==='starfighter')return starfighterMode.mount(ship,bank,tube);
   const {arc:[y,w,h],tube:[x,t]}=selectedFleet()[ship];
