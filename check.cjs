@@ -1469,9 +1469,34 @@ check('Arcade special systems honor hull limits, cooldowns and ship selection', 
  const hp=e.hull;arcadeMode.shoot('G');arcadeMode.shoot('R');arcadeMode.shoot('X');
  const science=e.shield===0&&e.hull===hp&&state.arcade.held===e&&!state.arcade.ready.X;
  arcadeMode.start('colossus');state.player.shield=0;arcadeMode.shoot('G');arcadeMode.shoot('G');
- const tank=state.player.shield===55;
+ const tank=state.player.shield===60&&state.arcade.ready.G===20;
  arcadeMode.start('resolute');arcadeMode.shoot('G');damage(state.player,20);
- science&&tank&&state.player.shield===73
+ science&&tank&&state.player.shield===68
+`);
+check('Federation Arcade hulls trade handling for defense without changing Battle Arena or Star Wars', `
+ const expected={resolute:[80,75,.05,2.8,365],meridian:[90,115,.08,3.3,278],reckoning:[100,100,.1,2,260],aurelian:[110,100,.12,1.8,210],colossus:[140,155,.22,1.6,180]};
+ let ok=true;
+ for(const [id,stats] of Object.entries(expected)){
+  arcadeMode.start(id);
+  const p=state.player,x=p.x;
+  const movement=stats[4]/260;
+  keys.add('KeyD');update(.1);keys.clear();
+  ok=ok&&p.maxHull===stats[0]&&p.maxShield===stats[1]&&p.armor===stats[2]&&p.recharge===stats[3]&&Math.abs(p.x-x-28*movement)<1e-8;
+  arcadeMode.start(id,'starfighter');
+  const sibling={...dogfightMode.SHIPS[id],...starfighterMode.ships[id]};
+  ok=ok&&state.player.maxHull===sibling.hull&&state.player.maxShield===sibling.shield&&state.player.armor===sibling.armor
+    &&state.player.recharge===sibling.recharge&&state.arcade.speedScale===sibling.speed/dogfightMode.SHIPS.reckoning.speed;
+ }
+ ok&&dogfightMode.SHIPS.aurelian.speed===225&&dogfightMode.SHIPS.colossus.shield===150
+`);
+check('Meridian tracks an offset target near the new engagement limit without bypassing it', `
+ arcadeMode.start('meridian');state.enemies=[];spawn('cruiser',state.player.x+80);
+ const e=state.enemies[0];
+ Object.assign(e,{arrival:0,y:PY-465,r:32,armor:0,shield:100,secondaryShield:0,hull:100});
+ arcadeMode.shoot('Space');
+ const inRange=e.shield===82&&state.arcade.ready.Space===.33&&state.arcade.arrayAmmo===11;
+ state.time=1;e.y=PY-490;arcadeMode.shoot('Space');
+ inRange&&e.shield===82&&state.arcade.ready.Space===.33
 `);
 check('Arcade beam origins match port and starboard, with independent targets', `
  arcadeMode.start('reckoning');state.enemies=[];
@@ -1515,9 +1540,9 @@ check('Full shields leave standard and wreck shield packs uncollected until need
 check('Arcade shield packs respect selected ship shield capacity', `
  ui.difficulty.value='medium';arcadeMode.start('colossus');
  state.pickups.push({x:state.player.x,y:PY,amount:55});
- update(0);const untouched=state.pickups.length===1&&state.player.shield===150;
+ update(0);const untouched=state.pickups.length===1&&state.player.shield===155;
  state.player.shield=100;state.player.lastHit=state.time;update(0);
- untouched&&state.player.shield===150&&state.pickups.length===0
+ untouched&&state.player.shield===155&&state.pickups.length===0
 `);
 check('Partial campaign shields conserve packs at the current repair limit', `
  state=fresh();state.mode='playing';state.rebuild={stage:3,t0:null};
@@ -1899,15 +1924,15 @@ check('Campaign quantum splash is stronger than photons without changing the dir
  p.trace.radius===113&&p.trace.kind==='photonBlast'&&q.trace.radius===180&&q.trace.kind==='quantumBlast'&&q.loss[0]===150&&q.loss[1]>2*p.loss[1]&&p.loss[2]===0&&q.loss[2]>0&&q.loss[3]===0&&q.loss[4]===0
 `);
 
-check('Aurelian Type XII primary pierces all aligned active enemies without changing its damage, cooldown or lance identity', `
+check('Aurelian Type XII primary pierces all aligned active enemies at full damage with a real recovery gap before the next beam', `
  arcadeMode.start('aurelian');state.enemies=[];
  for(const [dx,dy,arrival] of [[0,120,0],[0,230,0],[0,350,0],[70,230,0],[0,230,10],[0,40,0]]){
   spawn('cruiser',state.player.x+dx);Object.assign(state.enemies.at(-1),{arrival,y:PY-dy,r:20,armor:0,shield:0,secondaryShield:0,hull:1000,hp:1000});
  }
  const [first,second,third,off,pending,behind]=state.enemies;
  arcadeMode.shoot('Space');for(let i=1;i<=9;i++){state.time=i*.06;arcadeMode.tickWeapons(.06);}const pierced=first.hull===946&&second.hull===946&&third.hull===946&&off.hull===1000&&pending.hull===1000&&behind.hull===1000&&!state.arcade.heavyBeam;
- arcadeMode.shoot('Space');const cooldown=first.hull===946&&state.arcade.ready.Space===.62;
- state.time=.62;arcadeMode.shoot('Space');for(let i=1;i<=9;i++){state.time=.62+i*.06;arcadeMode.tickWeapons(.06);}const repeat=first.hull===892&&second.hull===892&&third.hull===892;
+ arcadeMode.shoot('Space');const cooldown=first.hull===946&&state.arcade.ready.Space===.92;
+ state.time=.92;arcadeMode.shoot('Space');for(let i=1;i<=9;i++){state.time=.92+i*.06;arcadeMode.tickWeapons(.06);}const repeat=first.hull===892&&second.hull===892&&third.hull===892;
  arcadeMode.shoot('X');const lance=first.hull===647&&second.hull===647&&third.hull===647;
  arcadeMode.start('aurelian','starfighter');arcadeMode.shoot('Space');
  pierced&&cooldown&&repeat&&lance&&state.arcade.rounds.length===2&&state.arcade.rounds.every(s=>s.kind==='pulse')

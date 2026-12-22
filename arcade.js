@@ -56,16 +56,24 @@ const arcadeMode = (() => {
  // The Aurelian is enlarged as a heavy assault hull, including its weapon mounts.
  // Each hull defines a forward phaser arc and a separate pair of launch tubes.
  const fleet={
-  resolute:{role:'Hit and run',tip:'Fast reloads, fragile hull',arc:[-19,26,23],tube:[11,-30],
-   guns:{Space:['Dual pulse cannons',.19],E:['Twin photons',2.25],F:['Quantum torpedo',6],Q:['Pulse scatter',6],G:['Ablative armor',19]}},
-  meridian:{role:'Science cruiser',tip:'Tracks fighters, slower kills on heavy hulls',arc:[-13,29,25],tube:[0,-29],
+  resolute:{role:'Hit and run',tip:'Fastest helm and quick bursts; fragile hull',arc:[-19,26,23],tube:[11,-30],
+   guns:{Space:['Dual pulse cannons',.19],E:['Twin photons',2.05],F:['Quantum torpedo',6],Q:['Pulse scatter',5.2],G:['Ablative armor',19]}},
+  meridian:{role:'Science cruiser',tip:'Tracks fighters and strips shields; pace the array',arc:[-13,29,25],tube:[0,-29],
    guns:{Space:['Adaptive array',.33],E:['Photon torpedo',1.8],R:['Tractor beam',7],Q:['Tricobalt device',8],G:['Shield harmonics',15]}},
-  reckoning:{role:'Flagship',tip:'Switch beams and pulses with T',arc:[-28,29,24],tube:[7,-38],
+  reckoning:{role:'Flagship',tip:'Flexible firepower; switch beams and pulses with T',arc:[-28,29,24],tube:[7,-38],
    guns:{Space:['Dual frontal phasers',.18],E:['Triple photons',3.3],F:['Quantum torpedo',8],R:['Phaser array',8],V:['Phaser fan',14],G:['Weapons overload',45]}},
-  aurelian:{role:'Heavy assault',tip:'Piercing primary beam, heavy torpedoes',arc:[-22,21,29],tube:[8,-32],
-   guns:{Space:['Type XII piercing phaser',.62],E:['Heavy twin photons',3.8],F:['Heavy quantum',9],X:['Phaser lance',11],Q:['Transphasic torpedo',13]}},
-  colossus:{role:'Dreadnought',tip:'Wide coverage, slow to evade',arc:[-20,28,25],tube:[10,-31],
-   guns:{Space:['Quad pulse cannons',.33],E:['Four photons',4],Q:['Torpedo fan',7],V:['Phaser barrage',12],G:['Shield reinforcement',22]}}
+  aurelian:{role:'Heavy assault',tip:'Pierces lined-up targets; slow helm, big gaps between volleys',arc:[-22,21,29],tube:[8,-32],
+   guns:{Space:['Type XII piercing phaser',.92],E:['Heavy twin photons',4.4],F:['Heavy quantum',10],X:['Phaser lance',13],Q:['Transphasic torpedo',15]}},
+  colossus:{role:'Dreadnought',tip:'Strongest defenses and wide volleys; slowest helm',arc:[-20,28,25],tube:[10,-31],
+   guns:{Space:['Quad pulse cannons',.33],E:['Four photons',4],Q:['Torpedo fan',6.5],V:['Phaser barrage',12],G:['Shield reinforcement',20]}}
+ };
+ // Regular Arcade only. Battle Arena's all-direction hulls and Star Wars keep their stats.
+ const FLIGHT={
+  resolute:{hull:80,shield:75,armor:.05,recharge:2.8,speed:365},
+  meridian:{hull:90,shield:115,armor:.08,recharge:3.3,speed:278},
+  reckoning:{hull:100,shield:100,armor:.10,recharge:2,speed:260},
+  aurelian:{hull:110,shield:100,armor:.12,recharge:1.8,speed:210},
+  colossus:{hull:140,shield:155,armor:.22,recharge:1.6,speed:180}
  };
  const gold='#ffda36',amber='#ff9b33',blue='#60caff',red='#ff3152',orange='#ff6130';
  function themeFleet(theme){return theme==='starfighter'?starfighterMode.ships:fleet;}
@@ -173,9 +181,9 @@ const arcadeMode = (() => {
   const active=science||key==='R'?targets():[],boost=run.boost>now?1.43:1;
   if(key==='Space'){
    if(science){
-    const e=active.find(e=>Math.abs(e.x-p.x)<(PY-e.y)*.65+e.r&&Math.hypot(e.x-p.x,PY-e.y)<=450);
+    const e=active.find(e=>Math.abs(e.x-p.x)<(PY-e.y)*.65+e.r&&Math.hypot(e.x-p.x,PY-e.y)<=490);
     if(!e)return;
-    ray(0,blue,4,15,Math.max(-.78,Math.min(.78,Math.atan2(e.x-p.x,PY-e.y)+(Math.random()-.5)*.06)));tone('adaptive');
+    ray(0,blue,4,18,Math.max(-.78,Math.min(.78,Math.atan2(e.x-p.x,PY-e.y)+(Math.random()-.5)*.06)));tone('adaptive');
     if(run.arrayAmmo>=ARRAY_CAPACITY)run.arrayNext=now+ARRAY_RELOAD;
     run.arrayAmmo--;
    }else if(heavy){heavyPrimary();tone('heavyBeam');}
@@ -217,7 +225,7 @@ const arcadeMode = (() => {
     effect([0,0],blue,.72,{ring:650});tone('harmonics');
    }else if(tank){
     if(p.shield>=p.maxShield)return;
-    p.shield=Math.min(p.maxShield,p.shield+55);effect([0,0],blue,.65,{ring:88});tone('reinforce');
+    p.shield=Math.min(p.maxShield,p.shield+60);effect([0,0],blue,.65,{ring:88});tone('reinforce');
    }else if(ship==='resolute'){run.armor=now+4;tone('armor');}
    else{run.boost=now+7;tone('heavyBeam');}
   }
@@ -655,7 +663,7 @@ const arcadeMode = (() => {
  }
 
  function start(shipId='reckoning',theme='arcade'){
-  const ship=theme==='starfighter'?{...dogfightMode.SHIPS[shipId],...starfighterMode.ships[shipId]}:dogfightMode.SHIPS[shipId];
+  const ship=theme==='starfighter'?{...dogfightMode.SHIPS[shipId],...starfighterMode.ships[shipId]}:FLIGHT[shipId];
   dogfightMode.closePicker();
   configureBattlefield();
   dialoguePlayer?.stop();
