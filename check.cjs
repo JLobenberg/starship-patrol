@@ -1498,6 +1498,42 @@ check('Meridian tracks an offset target near the new engagement limit without by
  state.time=1;e.y=PY-490;arcadeMode.shoot('Space');
  inRange&&e.shield===82&&state.arcade.ready.Space===.33
 `);
+check('Federation Arcade Reckoning snapshots three distinct targets and fires each at Campaign cadence', `
+ ui.difficulty.value='medium';arcadeMode.start('reckoning');state.enemies=[];
+ const x=state.player.x;
+ for(const dy of [235,175,295,120,75]){
+  spawn('cruiser',x);const e=state.enemies.at(-1);
+  Object.assign(e,{arrival:dy===75?10:0,y:PY-dy,hull:100,shield:0,secondaryShield:0,armor:0});
+ }
+ const losses=()=>state.enemies.map(e=>100-e.hull).join(',');
+ const run=state.arcade;
+ handleKeyDown({code:'KeyR',preventDefault(){}});keys.clear();
+ let ok=losses()==='0,0,0,47,0'&&run.ready.R===8&&run.fx.length===1&&run.fx[0].duration===.34;
+ state.time=.399;arcadeMode.tickWeapons(0);ok=ok&&losses()==='0,0,0,47,0';
+ arcadeMode.shoot('R');ok=ok&&run.ready.R===8;
+ state.time=.4;arcadeMode.tickWeapons(0);ok=ok&&losses()==='0,47,0,47,0'&&run.fx.length===1;
+ state.time=.799;arcadeMode.tickWeapons(0);ok=ok&&losses()==='0,47,0,47,0';
+ state.time=.8;arcadeMode.tickWeapons(0);ok=ok&&losses()==='47,47,0,47,0'&&!run.reckoningArray&&run.fx.length===1;
+ state.time=8;arcadeMode.shoot('R');ok&&losses()==='47,47,0,94,0'&&run.ready.R===16
+`);
+check('Reckoning array skips invalid locks and clears pending shots on wave finish; Rebel volley is unchanged', `
+ arcadeMode.start('reckoning');state.enemies=[];
+ for(const dy of [120,180,240,310]){
+  spawn('cruiser',state.player.x);
+  Object.assign(state.enemies.at(-1),{arrival:0,y:PY-dy,hull:100,shield:0,secondaryShield:0,armor:0});
+ }
+ const run=state.arcade,[first,second,third,reserve]=state.enemies;
+ arcadeMode.shoot('R');second.hull=0;state.time=.4;arcadeMode.tickWeapons(0);
+ let ok=first.hull===53&&third.hull===53&&reserve.hull===100&&!run.reckoningArray;
+ state.time=8;arcadeMode.shoot('R');ok=ok&&!!run.reckoningArray;
+ state.enemies=[];arcadeMode.update();
+ ok=ok&&!run.reckoningArray&&run.nextWaveAt!==null;
+ arcadeMode.start('reckoning','starfighter');state.enemies=[];
+ for(const dy of [120,180,240]){spawn('cruiser',state.player.x);Object.assign(state.enemies.at(-1),{arrival:0,y:PY-dy,hull:100});}
+ arcadeMode.shoot('R');
+ ok&&state.arcade.rounds.length===3&&!state.arcade.reckoningArray
+`);
+
 check('Arcade beam origins match port and starboard, with independent targets', `
  arcadeMode.start('reckoning');state.enemies=[];
  for(const x of [487.53,512.47]){spawn('fighter',x);Object.assign(state.enemies.at(-1),{y:300,arrival:0,r:7,shield:0,hull:100});}
@@ -1660,6 +1696,70 @@ check('Starfighter wave five substitutes a Death Star while retaining Arcade pro
  }
  run.wave===5&&state.enemies.some(e=>e.type==='cube'&&e.name==='DEATH STAR')&&state.notice.text.includes('IMPERIAL')
 `);
+check('Arcade boss bolt tracks and leads during its warning, then locks and flies straight in both themes', `
+ const picker=dogfightMode.showShipPicker,mode=document.getElementById('gameMode'),initialMode=mode.value;
+ try{
+  let ok=true;
+  for(const theme of ['arcade','starfighter']){
+   let picked=false;mode.value=theme;
+   dogfightMode.showShipPicker=(launch,options)=>{picked=options.theme===theme;launch('reckoning');};
+   start();const run=state.arcade;
+   ok=ok&&picked&&run.theme===theme&&run.wave===1&&!run.boltBoss;
+   for(let i=1;i<5;i++){state.enemies=[];arcadeMode.update();state.time=run.nextWaveAt;arcadeMode.update();}
+   const boss=run.boltBoss,p=state.player;
+   ok=ok&&run.wave===5&&boss.type==='cube'&&!!boss.imperialDeathStar===(theme==='starfighter');
+   state.horde=null;state.enemies=[boss];state.shots=[];state.beams=[];
+   Object.assign(boss,{x:500,base:500,y:180,arrival:state.time,fire:999,secondaryFire:999,speed:0});
+   Object.assign(p,{x:500,vx:0});
+   const begin=state.time, y=boss.y+(boss.imperialDeathStar?boss.r*.66:49);
+   arcadeMode.tickBossBolt(0);const cue=run.bossBolt;
+   ok=ok&&Math.abs(cue.angle-Math.PI/2)<=.0261&&state.shots.length===0&&!cue.frozen;
+   const err=cue.error;
+   p.x=535;p.vx=250;state.time=begin+.5;arcadeMode.tickBossBolt(60);
+   ok=ok&&cue.error===err&&Math.abs(cue.angle-(Math.atan2(PY+60*.42-y,535+250*.42-500)+err))<1e-8;
+   state.time=begin+.82;arcadeMode.tickBossBolt(60);const angle=cue.angle;
+   ok=ok&&cue.frozen&&state.shots.length===0;
+   p.x=430;p.vx=-250;state.time=begin+1;arcadeMode.tickBossBolt(-60);
+   ok=ok&&cue.angle===angle&&state.shots.length===0;
+   state.time=begin+1.12;arcadeMode.tickBossBolt(-60);const shot=state.shots[0];
+   ok=ok&&!run.bossBolt&&state.shots.length===1&&shot.kind==='arcadeBossBolt'&&shot.life===7
+      &&shot.side==='enemy'&&Math.abs(Math.atan2(shot.vy,shot.vx)-angle)<1e-8
+      &&Math.abs(Math.hypot(shot.vx,shot.vy)-(theme==='starfighter'?165:150)*difficultyRules().projectile)<1e-8;
+   const vx=shot.vx,vy=shot.vy,shield=p.shield;
+   for(let j=0;j<220;j++)update(1/30,false);
+   ok=ok&&p.shield===shield&&p.hull===p.maxHull&&!state.shots.includes(shot)&&shot.vx===vx&&shot.vy===vy;
+  }
+  ok
+ }finally{dogfightMode.showShipPicker=picker;mode.value=initialMode;}
+`);
+check('Arcade aimed bolt hits only after travel, respects enemy capacity, and never leaks into Campaign', `
+ let ok=true;
+ for(const theme of ['arcade','starfighter']){
+  arcadeMode.start('reckoning',theme);const run=state.arcade;
+  for(let w=1;w<5;w++){state.enemies=[];arcadeMode.update();state.time=run.nextWaveAt;arcadeMode.update();}
+  const boss=run.boltBoss,p=state.player;
+  state.horde=null;state.enemies=[boss];state.shots=[];state.beams=[];
+  Object.assign(boss,{x:500,base:500,y:180,arrival:state.time,fire:99,secondaryFire:99,speed:0});
+  Object.assign(p,{x:500,vx:0});
+  const shield=p.shield;
+  arcadeMode.tickBossBolt(0);state.time+=.83;arcadeMode.tickBossBolt(0);
+  state.time=run.bossBolt.until;arcadeMode.tickBossBolt(0);
+  const shot=state.shots[0];
+  ok=ok&&shot.kind==='arcadeBossBolt'&&p.shield===shield;
+  update(.15,false);ok=ok&&p.shield===shield&&state.shots.includes(shot);
+  for(let i=0;i<100&&state.shots.includes(shot);i++)update(.03,false);
+  ok=ok&&!state.shots.includes(shot)&&Math.abs(p.shield-(shield-(theme==='starfighter'?18:14)))<1e-8;
+  run.bossBoltReadyAt=state.time;arcadeMode.tickBossBolt(0);
+  const cap=Math.floor(difficultyRules().projectileCap*(theme==='starfighter'?1.3:1));
+  state.shots=Array.from({length:cap},()=>({side:'enemy',life:1}));
+  state.time=run.bossBolt.until;arcadeMode.tickBossBolt(0);
+  ok=ok&&state.shots.length===cap&&!run.bossBolt&&run.bossBoltReadyAt===state.time+2;
+ }
+ state=fresh('medium');state.mode='playing';spawn('cube',500,12);
+ const e=state.enemies[0];Object.assign(e,{y:150,fire:99,arrival:0});update(.05,false);
+ ok&&!state.arcade&&state.shots.every(s=>s.kind!=='arcadeBossBolt')
+`);
+
 check('Every advertised Star Wars Arcade weapon activates through its actual keyboard control', `
  let ok=true;
  for(const id of starfighterMode.ids){

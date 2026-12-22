@@ -172,6 +172,19 @@ const arcadeMode = (() => {
   effect(port,color,.09);
  }
  function later(delay,fn){state.arcade.queue.push({at:state.time+delay,fn});}
+ function tickReckoningArray(run){
+  const salvo=run.reckoningArray;if(!salvo)return;
+  const now=state.time;
+  if(state.player.hull<=0||run.nextWaveAt!==null){run.reckoningArray=null;return;}
+  if(now+1e-9<salvo.nextAt)return;
+  let next;
+  while(salvo.targets.length){
+   const slot=salvo.targets.shift(),e=slot.enemy;
+   if(state.enemies.includes(e)&&e.hull>0&&e.arrival<=now&&e.y>=0&&e.y<PY-30){next=slot;break;}
+  }
+  if(next){ray(next.bank,amber,5,47,0,next.enemy,false,ARRAY_BEAM_DURATION);tone('phaserArray');}
+  if(salvo.targets.length)salvo.nextAt=now+ARRAY_SHOT_GAP;else run.reckoningArray=null;
+ }
  function shoot(key){
   const run=state.arcade,ship=run.ship,gun=selectedFleet()[ship].guns[key],now=state.time;
   if(!gun||now<(run.ready[key]||0)||state.mode!=='playing')return;
@@ -205,7 +218,10 @@ const arcadeMode = (() => {
   else if(key==='R'){
    if(!active.length)return;
    if(science){run.held=active[0];run.holdUntil=now+3;run.hum=now;}
-   else{active.slice(0,3).forEach((e,i)=>ray([0,-.7,.7][i],amber,5,47,0,e));tone('phaserArray');}
+   else if(ship==='reckoning'){
+    run.reckoningArray={targets:active.slice(0,3).map((enemy,i)=>({enemy,bank:[0,-.7,.7][i]})),nextAt:now};
+    tickReckoningArray(run);
+   }
   }else if(key==='Q'){
    if(science){launch(0,0,145,'tricobalt','#f4fbff',395,13);tone('tricobalt');}
    else if(heavy){launch(0,0,160,'transphasic',gold,510,10);tone('transphasic');}
@@ -309,6 +325,7 @@ const arcadeMode = (() => {
   const run=state.arcade,now=state.time;
   updateHeavyBeam(run);
   run.fx=run.fx.filter(f=>now-f.start<f.duration);
+  if(run.reckoningArray)tickReckoningArray(run);
   if(run.overload)fireXWingOverload(run);
   if(run.held&&(run.held.hull<=0||now>=run.holdUntil))run.held=null;
   if(run.held&&now>=run.hum){tone('tractor');run.hum=now+.41;}
@@ -491,6 +508,59 @@ const arcadeMode = (() => {
  }
 
  // Small opening groups, then progressively larger fighter-heavy fleets.
+ // A separate, visible heavy bolt for the scheduled Arcade boss only.
+ // Aim updates during the tell, then locks and launches a straight projectile.
+ const BOSS_BOLT_WINDUP=1.12,BOSS_BOLT_LOCK=.32,BOSS_BOLT_RELOAD=8,BOSS_BOLT_ERROR=.026;
+ function bossBoltMuzzle(boss){return [boss.x,boss.y+(boss.imperialDeathStar?boss.r*.66:49)];}
+ function bossBoltError(run,serial){
+  // Local deterministic spread: never consume the simulation's random stream.
+  let word=(Math.imul(run.wave,0x9e3779b1)^Math.imul(serial,0x85ebca6b)^(run.theme==='starfighter'?0x27d4eb2d:0x165667b1))|0;
+  word^=word<<13;word^=word>>>17;word^=word<<5;
+  return ((word>>>0)/0x100000000*2-1)*BOSS_BOLT_ERROR;
+ }
+ function tickBossBolt(playerVy){
+  const run=state.arcade,boss=run.boltBoss,now=state.time;
+  if(!boss||boss.hull<=0||boss.arrival>now||boss.y<0||run.nextWaveAt!==null){run.bossBolt=null;return;}
+  const [x,y]=bossBoltMuzzle(boss),p=state.player;
+  if(!run.bossBolt){
+   if(now<(run.bossBoltReadyAt??0)||PY-y<95)return;
+   run.bossBoltSerial=(run.bossBoltSerial??0)+1;
+   run.bossBolt={until:now+BOSS_BOLT_WINDUP,error:bossBoltError(run,run.bossBoltSerial),angle:null,frozen:false};
+   tone('enemyCharge');
+  }
+  const cue=run.bossBolt,speed=(boss.imperialDeathStar?165:150)*difficultyRules().projectile;
+  if(!cue.frozen){
+   const lead=Math.min(.42,.4*Math.hypot(p.x-x,PY-y)/speed);
+   const targetX=Math.max(35,Math.min(W-35,p.x+(p.vx||0)*lead));
+   const targetY=Math.max(y+45,PY+playerVy*lead);
+   cue.angle=Math.atan2(targetY-y,targetX-x)+cue.error;
+   cue.frozen=now+1e-8>=cue.until-BOSS_BOLT_LOCK;
+  }
+  if(now+1e-8<cue.until)return;
+  run.bossBolt=null;
+  // Don't displace existing batteries or bypass the established enemy shot cap.
+  if(!enemyShotRoom()){run.bossBoltReadyAt=now+2;return;}
+  run.bossBoltReadyAt=now+BOSS_BOLT_RELOAD;
+  state.shots.push({x,y,vx:Math.cos(cue.angle)*speed,vy:Math.sin(cue.angle)*speed,r:5,
+   damage:boss.imperialDeathStar?18:14,side:'enemy',kind:'arcadeBossBolt',imperial:!!boss.imperialDeathStar,life:7});
+  tone('enemyBolt');
+ }
+ function paintBossBoltTell(c){
+  const run=state.arcade,cue=run?.bossBolt,boss=run?.boltBoss;
+  if(!cue||!boss||boss.hull<=0)return;
+  const [x,y]=bossBoltMuzzle(boss),color=boss.imperialDeathStar?'#ff895e':'#7cffaa';
+  c.save();c.strokeStyle=c.fillStyle=color;c.lineWidth=cue.frozen?2:1.2;
+  c.globalAlpha=cue.frozen?.72:.38;c.setLineDash(cue.frozen?[]:[5,9]);
+  c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(cue.angle)*1350,y+Math.sin(cue.angle)*1350);c.stroke();
+  c.setLineDash([]);c.globalAlpha=.90;c.beginPath();c.arc(x,y,cue.frozen?7:5,0,Math.PI*2);c.fill();c.restore();
+ }
+ function paintBossBolt(c,shot){
+  const angle=Math.atan2(shot.vy,shot.vx);
+  c.save();c.translate(shot.x,shot.y);c.rotate(angle);
+  c.fillStyle=shot.imperial?'#ff7845':'#54ff91';c.fillRect(-23,-4,28,8);
+  c.fillStyle='#fff6dc';c.fillRect(-16,-1.5,20,3);
+  c.restore();
+ }
  function waveRoster(run){
   const theme=run.theme==='starfighter'?'starfighter':'arcade',wave=run.wave;
   const [start,growth,cap,combatBase,combatGrowth,combatCap]=FLEET_SCALE[state.difficulty][theme];
@@ -501,6 +571,7 @@ const arcadeMode = (() => {
  function launchWave(run){
   run.wave++;
   run.nextWaveAt=null;
+  run.boltBoss=null;run.bossBolt=null;run.bossBoltReadyAt=0;run.bossBoltSerial=0;
   state.next=Math.min(run.wave,encounters.length);
   state.respawnsSuppressed=false;
   state.sectorStarted=state.time;state.reinforcements=0;
@@ -529,7 +600,10 @@ const arcadeMode = (() => {
    enemy.arrival=state.time+Math.floor(slot/opening)*(imperial?2.0:2.2)+lane*.16;
    soften(enemy,borgShieldScale);
    if(imperial)outfitImperial(enemy,run);
-   if(enemy.type==='cube'&&run.wave===BORG_WAVE_INTERVAL)enemy.hull=enemy.hp*=FIRST_CUBE_HULL_BOOST;
+   if(enemy.type==='cube'){
+    run.boltBoss=enemy;
+    if(run.wave===BORG_WAVE_INTERVAL)enemy.hull=enemy.hp*=FIRST_CUBE_HULL_BOOST;
+   }
   }
   // Boss waves still have escorts; small ships make up most of every growing fleet.
   launchSwarm(run,total-count);
@@ -701,6 +775,7 @@ const arcadeMode = (() => {
    awardRank(run);
    saveBest(run);
    run.nextWaveAt=state.time+breakTime;
+   run.reckoningArray=null;
    if(state.horde?.arcade)state.horde.at=Math.max(state.horde.at,run.nextWaveAt+AMBUSH_WARNING_TIME);
    state.shots=state.shots.filter(shot=>shot.side!=='enemy');
    state.beams=[];
@@ -743,5 +818,5 @@ const arcadeMode = (() => {
  }
 
  function resolveHeavyBeam(){updateHeavyBeam(state.arcade);}
- return {fleet,shipScale,shoot,tickWeapons,resolveHeavyBeam,paint,menu,start,update,defeat,updateHud,refreshPrompts,setKeyHints,formations,bestScore,bestLabel,ranks,rankAt,nextRank,arcadeAmbushPlan,distressCountdown};
+ return {fleet,shipScale,shoot,tickWeapons,resolveHeavyBeam,tickBossBolt,paintBossBoltTell,paintBossBolt,paint,menu,start,update,defeat,updateHud,refreshPrompts,setKeyHints,formations,bestScore,bestLabel,ranks,rankAt,nextRank,arcadeAmbushPlan,distressCountdown};
 })();

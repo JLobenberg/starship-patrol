@@ -3094,6 +3094,7 @@ function update(dt,syncHud=true){
   }
  }
  state.attackCursor=(cursor+1)%Math.max(1,enemyCount);
+ if(state.arcade?.boltBoss)arcadeMode.tickBossBolt(dt>0?(PY-previousY)/dt:0);
  updateWayfarer(dt);
  if(state.mode==='rescue')return;
  for(const s of state.shots){if(s.life<=0)continue;if(s.side==='enemy')steerEnemyShot(s,dt);const oldY=s.y;s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
@@ -3583,7 +3584,8 @@ function draw(){
   }
  }
  if(typeof paintBeam==='function')for(const beam of state.beams)if(beam.superlaser)paintBeam(ctx,beam,PY);
- for(const s of state.shots){if(state.arcade?.theme==='starfighter'&&s.side==='enemy'){starfighterMode.paintShot(ctx,s);continue;}if(typeof paintWeapon==='function'){paintWeapon(ctx,s,state.time);continue;}ctx.save();ctx.shadowBlur=12;ctx.shadowColor=ctx.fillStyle=s.side==='enemy'?'#b5f07c':s.kind==='torpedo'?'#ffb066':s.kind==='disruptor'?'#a6ffc7':'#86dfff';if(s.kind==='phaser')ctx.fillRect(s.x-1.5,s.y-13,3,24);else{ellipse(s.x,s.y,s.r,s.r,ctx.fillStyle);if(s.kind==='torpedo'){ctx.fillStyle='#fff1cc';ctx.fillRect(s.x-2,s.y-9,4,18);ctx.fillRect(s.x-9,s.y-2,18,4);}}ctx.restore();}
+ if(state.arcade?.bossBolt)arcadeMode.paintBossBoltTell(ctx);
+ for(const s of state.shots){if(s.kind==='arcadeBossBolt'){arcadeMode.paintBossBolt(ctx,s);continue;}if(state.arcade?.theme==='starfighter'&&s.side==='enemy'){starfighterMode.paintShot(ctx,s);continue;}if(typeof paintWeapon==='function'){paintWeapon(ctx,s,state.time);continue;}ctx.save();ctx.shadowBlur=12;ctx.shadowColor=ctx.fillStyle=s.side==='enemy'?'#b5f07c':s.kind==='torpedo'?'#ffb066':s.kind==='disruptor'?'#a6ffc7':'#86dfff';if(s.kind==='phaser')ctx.fillRect(s.x-1.5,s.y-13,3,24);else{ellipse(s.x,s.y,s.r,s.r,ctx.fillStyle);if(s.kind==='torpedo'){ctx.fillStyle='#fff1cc';ctx.fillRect(s.x-2,s.y-9,4,18);ctx.fillRect(s.x-9,s.y-2,18,4);}}ctx.restore();}
  if(state.player.hull>0){
   if(state.rebuild&&typeof paintOpeningDamage==='function')paintOpeningDamage(ctx,state.player.x,PY,state.time,state.rebuild.stage);
   ship(state.player.x,PY,'player',state.player.shield/state.player.maxShield,state.player.flash,state.player.impacts);
