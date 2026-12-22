@@ -7,11 +7,23 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$files = @(
-    'index.html', 'game.js', 'arcade.js', 'dogfight.js', 'graphics.js', 'sound.js', 'assets/phaser-array.js',
-    'assets/ship-atlas.png', 'assets/player-flagship.png', 'assets/flagship-cruiser.png', 'assets/flagship-damage.png', 'assets/borg-atlas.png', 'assets/blockade.png', 'assets/skirmisher.png', 'assets/patrol-turret.png', 'assets/patrol-squadrons.png', 'assets/elite-fleet.png', 'assets/veteran-fleet.png', 'assets/repair-station.png', 'assets/wreck-salvage.png', 'assets/captain-bajork.jpg', 'assets/captain-davis.jpg', 'assets/blockade-warden.jpg', 'assets/wayfarer.png', 'assets/executioner.png', 'assets/deep-space.png', 'assets/captain-quill.jpg', 'assets/commander-vex.jpg', 'assets/marshal-tull.jpg', 'assets/asteroid-1.png', 'assets/asteroid-2.png', 'assets/asteroid-3.png', 'assets/admiral-venn.jpg', 'assets/warden-sable.jpg', 'assets/warden-sable-borg.jpg', 'assets/quill-hollow.jpg', 'assets/commander-rook.jpg', 'assets/echo.svg', 'START_HERE.txt', 'README.md'
-)
-$files += Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'assets/dialogue') -Filter '*.wav' -File | ForEach-Object { 'assets/dialogue/' + $_.Name }
+# Use the same local scripts as the browser, stripping cache version queries.
+$files = @('index.html', 'START_HERE.txt', 'README.md')
+$html = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'index.html') -Raw
+$scripts = [regex]::Matches($html, '(?i)<script\b[^>]*\bsrc=["'']([\w./-]+\.js)(?:\?[^"'']*)?["'']')
+if (!$scripts.Count) { throw 'No game scripts found in index.html.' }
+foreach ($script in $scripts) {
+    $path = $script.Groups[1].Value
+    if ($path.StartsWith('/') -or $path.Contains('..')) { throw "Invalid script path: $path" }
+    $files += $path
+}
+# Ship portraits and enemy sprites also use dynamically assembled paths.
+$files += Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'assets') -File |
+    Where-Object { $_.Extension -in '.jpg', '.webp', '.png', '.svg' } |
+    ForEach-Object { 'assets/' + $_.Name }
+$files += Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'assets/dialogue') -File |
+    Where-Object { $_.Extension -in '.wav', '.mp3' } |
+    ForEach-Object { 'assets/dialogue/' + $_.Name }
 if ($IncludePersonalMusic) {
     $files += @('assets/halcyon-veil-a.mp3', 'assets/halcyon-veil-b.mp3', 'assets/halcyon-battle.mp3', 'assets/silent-flank.mp3', 'MUSIC_NOTICE.md')
 }
@@ -21,7 +33,7 @@ foreach ($relative in $files) {
     }
 }
 
-New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
+$OutputDirectory = (New-Item -ItemType Directory -Force -Path $OutputDirectory).FullName
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $destination = Join-Path $OutputDirectory "StarshipPatrol-Portable-$stamp.zip"
 $stream = [System.IO.File]::Open($destination, [System.IO.FileMode]::CreateNew)

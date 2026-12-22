@@ -12,15 +12,19 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(`${__dirname}/game.js`, 'utf8'), sandbox);
 const result = vm.runInContext(`{
+ const p=fresh().player;
+ const primary=DISRUPTOR_BURST_SIZE*p.phaserDamage*DISRUPTOR_DAMAGE_SCALE/DISRUPTOR_CYCLE;
+ const photons=p.torpedoDamage/p.torpedoReload;
  const rows=[];
  for(const difficulty of ['easy','medium','hard','q'])for(const sector of [1,12,24]){
   state=fresh(difficulty);state.next=sector;spawn('raider',300,sector);spawn('cruiser',550,sector);
   const [raider,cruiser]=state.enemies;
-  rows.push({difficulty,sector,raiderTotalHP:+(raider.hp+raider.maxShield).toFixed(1),raiderVolleyDamage:+(2*raider.damage).toFixed(1),raiderDPS:+(2*raider.damage/raider.interval).toFixed(2),cruiserTotalHP:+(cruiser.hp+cruiser.maxShield+cruiser.maxSecondaryShield).toFixed(1),cruiserIdealSeconds:+((cruiser.hp+cruiser.maxShield+cruiser.maxSecondaryShield)/(5*5*DISRUPTOR_DAMAGE_SCALE/DISRUPTOR_CYCLE+65/3)).toFixed(2)});
+  rows.push({difficulty,sector,raiderTotalHP:+(raider.hp+raider.maxShield).toFixed(1),raiderVolleyDamage:+(2*raider.damage).toFixed(1),raiderDPS:+(2*raider.damage/raider.interval).toFixed(2),cruiserTotalHP:+(cruiser.hp+cruiser.maxShield+cruiser.maxSecondaryShield).toFixed(1),cruiserIdealSeconds:+((cruiser.hp+cruiser.maxShield+cruiser.maxSecondaryShield)/(primary+photons)).toFixed(2)});
  }
- rows;
+ ({rows,primary,photons,shield:p.maxShield,hull:p.maxHull,delay:SHIELD_DELAY,recovery:p.maxShield/p.recharge});
 }`, sandbox);
-console.table(result);
-console.log('Player: 100 shields + 100 hull; disruptor bursts 48.91 nominal DPS. Torpedoes 21.67 nominal sustained DPS, 70.58 combined.');
-console.log('No-hit shield recovery: 7s delay + 50s empty-to-full. From 24 to 25 shields: 7.5s after last hit.');
+console.table(result.rows);
+const {primary,photons,shield,hull,delay,recovery}=result;
+console.log(`Base ship after restoration: ${shield} shields + ${hull} hull. Nominal DPS: disruptor ${primary.toFixed(2)}, photons ${photons.toFixed(2)}, combined ${(primary+photons).toFixed(2)}.`);
+console.log(`No-hit shield recovery: ${delay}s delay + ${recovery}s empty-to-full.`);
 console.log('Ideal cruiser time assumes perfect hits, steady-state cooldowns, no travel time, no upgrades. Actual combat takes longer and varies with aim.');

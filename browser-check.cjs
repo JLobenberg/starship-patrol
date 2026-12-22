@@ -13,7 +13,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(pathToFileURL(process.argv[2] || path.join(__dirname, 'index.html')).href);
+    await page.goto(pathToFileURL(process.argv.slice(2).find(arg=>arg!=='--smoke') || path.join(__dirname, 'index.html')).href);
     await page.waitForFunction('shipAtlas.complete && shipAtlas.naturalWidth>0');
     await page.waitForFunction('flagshipArt.complete && flagshipArt.naturalWidth>0');
     await page.waitForFunction('borgAtlas.complete && borgAtlas.naturalWidth>0');
@@ -23,18 +23,25 @@ try {
     assert.equal(await page.locator('#barrageChargeText').textContent(),'READY');
     await page.bringToFront();
     await page.evaluate(`window.reachFinalDefenders=()=>{
-      while(nextPatrol()){
+      for(let i=0;nextPatrol() && i<20;i++){
         state.enemies.forEach(e=>e.hull=0);update(0);
+        for(let i=0;state.counterattack&&i<30;i++){
+          if(state.mode==='story')dismissStory();
+          state.time+=state.counterattack.phase==='retreat'?8:3;
+          state.enemies.forEach(e=>e.hull=0);update(0);
+        }
+        if(state.counterattack)throw Error('Counterattack stalled');
         const wave=nextPatrol();if(!wave)break;
         state.distance=wave.at;state.time=Math.max(state.time,state.quietUntil);update(0);
       }
+      if(nextPatrol())throw Error('Patrol stalled');
     };`);
-    await page.locator('#difficulty').selectOption('hard');
-    await page.locator('#start').click();
+    await page.locator('#slotDifficulty1').selectOption('hard');
+    await page.locator('#slotPlay1').click();
     assert.equal(await page.locator('#difficulty option[value="q"]').count(),1);
     assert.equal(await page.evaluate('state.difficulty'), 'hard');
     await page.waitForFunction("state.mode==='story'");
-    assert.match(await page.locator('#title').textContent(),/silent corridor/i);
+    assert.match(await page.locator('#title').textContent(),/out of the nebula/i);
     await page.locator('#start').click();
     assert(await page.locator('#difficulty').isDisabled());
     await page.waitForFunction("state.mode==='playing' && state.time>0", null, { timeout: 5000 });
@@ -46,12 +53,30 @@ try {
     await page.waitForFunction(`PY > ${forwardY}+10`,null,{timeout:5000});
     await page.keyboard.up('s');
     assert(await page.evaluate('state.distance > 0'), 'Forward input advances');
-    await page.waitForFunction('recordedMusic && !recordedMusic.player.paused && recordedMusic.player.currentTime>0', null, { timeout: 10000 });
-    await page.evaluate("recordedMusic.player.dispatchEvent(new Event('ended'))");
-    assert.equal(await page.evaluate('recordedMusic.index'),1);
-    await page.waitForFunction('!recordedMusic.player.paused && recordedMusic.player.currentTime>0',null,{timeout:10000});
-    await page.evaluate("recordedMusic.player.dispatchEvent(new Event('ended'))");
-    assert.equal(await page.evaluate('recordedMusic.index'),0);
+    if (process.argv.includes('--smoke')) {
+      assert(await page.evaluate(() => !!(mobileControls && controllerSupport && starfighterMode)));
+      for (const mode of ['arcade', 'starfighter', 'dogfight']) {
+        await page.evaluate(mode => {
+          quitToMenu();
+          if (mode === 'dogfight') dogfightMode.begin('reckoning');
+          else arcadeMode.start('reckoning', mode);
+        }, mode);
+        await page.waitForFunction("state.mode==='playing' && state.time>0.2", null, { timeout: 5000 });
+        assert.equal(await page.evaluate(() => state.arcade?.theme ?? (state.dogfight && 'dogfight')), mode);
+        await page.keyboard.press('p');
+        assert.equal(await page.evaluate('state.mode'), 'paused');
+      }
+      assert.deepEqual(errors, []);
+      console.log('PASS Edge: campaign movement, both Arcade variants, Battle Arena, pause and runtime scripts.');
+      return;
+    }
+    const trackCount = await page.evaluate('GENERATED_TRACKS.length');
+    assert.equal(await page.evaluate('recordedMusic.index'), 0);
+    for (let i = 1; i <= trackCount; i++) {
+      await page.waitForFunction('!recordedMusic.player.paused && recordedMusic.player.currentTime>0', null, {timeout:10000});
+      await page.evaluate("recordedMusic.player.dispatchEvent(new Event('ended'))");
+      assert.equal(await page.evaluate('recordedMusic.index'), i % trackCount);
+    }
     await page.locator('#musicVolume').evaluate(el=>{el.value='60';el.dispatchEvent(new Event('input',{bubbles:true}));});
     assert.equal(await page.evaluate('musicVolume'),0.6);
     assert.equal(await page.locator('#musicLevel').textContent(),'60%');
@@ -91,12 +116,12 @@ try {
     await page.evaluate(`state.pickups.push({x:state.player.x,y:PY,amount:25});update(0);`);
     assert.equal(await page.evaluate('lowShields()'), false);
     assert.equal(await page.locator('#shield').getAttribute('class'), '');
-    await page.evaluate(`state=fresh('hard');state.mode='playing';state.distance=500;update(0);state.horde=null;state.time=difficultyRules().reinforceAfter-5;update(0);`);
+    await page.evaluate(`state=fresh('hard');state.mode='playing';state.next=1;state.distance=encounters[1].at;update(0);state.horde=null;state.time=difficultyRules().reinforceAfter-5;update(0);`);
     assert.equal(await page.evaluate('state.gate'),null,'No blockade at sector entry');
     assert.match(await page.locator('#threat').textContent(), /Enemies are calling for reinforcements.*distress call goes out \(5s\)/);
     await page.evaluate(`state.time=difficultyRules().reinforceAfter;update(0);`);
     assert.equal(await page.evaluate('state.reinforcements'), 1);
-    await page.evaluate(`state=fresh('hard');state.mode='playing';state.next=3;state.distance=encounters[3].at;update(0);reachFinalDefenders();state.enemies.forEach(e=>e.hull=0);update(0);`);
+    await page.evaluate(`state=fresh('hard');state.mode='playing';state.next=7;state.distance=encounters[7].at;update(0);reachFinalDefenders();state.enemies.forEach(e=>e.hull=0);update(0);`);
     assert.equal(await page.evaluate('state.mode'),'playing','A refit must wait for the barrier breach');
     await page.evaluate(`hitGate(99999,400,gateY());update(0);`);
     assert.equal(await page.evaluate('state.mode'), 'upgrade');
@@ -111,7 +136,7 @@ try {
     await page.locator('#choice2').click();
     assert.equal(await page.evaluate('state.mode'), 'playing');
     assert.equal(await page.evaluate('state.upgrades[0]'), firstOffer);
-    await page.evaluate(`state.next=7;state.distance=encounters[7].at;state.time=state.quietUntil;update(0);reachFinalDefenders();state.enemies.forEach(e=>e.hull=0);update(0);hitGate(99999,400,gateY());update(0);`);
+    await page.evaluate(`state.next=11;state.distance=encounters[11].at;state.time=state.quietUntil;update(0);reachFinalDefenders();state.enemies.forEach(e=>e.hull=0);update(0);hitGate(99999,400,gateY());update(0);`);
     await page.keyboard.press('1');
     assert.equal(await page.evaluate('state.upgrades.length'), 2);
     assert.equal(await page.evaluate('state.mode'), 'playing');
@@ -147,7 +172,7 @@ try {
     assert.equal(await page.evaluate('state.upgrades.length'), 1);
     assert.equal(errors.length, 0, `Browser errors: ${errors.join('; ')}`);
     await page.evaluate(`paintGate(ctx,{sector:4,hp:60,maxHp:100,flash:0},400,1,true);paintAmbushWarning(ctx,4,10,1);`);
-    await page.evaluate(`state=fresh();state.mode='playing';hud();canvas.focus();`);
+    await page.evaluate(`state=fresh();state.mode='playing';state.unlocks=['barrage'];hud();canvas.focus();`);
     await page.keyboard.press('v');
     await page.waitForFunction("state.barrage?.fired>0 && !state.player.barrageCooldown");
     await page.waitForFunction("!state.barrage && state.player.barrageCooldown>9");
@@ -160,7 +185,7 @@ try {
     await page.keyboard.up('w');
     assert.equal(await page.evaluate('state.next'),1,'Cruising reaches another patrol, not another sector');
     assert.equal(await page.evaluate('state.gate'),null,'Barrier remains absent after keyboard-driven travel');
-    assert.equal(await page.evaluate("state.enemies.filter(e=>e.type==='fighter').length"),10);
+    assert.equal(await page.evaluate('state.enemies.length'),await page.evaluate('patrolDeployment(encounters[0].waves[1]).length'));
     await page.evaluate('reachFinalDefenders();');
     const invulnerable=await page.evaluate(`const beforeHP=state.gate.hp;hitGate(99999,400,gateY());state.gate.hp===beforeHP`);
     assert(invulnerable);
@@ -187,7 +212,7 @@ try {
     assert.equal(await page.evaluate("state.shots.filter(s=>s.kind==='siegePlasma').length"),3);
     assert.equal(await page.evaluate('state.gate.heavyCharge'),null);
     assert.equal(errors.length,0,'Blockade charge and heavy plasma render without errors');
-    await page.evaluate(`state=fresh('medium');state.mode='playing';state.distance=encounters[4].at;state.next=4;update(0);state.player.hull=0;update(0);`);
+    await page.evaluate(`state=fresh('medium');state.mode='playing';state.distance=encounters[4].at;state.next=4;update(0);state.player.hull=0;update(0);requestGameFrame();`);
     assert.equal(await page.evaluate('state.mode'),'dying');
     await page.waitForFunction("state.mode==='lost'",null,{timeout:5000});
     assert.match(await page.locator('#title').textContent(),/Mission failed/);
