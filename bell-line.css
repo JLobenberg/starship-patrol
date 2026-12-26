@@ -1,0 +1,8 @@
+/* Tactical chart remains legible on a narrow screen; old modes retain their theme. */
+#overlay.bell-story{background:linear-gradient(135deg,#091821f5,#12192af5);border-color:#829d9f}
+#overlay.bell-story #storyPortrait{display:block;float:none;width:min(500px,92%);height:clamp(82px,21vh,205px);margin:9px auto;object-fit:cover;border-radius:6px;border:1px solid #637d82;background:#0a1520}
+#overlay.bell-story #message{white-space:pre-line;max-width:58ch;margin-inline:auto;text-align:left;line-height:1.42}
+#gameShell[data-menu-theme="bell"][data-screen="menu"] #title{color:#fee1ae}
+#gameShell[data-mode="bell"] #missionGoal{color:#fce0ae}
+#gameShell[data-mode="bell"] #missionProgress{color:#9de8d8}
+@media(max-height:480px){#overlay.bell-story #storyPortrait{height:68px;width:210px}#overlay.bell-story #message{font-size:12px}}

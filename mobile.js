@@ -88,6 +88,11 @@ const mobileControls=(()=>{
    const meter=document.getElementById('mobile'+id);meter.max=max;meter.value=val;
    setText(document.getElementById('mobile'+id+'Text'),Math.ceil(val)+'/'+max);
   }
+  if(state.bell){
+   setText(document.getElementById('mobileMission'),'Bell Line · '+(state.bell.index+1)+' / 6');
+   setText(document.getElementById('mobileEvent'),state.notice&&state.time<state.notice.until?state.notice.text:missionUI.missionProgress.textContent);
+   return;
+  }
   const run=state.arcade||state.dogfight;
   setText(document.getElementById('mobileMission'),run?'Wave '+Math.max(1,run.wave)+' · '+(run.score||0).toLocaleString()+' pts'+(run.theme==='arcade'?' · '+arcadeMode.rankAt(run.score).name:''):'Sector '+Math.max(1,state.next)+' / '+encounters.length);
   let status=state.notice&&state.time<state.notice.until?state.notice.text:

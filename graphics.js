@@ -569,6 +569,7 @@ const hostileFamilies={
  plasma:['torpedo','#d273ff'],siegePlasma:['cluster','#ff4879'],borgPlasma:['ring','#4aff94']
 };
 function hostileStyle(shot){
+ if(shot.bellTint)return [shot.bellCargo?'rail':'dart',shot.bellTint];
  if(shot.owner)return shot.owner.type==='cube'?['beam','#45ff92']:['beam','#bb6bff'];
  if(shot.kind==='railBolt'&&shot.source==='mortar')return hostileFamilies.railBolt;
  return hostileStyles[shot.launcher??shot.source]??hostileFamilies[shot.kind]??hostileFamilies.disruptor;
@@ -988,7 +989,7 @@ function paintRegionSky(c,background,region,distance,width=800){
  const radius=region%3===0?122:88,margin=radius+40,span=760+margin*2;
  paintPlanet(c,region,region%2?width-80:110,(140+margin+distance*0.018)%span-margin,radius);
 }
-function paintSpace(c,distance,sector){
+function paintSpace(c,distance,sector,showLabel=true){
  if(retroGraphics()){
   const w=viewportWidth(c),h=viewportHeight(c);c.save();c.fillStyle='#080c1b';c.fillRect(0,0,w,h);
   for(let i=0;i<Math.ceil(w*h/12000);i++){const x=(i*137.73+23)%w,y=((i*247.13+distance*.13)%h+h)%h;c.fillStyle=i%5===0?'#bac9e3':'#465574';const size=i%5===0?2:1;c.fillRect(Math.floor(x),Math.floor(y),size,size);}
@@ -1023,7 +1024,7 @@ function paintSpace(c,distance,sector){
   shade.fillStyle=gradient;shade.fillRect(0,0,800,760);
  }
  c.save();if(background===veilSkyArt)c.globalAlpha=.55;c.drawImage(spaceVignette,0,0,width,760);c.restore();
- c.fillStyle='#a4b7bb';c.font='10px Georgia';c.fillText(`${String(region+1).padStart(2,'0')} / ${regionNames[region]}`,24,48);
+ c.fillStyle='#a4b7bb';c.font='10px Georgia';if(showLabel)c.fillText(`${String(region+1).padStart(2,'0')} / ${regionNames[region]}`,24,48);
  c.restore();
  return true;
 }
