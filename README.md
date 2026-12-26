@@ -210,3 +210,13 @@ Six short, linked operations take the existing ship through a recorder recovery,
 New assets are in `assets/bell-line/`: three illustrated keyframes, three tactical briefing plates, six sector fields, original ship/object sprites, and four prerecorded ElevenLabs voice clips. Captions stay on screen until the player advances. Briefing speech follows Sound, and advancing stops the clip. The sector effects are short, synthesized one-shots, not music. The existing soundtrack is unchanged.
 
 Tests: `node check.cjs` (existing engine suite), `node tools/bell-line-sim.cjs` (complete Medium route, simulated helm and weapons), and `python tools/bell-line-check.py` (actual mode selector, flight, pause, six operations, save isolation and retry in headless Chromium; requires Python Playwright and Chromium, optional `CHROMIUM=/path/to/browser`). `tools/bell-line-art.py` regenerates the vector assets.
+
+## Star Trek Arcade 2.0: Riftwatch
+
+Choose **Star Trek Arcade 2.0** in Game mode, then select a Federation hull. This endless score attack uses the classic ships, mounts, movement, and keyboard/controller/touch mappings. Scores are separate per ship and difficulty; no campaign save or classic arcade record is replaced.
+
+Six named waves form a circuit. The recon needles break formation, wisps sweep the flank, silk tenders telegraph a split fan, and shield prisms support wounded ships. The Romulan **Veil Talon** briefly cloaks after its discharge and adds extra bolts below half hull. The **Borg Interdictor** fires a horizontal cutting grid with one open column; its core takes bonus damage after each discharge. Subsequent circuits add enemies and shorten firing intervals, with bounded fleet size and projectile caps.
+
+Fly through cyan rescue pods for **350 points** and up to **18 shield**. Link kills within **3.2 seconds**; every three linked kills raises the score multiplier by 0.5, up to 2.5×. Wave completion repairs hull and shield. Boss waves give a larger repair. The HUD tracks rescued crews, streak and progress. All ship silhouettes, tactical effects and four short FX cues for this mode are original procedural art/audio; it uses the existing player art and existing music settings.
+
+Browser regression: `python3 tools/riftwatch-check.py` (Playwright and Chromium; set `CHROMIUM` to a browser executable if needed).

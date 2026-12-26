@@ -293,6 +293,11 @@ function createSoundstage(a){
   if(kind==='turretShell')playWeaponVoice('turret',0.18);
   if(kind==='enemyPhaser')playWeaponVoice('arc',phaserGain*0.135);
   if(kind==='enemyPlasma')playWeaponVoice('plasma',0.17);
+  // Original nonmusical bridge/weapon cues, routed through the ordinary FX bus.
+  if(kind==='riftTransport'){hiss(1700,.26,.048);sweep(410,1560,.25,.085);sweep(1470,1660,.13,.045,'sine',.16);}
+  if(kind==='riftWarn'){sweep(490,360,.15,.065,'triangle');sweep(490,360,.15,.055,'triangle',.22);}
+  if(kind==='riftGrid'){hiss(650,.31,.085);sweep(162,43,.37,.12,'sawtooth');}
+  if(kind==='riftCloak'){hiss(1200,.25,.075);sweep(735,110,.37,.08,'triangle');}
   if(kind==='enemyCharge')playWeaponVoice('charge',0.095);
   if(kind==='enemyBeam')playWeaponVoice('beam',phaserGain*0.13);
   if(kind==='borgBeam')playWeaponVoice('borg',phaserGain*0.165);
