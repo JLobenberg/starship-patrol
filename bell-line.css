@@ -6,3 +6,6 @@
 #gameShell[data-mode="bell"] #missionGoal{color:#fce0ae}
 #gameShell[data-mode="bell"] #missionProgress{color:#9de8d8}
 @media(max-height:480px){#overlay.bell-story #storyPortrait{height:68px;width:210px}#overlay.bell-story #message{font-size:12px}}
+#gameShell[data-menu-theme="bell-arcade"][data-screen="menu"] #title{color:#fee1ae}
+#gameShell[data-mode="arcade"][data-arcade-theme="bell-arcade"] #missionGoal{color:#fce0ae}
+#gameShell[data-mode="arcade"][data-arcade-theme="bell-arcade"] #missionProgress{color:#9de8d8}

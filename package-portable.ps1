@@ -8,7 +8,7 @@ Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 # Use the same local scripts as the browser, stripping cache version queries.
-$files = @('index.html', 'START_HERE.txt', 'README.md')
+$files = @('index.html', 'START_HERE.txt', 'README.md', 'bell-line.css')
 $html = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'index.html') -Raw
 $scripts = [regex]::Matches($html, '(?i)<script\b[^>]*\bsrc=["'']([\w./-]+\.js)(?:\?[^"'']*)?["'']')
 if (!$scripts.Count) { throw 'No game scripts found in index.html.' }
@@ -24,6 +24,8 @@ $files += Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'assets') -File |
 $files += Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'assets/dialogue') -File |
     Where-Object { $_.Extension -in '.wav', '.mp3' } |
     ForEach-Object { 'assets/dialogue/' + $_.Name }
+$files += Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'assets/bell-line') -File -Recurse |
+    ForEach-Object { $_.FullName.Substring($PSScriptRoot.Length + 1) }
 if ($IncludePersonalMusic) {
     $files += @('assets/halcyon-veil-a.mp3', 'assets/halcyon-veil-b.mp3', 'assets/halcyon-battle.mp3', 'assets/silent-flank.mp3', 'MUSIC_NOTICE.md')
 }

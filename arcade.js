@@ -582,6 +582,7 @@ const arcadeMode = (() => {
   state.crossfire=[];
   state.nextCrossfireAt=state.time+2.5;
   if(run.theme==='rift'){riftwatch.launch(run);return;}
+  if(run.theme==='bell-arcade'){bellArcade.launch(run);return;}
   const borg=run.wave%BORG_WAVE_INTERVAL===0;
   const borgShieldScale=borg?1+(run.wave/BORG_WAVE_INTERVAL-1)*BORG_SHIELD_GROWTH:1;
   const formation=formations[(run.wave-1)%formations.length];
@@ -704,7 +705,7 @@ const arcadeMode = (() => {
  // Distress calls are separate from the recurring 30-ship ambush timer.
  function distressCountdown(){
   const run=state.arcade,d=difficultyRules();
-  if(!run||run.rift||state.mode!=='playing'||state.player.hull<=0||run.nextWaveAt!==null||state.respawnsSuppressed||
+  if(!run||run.rift||run.bellRun||state.mode!=='playing'||state.player.hull<=0||run.nextWaveAt!==null||state.respawnsSuppressed||
     state.reinforcements>=d.reinforceLimit||!state.enemies.some(e=>e.hull>0))return null;
   return Math.max(0,d.reinforceAfter+state.reinforcements*d.reinforceEvery-(state.time-state.sectorStarted));
  }
@@ -733,7 +734,7 @@ const arcadeMode = (() => {
   enableAudio();
   clearFlightInput();
   state=fresh(ui.difficulty.value);
-  overlay(theme==='starfighter'?'Star Wars Arcade':theme==='rift'?'Riftwatch / Star Trek Arcade 2.0':'Arcade','Choose your ship.','Select a ship to launch. Each carries its own weapons and special systems.','');
+  overlay(theme==='starfighter'?'Star Wars Arcade':theme==='rift'?'Riftwatch / Star Trek Arcade 2.0':theme==='bell-arcade'?'The Bell Circuit / Arcade 2.0':'Arcade','Choose your ship.','Select a ship to launch. Each carries its own weapons and special systems.','');
   ui.start.hidden=true;
   dogfightMode.showShipPicker(id=>start(id,theme),{showLoadout:false,theme,describe:(id,button,role)=>describe(id,button,role,theme)});
   hud();
@@ -754,7 +755,7 @@ const arcadeMode = (() => {
   state.arcade={ship:shipId,theme,speedScale:ship.speed/dogfightMode.SHIPS.reckoning.speed,wave:0,cleared:0,score:0,countedKills:0,nextWaveAt:null,best:bestScore(state.difficulty,shipId,theme),ready:{},queue:[],rounds:[],fx:[]};
   setupPanel(state.arcade);
   launchWave(state.arcade);
-  state.horde=state.arcade.rift?null:arcadeAmbushPlan();
+  state.horde=state.arcade.rift||state.arcade.bellRun?null:arcadeAmbushPlan();
   ui.overlay.hidden=true;
   ui.choices.hidden=true;
   canvas.focus({preventScroll:true});
@@ -763,9 +764,10 @@ const arcadeMode = (() => {
   requestGameFrame();
  }
 
- function update(){
+ function update(dt=0){
   const run=state.arcade;
-  if(run.rift)riftwatch.tick(run);
+  if(run.bellRun)bellArcade.tick(run,dt);
+  else if(run.rift)riftwatch.tick(run);
   else run.score+=(state.kills-run.countedKills)*(100+20*(run.wave-1));
   run.countedKills=state.kills;
   awardRank(run);
@@ -776,6 +778,7 @@ const arcadeMode = (() => {
   if(run.nextWaveAt===null){
    run.cleared++;
    run.score+=500;
+   if(run.bellRun)bellArcade.clear(run);
    awardRank(run);
    saveBest(run);
    run.nextWaveAt=state.time+breakTime;
@@ -784,8 +787,8 @@ const arcadeMode = (() => {
    state.shots=state.shots.filter(shot=>shot.side!=='enemy');
    state.beams=[];
    const player=state.player;
-   player.hull=Math.min(player.maxHull,player.hull+(run.rift&&run.wave%3?12:25));
-   player.shield=Math.min(player.maxShield,player.shield+(run.rift&&run.wave%3?30:60));
+   player.hull=Math.min(player.maxHull,player.hull+((run.rift||run.bellRun)&&run.wave%3?12:25));
+   player.shield=Math.min(player.maxShield,player.shield+((run.rift||run.bellRun)&&run.wave%3?30:60));
    state.notice={text:'WAVE CLEARED / HULL AND SHIELDS PATCHED',until:run.nextWaveAt};
    return;
   }
@@ -795,7 +798,7 @@ const arcadeMode = (() => {
  function defeat(){
   const run=state.arcade;
   saveBest(run);
-  overlay(run.theme==='starfighter'?'Star Wars Arcade results':run.rift?'Riftwatch debrief':'Arcade results','Run complete',`Waves cleared ${run.cleared} · Score ${run.score.toLocaleString()} · ${bestLabel(run.best,run.theme)}`+(run.rift?' · '+run.rift.rescued+' rescued · Best chain '+run.rift.peak:'')+(run.theme!=='starfighter'?' · Rank achieved: '+rankAt(run.score).name:''),'Play again');
+  overlay(run.theme==='starfighter'?'Star Wars Arcade results':run.rift?'Riftwatch debrief':run.bellRun?'Bell Circuit debrief':'Arcade results','Run complete',`Waves cleared ${run.cleared} · Score ${run.score.toLocaleString()} · ${bestLabel(run.best,run.theme)}`+(run.rift?' · '+run.rift.rescued+' rescued · Best chain '+run.rift.peak:run.bellRun?' · '+run.bellRun.recovered+' signals recovered · Best chain '+run.bellRun.peak:'')+(run.theme!=='starfighter'?' · Rank achieved: '+rankAt(run.score).name:''),'Play again');
   hud();
  }
 
@@ -818,6 +821,7 @@ const arcadeMode = (() => {
   const h=state.horde;
   if(h?.arcade&&run.nextWaveAt===null)ui.threat.textContent+=h.nextGroup>0?` / AMBUSH: ${ambushShipsRemaining(h)} inbound`:h.waitingForRoom?' / Ambush queued':` / Ambush in ${Math.ceil(Math.max(0,h.at-state.time))}s`;
   if(run.rift)riftwatch.hud(run);
+  if(run.bellRun)bellArcade.hud(run);
   meters(run);
   if(!run.meters)refreshPrompts();
  }

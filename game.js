@@ -901,21 +901,21 @@ function launchObsidianArmada(){
 function start(){
  if(document.getElementById('gameMode').value==='bell')return bellLine.start();
  if(document.getElementById('gameMode').value==='dogfight'&&typeof dogfightMode!=='undefined'){dogfightMode.menu();return;}
- if(['arcade','rift','starfighter'].includes(document.getElementById('gameMode').value)&&typeof arcadeMode!=='undefined'){arcadeMode.menu(document.getElementById('gameMode').value);return;}
+ if(['arcade','rift','bell-arcade','starfighter'].includes(document.getElementById('gameMode').value)&&typeof arcadeMode!=='undefined'){arcadeMode.menu(document.getElementById('gameMode').value);return;}
  configureBattlefield();dialoguePlayer?.stop();enableAudio();PY=BASE_PY;state=fresh(ui.difficulty.value);state.story={seen:new Set()};startRebuild();state.rebuild.emerge=true;state.player.x=W/2;state.mode='playing';clearFlightInput();ui.overlay.hidden=true;ui.choices.hidden=true;canvas.focus({preventScroll:true});hud();requestGameFrame();showStory('entry-1');}
 function updateArcadeMenuScore(){
  const score=document.getElementById('arcadeMenuScore');
  if(!score)return;
- const theme=document.getElementById('gameMode').value,arcade=['arcade','rift','starfighter'].includes(theme)&&typeof arcadeMode!=='undefined';
+ const theme=document.getElementById('gameMode').value,arcade=['arcade','rift','bell-arcade','starfighter'].includes(theme)&&typeof arcadeMode!=='undefined';
  score.hidden=!arcade;
  if(arcade)for(const node of document.querySelectorAll?.('[data-fleet-score]')??[])node.textContent=arcadeMode.bestLabel(arcadeMode.bestScore(ui.difficulty.value,node.dataset.fleetScore,theme),theme);
  if(arcade){
   const best=arcadeMode.bestScore(ui.difficulty.value,undefined,theme);
-  score.textContent=`${theme==='starfighter'?'Star Wars Arcade':theme==='rift'?'Star Trek Arcade 2.0':'Arcade'} high score · ${best.toLocaleString()}`+(theme!=='starfighter'?' · '+arcadeMode.rankAt(best).name:'');
+  score.textContent=`${theme==='starfighter'?'Star Wars Arcade':theme==='rift'?'Star Trek Arcade 2.0':theme==='bell-arcade'?'Arcade 2.0':'Arcade'} high score · ${best.toLocaleString()}`+(theme!=='starfighter'?' · '+arcadeMode.rankAt(best).name:'');
  }
  const ladder=document.getElementById('arcadeRankLadder'),list=document.getElementById('arcadeRankList');
- if(ladder)ladder.hidden=!['arcade','rift'].includes(theme);
- if(list&&['arcade','rift'].includes(theme))list.textContent=arcadeMode.ranks.map(rank=>rank.name+' · '+(rank.score?rank.score.toLocaleString():'Starting status')).join('\n');
+ if(ladder)ladder.hidden=!['arcade','rift','bell-arcade'].includes(theme);
+ if(list&&['arcade','rift','bell-arcade'].includes(theme))list.textContent=arcadeMode.ranks.map(rank=>rank.name+' · '+(rank.score?rank.score.toLocaleString():'Starting status')).join('\n');
 }
 // The how-to panel follows the selected mode and shows only before a game starts.
 function showHowToPlay(){
@@ -3152,13 +3152,13 @@ function update(dt,syncHud=true){
  }
  state.beams=state.beams.filter(b=>b.age<b.charge+(b.superlaser?.45:.22));
  state.shots=state.shots.filter(s=>s.life>0&&s.y>-70&&s.y<H+70&&s.x>-70&&s.x<W+70);
- state.enemies=state.enemies.filter(e=>{if(e.hull>0)return true;if(e.gone)return false;if(e.riftKind)riftwatch.killed(e);if(e.wing?.opening&&!e.wing.defensive)scatterPicket();if(e.name==='FEZ GAZAR')transmit('defeat-gazar','PATROL COMMANDER FEZ GAZAR','Then log it as something else. Bajork holds the next lane, USS Reckoning, and he does not file reports.');if(e.type==='courier')courierCaught();if(e.type==='mine'){burst(e.x,e.y,'#ff6a3d',14);return false;}if(e.type==='cube'){state.respawnsSuppressed=true;state.notice={text:state.arcade?.theme==='starfighter'?'DEATH STAR DESTROYED / REINFORCEMENTS CUT OFF':'COMMAND CUBE DESTROYED / REINFORCEMENTS CUT OFF',until:state.time+5};}if(Object.hasOwn(MINIBOSSES,e.type))miniBossDefeated(e);state.kills++;burst(e.x,e.y,'#ffb25d',35);tone('explosion');dropHullSalvage(e);dropShieldSalvage(e);return false;});
+ state.enemies=state.enemies.filter(e=>{if(e.hull>0)return true;if(e.gone)return false;if(e.riftKind)riftwatch.killed(e);if(e.bellHull&&state.arcade?.bellRun)bellArcade.killed(e);if(e.wing?.opening&&!e.wing.defensive)scatterPicket();if(e.name==='FEZ GAZAR')transmit('defeat-gazar','PATROL COMMANDER FEZ GAZAR','Then log it as something else. Bajork holds the next lane, USS Reckoning, and he does not file reports.');if(e.type==='courier')courierCaught();if(e.type==='mine'){burst(e.x,e.y,'#ff6a3d',14);return false;}if(e.type==='cube'){state.respawnsSuppressed=true;state.notice={text:state.arcade?.theme==='starfighter'?'DEATH STAR DESTROYED / REINFORCEMENTS CUT OFF':'COMMAND CUBE DESTROYED / REINFORCEMENTS CUT OFF',until:state.time+5};}if(Object.hasOwn(MINIBOSSES,e.type))miniBossDefeated(e);state.kills++;burst(e.x,e.y,'#ffb25d',35);tone('explosion');dropHullSalvage(e);dropShieldSalvage(e);return false;});
  if(state.playtest==='obsidian'&&state.enemies.length===0){
   state.mode='won';clearFlightInput();state.shots=[];
   overlay('Obsidian Armada','Fifteen down','Engineering reports that the enemy lances were most effective at lighting up the viewscreen.','Begin patrol');
   return;
  }
- if(state.arcade)arcadeMode.update();
+ if(state.arcade)arcadeMode.update(dt);
  if(state.respawnsSuppressed&&!state.arcade)state.enemies=state.enemies.filter(e=>e.ambusher||e.arrival<=state.time);
  updateCounterattack(dt);
  if(state.mode!=='playing')return;
@@ -3213,13 +3213,14 @@ const gameModeSelector=document.getElementById('gameMode');
 ui.difficulty.addEventListener?.('change',updateArcadeMenuScore);
 gameModeSelector.onchange=()=>{
  if(ui.gameShell.dataset)ui.gameShell.dataset.menuTheme=gameModeSelector.value||'campaign';
- const arcade=['arcade','rift','starfighter'].includes(gameModeSelector.value),dogfight=gameModeSelector.value==='dogfight';
+ const arcade=['arcade','rift','bell-arcade','starfighter'].includes(gameModeSelector.value),dogfight=gameModeSelector.value==='dogfight';
  if(typeof dogfightMode!=='undefined')dogfightMode.closePicker();
  showHowToPlay();
  ui.start.hidden=false;
  ui.start.textContent=dogfight||arcade?'Choose ship':'Begin patrol';
  showCampaignSlots();
  if(state.mode!=='briefing')return;
+ if(gameModeSelector.value==='bell-arcade'){ui.label.hidden=false;ui.label.textContent='STARSHIP PATROL ARCADE 2.0';ui.title.textContent='The Bell Circuit';ui.message.textContent='Fly the Bell Line campaign’s six fields in an endless patrol. Recover lost signals, chain kills, and break the Glasswright and Listener formations. Choose any of five Federation ships. Beat your personal record.';return;}
  if(gameModeSelector.value==='rift'){ui.label.hidden=false;ui.label.textContent='STAR TREK ARCADE 2.0';ui.title.textContent='Riftwatch';ui.message.textContent='Fly your favorite Federation ship into a repeating frontier gauntlet. Rescue escape pods between attack runs, build a score chain, and face a cloaked warbird and a Borg interdictor.';return;}
  if(gameModeSelector.value==='bell'){ui.label.hidden=false;ui.label.textContent='A SECOND STARSHIP PATROL CAMPAIGN';ui.title.textContent='The Bell Line';ui.message.textContent='Six operations aboard the Reckoning. A distress signal is repeating across an abandoned relay chain. It has your voice.';return;}
  const campaign=!(arcade||dogfight);
@@ -3305,8 +3306,8 @@ function syncShipRender(){
 }
 window.addEventListener('resize',fitShipRender);
 function hud(){const p=state.player;
- syncScreen();const mast=document.getElementById('campaignMasthead'),mastText=state.bell?'THE BELL LINE':'Halcyon Veil';if(mast&&mast.textContent!==mastText)mast.textContent=mastText;
- if(ui.gameShell.dataset)ui.gameShell.dataset.mode=state.dogfight?'dogfight':state.bell?'bell':state.arcade?'arcade':'';
+ syncScreen();const mast=document.getElementById('campaignMasthead'),mastText=state.bell?'THE BELL LINE':state.arcade?.bellRun?'THE BELL CIRCUIT':'Halcyon Veil';if(mast&&mast.textContent!==mastText)mast.textContent=mastText;
+ if(ui.gameShell.dataset){ui.gameShell.dataset.mode=state.dogfight?'dogfight':state.bell?'bell':state.arcade?'arcade':'';ui.gameShell.dataset.arcadeTheme=state.arcade?.theme??'';}
  const shipName=document.querySelector?.('.ship-name');if(shipName&&!state.dogfight)shipName.textContent=state.arcade?(state.arcade.theme==='starfighter'?starfighterMode.ships[state.arcade.ship].name:dogfightMode.SHIPS[state.arcade.ship].name):'USS Reckoning';
  ui.gameShell.classList?.toggle('opening-emergency',Boolean(state.mode==='playing'&&state.rebuild&&state.rebuild.stage<3));
  if(state.dogfight){syncShipRender();ui.gameShell.dataset&&(ui.gameShell.dataset.boot='3');dogfightMode.hud();if(typeof mobileControls!=='undefined')mobileControls.sync();return;}
@@ -3494,6 +3495,7 @@ function draw(){
  }
  if(state.bell)bellLine.paintField(ctx);
  if(state.arcade?.rift)riftwatch.field(ctx);
+ if(state.arcade?.bellRun)bellArcade.field(ctx);
  if(state.bajorkIntro&&typeof paintBajorkEntrance==='function'){
   paintBajorkEntrance(ctx,state.bajorkIntro,state.player,PY);
   return;
@@ -3633,6 +3635,7 @@ function draw(){
  }
  for(const p of state.particles){if(typeof paintParticle==='function'){paintParticle(ctx,p);continue;}ctx.globalAlpha=Math.min(1,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,3,3);}ctx.globalAlpha=1;ctx.fillStyle='#849bb7';ctx.font='11px monospace';
  if(state.bell){bellLine.paintHud(ctx);return;}
+ if(state.arcade?.bellRun){bellArcade.paintHud(ctx);return;}
  const shownSector=Math.max(1,Math.min(state.journey||state.gate||state.mode==='upgrade'?state.next:state.next+1,encounters.length));
  ctx.fillText(state.arcade?`${state.arcade.theme==='starfighter'?'STAR WARS ARCADE':state.arcade.rift?'RIFTWATCH':'ARCADE'} / WAVE ${state.arcade.wave}`:`${difficultyRules().name.toUpperCase()} / SECTOR ${shownSector} OF ${encounters.length}`,24,28);ctx.fillText(state.enemies.length?'HOSTILES ACTIVE':state.gate?'BLOCKADE ONLINE':state.arcade?'NEXT WAVE AHEAD':state.journey?'NEXT PATROL AHEAD':'FORWARD VECTOR',W-155,28);
  if(state.journey&&!state.gate){const route=encounters[state.journey.index],progress=Math.max(0,Math.min(1,(state.distance-route.at)/SECTOR_LENGTH));ctx.fillStyle='#a5c4cf';ctx.fillText(`ROUTE ${Math.floor(progress*100)}% / PATROL ${state.journey.nextWave}/${route.waves.length}`,24,74);ctx.fillStyle='#293d49';ctx.fillRect(24,82,175,3);ctx.fillStyle='#a5d2e8';ctx.fillRect(24,82,175*progress,3);}

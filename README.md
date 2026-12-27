@@ -211,6 +211,16 @@ New assets are in `assets/bell-line/`: three illustrated keyframes, three tactic
 
 Tests: `node check.cjs` (existing engine suite), `node tools/bell-line-sim.cjs` (complete Medium route, simulated helm and weapons), and `python tools/bell-line-check.py` (actual mode selector, flight, pause, six operations, save isolation and retry in headless Chromium; requires Python Playwright and Chromium, optional `CHROMIUM=/path/to/browser`). `tools/bell-line-art.py` regenerates the vector assets.
 
+## Arcade 2.0: The Bell Circuit
+
+Select **Arcade 2.0** and then choose any of the five Federation ships. This is the endless companion to Campaign 2.0 (The Bell Line), not a replacement for Classic Arcade or Star Trek Arcade 2.0 (Riftwatch). Six named fields reuse the campaign's original sector backgrounds, seven animated enemy hulls, weapon effects and diegetic sound signatures. There is no campaign-story gate or flight-log overwrite.
+
+- Spindle kites weave, pilgrim needles lock their aim before firing, comb weavers throw fans, and spool tenders lay timed mines. The Glasswright projects a mirror image and deploys scouts below half health. The Listener's linked anchors must be eliminated first; its fan previews the safe opening and reinforcements arrive as the core weakens.
+- Collect amber signal capsules for 650+ points and 18 shield. A kill chain builds bonus multipliers within 3.8 seconds, up to 2×; a wave cleared without losing hull awards 400 points. Every clear patches shields and hull, with larger recovery after the command waves.
+- Each successive circuit adds reinforcements and increases hull, projectile speed and damage within explicit caps. All ship loadouts, keyboard, mobile, and gamepad mappings are shared with classic Arcade. High scores and ranks are isolated by ship and difficulty. The tactical panel shows wave, sector, chain, contacts, rescue count, and boss status.
+
+Repeatable combat and isolation check: `node tools/bell-arcade-sim.cjs`. Browser verification: `python tools/bell-arcade-check.py` (requires Python Playwright and Chromium; optional `CHROMIUM=/path/to/browser`).
+
 ## Star Trek Arcade 2.0: Riftwatch
 
 Choose **Star Trek Arcade 2.0** in Game mode, then select a Federation hull. This endless score attack uses the classic ships, mounts, movement, and keyboard/controller/touch mappings. Scores are separate per ship and difficulty; no campaign save or classic arcade record is replaced.

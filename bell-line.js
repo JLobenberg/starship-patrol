@@ -73,8 +73,11 @@ const bellLine=(()=>{
  }
  function defeat(){const b=state.bell;stopVoice();overlay('BELL LINE / SIGNAL LOST',b.failed?'Convoy scatter':'Reckoning disabled',b.failed||'Your flight log is intact. Return at full strength to the start of this operation.','Return to main menu');ui.continue.textContent='Retry '+missions[b.index].name;ui.continue.hidden=false;hud();}
  function announce(s,n=3){state.notice={text:s,until:state.time+n};}
- function enemy(type,x,ord,count){const h=HULLS[type],b=state.bell,scale={easy:.77,medium:1,hard:1.24,q:1.5}[state.difficulty],k=b.serial++;
-  let hp=Math.round(h.hp*scale),shield=Math.round((type==='anchor'?22:type==='glasswright'?58:type==='listener'?65:8)*scale);
+ function enemy(type,x,ord,count){const h=HULLS[type],b=state.bell??state.arcade?.bellRun,scale={easy:.77,medium:1,hard:1.24,q:1.5}[state.difficulty],k=b.serial++;
+  const arcade=state.arcade?.bellRun, lap=arcade?.lap??0;
+  // Arcade operates at its own HP/recovery curve; campaign stats are unchanged.
+  const arcadeHp={kite:30,needle:53,loom:80,spool:148,glasswright:630,anchor:118,listener:820};
+  let hp=Math.round((arcade?arcadeHp[type]*(1+Math.min(2,lap*.20)):h.hp)*scale),shield=Math.round((type==='anchor'?22:type==='glasswright'?58:type==='listener'?65:8)*scale*(arcade?1+Math.min(1,lap*.14):1));
   const e={bellHull:type,type:'bell-'+type,x,base:x,y:-95,r:h.r,hp,hull:hp,shield,maxShield:shield||1,secondaryShield:0,maxSecondaryShield:0,flash:0,impacts:[],arrival:state.time+ord*.36,
    bellSlot:k,homeY:type==='listener'?155:type==='anchor'?215:117+((k*67)%185),bellAt:2.25+ord*.53,age:0,travel:k%2?-1:1,wind:null,fire:Infinity,damage:8,interval:h.pace,speed:120};
   state.enemies.push(e);sprite(type);return e;
@@ -89,10 +92,11 @@ const bellLine=(()=>{
   if(Math.abs(s.x-q.x)<45&&y0<=q.y+20&&s.y>=q.y-20){b.cargo=Math.max(0,b.cargo-s.damage*1.3);s.life=0;burst(q.x,q.y,'#ffc57b',7);return true;}return false;
  }
  function bolt(e,angle,speed,damage,cargo=false){if(!enemyShotRoom(1))return;
+  const lap=state.arcade?.bellRun?.lap??0; speed*=1+Math.min(.30,lap*.035); damage*=1+Math.min(.40,lap*.04);
   state.shots.push({side:'enemy',kind:'enemyBolt',bellTint:cargo?'#ffb464':HULLS[e.bellHull].c,x:e.x,y:e.y+e.r*.53,vx:Math.sin(angle)*speed,vy:Math.cos(angle)*speed,r:e.bellHull==='listener'?7:5,damage:damage*({easy:.8,medium:1,hard:1.23,q:1.48}[state.difficulty]),life:6.4,bellCargo:cargo});
  }
  const aim=(x,y,e)=>Math.atan2(x-e.x,y-e.y);
- function move(e,dt){const b=state.bell,type=e.bellHull;if(!dt)return;e.age+=dt;
+ function move(e,dt){const b=state.bell??state.arcade?.bellRun,type=e.bellHull;if(!dt)return;e.age+=dt;
   const step=(a,to,k)=>a+clamp(to-a,-k*dt,k*dt);
   const boss=type==='listener'||type==='anchor',lo=type==='glasswright'&&e.hull<e.hp*.5;
   let tx=e.base,ty=e.homeY;
@@ -102,7 +106,7 @@ const bellLine=(()=>{
   if(type==='glasswright'){tx=W*(.5+(lo?.32:.25)*Math.sin(e.age*.59));ty=170+Math.sin(e.age*.53)*48;}
   if(type==='anchor'){ty+=Math.sin(e.age*.8+e.bellSlot)*13;}
   if(e.wind&&['needle','glasswright'].includes(type))tx=e.x;
-  e.x=clamp(step(e.x,tx,type==='glasswright'?260:145),e.r+18,W-e.r-18);e.y=step(e.y,ty,e.y<0?220:boss?110:165);
+  if(!state.arcade?.bellRun||state.arcade.held!==e){e.x=clamp(step(e.x,tx,type==='glasswright'?260:145),e.r+18,W-e.r-18);e.y=step(e.y,ty,e.y<0?220:boss?110:165);}
   if(e.y<65)return;
   if(type==='glasswright'&&lo&&!e.mirrorBreak){e.mirrorBreak=true;announce('GLASSWRIGHT   /   MIRROR SPLIT',2);enemy('kite',W*.18,0,2);enemy('kite',W*.82,1,2);sfx('echo');}
   if(type==='listener'&&e.hull<e.hp*.48&&!e.echoBreak){e.echoBreak=true;announce('CORE SURGE   /   TWO TENDERS INBOUND',2);enemy('spool',W*.2,0,2);enemy('spool',W*.8,1,2);sfx('cut');}
@@ -115,7 +119,7 @@ const bellLine=(()=>{
    else if(type==='listener'){const open=w.a;for(let j=-5;j<=5;j++)if(Math.abs(j*.14-open)>.15)bolt(e,j*.14,245,13);sfx('cut');}
    return;
   }
-  e.bellAt-=dt;if(e.bellAt>0)return;const cargo=type==='needle'&&missions[b.index].kind==='escort',target=cargo?convoyPos():{x:state.player.x,y:PY};
+  e.bellAt-=dt;if(e.bellAt>0)return;const cargo=type==='needle'&&Boolean(state.bell)&&missions[b.index].kind==='escort',target=cargo?convoyPos():{x:state.player.x,y:PY};
   let a=aim(target.x,target.y,e);if(type==='listener')a=clamp(a+(e.echoBreak?.32*Math.sin(e.age*.9):0),-.49,.49);const wind=type==='glasswright'?1.12:type==='needle'?.94:type==='listener'?1.48:.48;
   e.wind={a,cargo,left:wind,time:wind};if(type==='needle'||type==='listener')sfx('echo');
  }
@@ -123,7 +127,7 @@ const bellLine=(()=>{
  function reached(m){return Boolean(m&&Math.hypot(state.player.x-m.x,PY-m.y)<64);}
  function atSea(){return state.enemies.some(e=>e.hull>0);}
  function complete(){const b=state.bell;if(b.clearAt!=null)return;b.clearAt=state.time+2.15;b.phase='clear';state.shots=state.shots.filter(s=>s.side!=='enemy');state.beams=[];sfx('lift');announce('OPERATION COMPLETE   /   CHANNEL SECURED',2.1);}
- function mine(e){const b=state.bell;if(b.mines.length>=3)return;const dx=e.travel*(57+22*Math.sin(e.age));b.mines.push({x:clamp(state.player.x+dx,65,W-65),y:clamp(PY+17*Math.cos(e.age),350,H-95),life:2.2});}
+ function mine(e){const b=state.bell??state.arcade?.bellRun;if(b.mines.length>=3)return;const dx=e.travel*(57+22*Math.sin(e.age));b.mines.push({x:clamp(state.player.x+dx,65,W-65),y:clamp(PY+17*Math.cos(e.age),350,H-95),life:2.2});}
  function advance(dt){const b=state.bell,m=missions[b.index];if(b.phase==='clear'){if(state.time>=b.clearAt){if(b.index===5){b.won=true;b.cleared=6;write();brief(true);}else setup(b.index+1);}return;}
   b.elapsed+=dt;b.cool+=dt;
   for(const z of b.mines){z.life-=dt;if(z.life<=0){burst(z.x,z.y,'#efb977',16);if(Math.hypot(state.player.x-z.x,PY-z.y)<72)damage(state.player,17,z.x,z.y);sfx('beat');}}
@@ -181,7 +185,10 @@ const bellLine=(()=>{
   if(type==='glasswright'){c.globalAlpha=.22+.1*Math.sin(e.age*11);drawAsset(c,type,W-e.x,e.y+18,d,d);c.globalAlpha=1;}
   if(e.wind){const w=e.wind,progress=1-w.left/w.time;c.save();c.translate(e.x,e.y);c.rotate(-w.a);
    if(['needle','glasswright'].includes(type)){c.setLineDash([6,12]);stroke(c,(w.cargo?'#ffbb6b':'#ff987a')+(progress>.72?'d9':'7a'),progress>.72?3:1.4,()=>{c.moveTo(0,e.r);c.lineTo(0,H);});}
-   else if(type==='listener'){stroke(c,'#ffe7ae88',3,()=>c.arc(0,0,e.r+15,Math.PI*.34,Math.PI*.66));}
+   else if(type==='listener'){stroke(c,'#ffe7ae88',3,()=>c.arc(0,0,e.r+15,Math.PI*.34,Math.PI*.66));
+    // In the score-attack mode, preview the exact safe opening in the fan.
+    if(state.arcade?.bellRun){c.rotate(w.a);c.setLineDash([6,12]);for(let j=-5;j<=5;j++){const safe=Math.abs(j*.14-w.a)<=.15;c.strokeStyle=safe?'#90eed6a0':'#ffd89445';c.lineWidth=safe?2.4:1;c.beginPath();c.moveTo(Math.sin(j*.14)*e.r,Math.cos(j*.14)*e.r);c.lineTo(Math.sin(j*.14)*H,Math.cos(j*.14)*H);c.stroke();}c.setLineDash([]);}
+   }
    c.restore();}
   if(!drawAsset(c,type,e.x,e.y,d,d)){c.fillStyle=h.c;c.beginPath();c.moveTo(e.x-e.r,e.y-e.r/2);c.lineTo(e.x,e.y+e.r);c.lineTo(e.x+e.r,e.y-e.r/2);c.closePath();c.fill();}
   if(e.flash>.05){c.globalAlpha=Math.min(.7,e.flash*2);stroke(c,'#ffffff',3,()=>c.arc(e.x,e.y,e.r+3,0,Math.PI*2));}
@@ -197,5 +204,5 @@ const bellLine=(()=>{
   if(state.notice&&state.time<state.notice.until){c.textAlign='center';c.font='bold 13px monospace';c.fillStyle='#e7e7bc';c.fillText(state.notice.text,W/2,H-45,W-50);}
   c.restore();
  }
- return{missions,start,slots,dismiss,defeat,move,advance,hud:paintReadouts,paintField,paintEnemy,paintHud,stopVoice,syncVoice,convoyHit};
+ return{missions,start,slots,dismiss,defeat,move,advance,hud:paintReadouts,paintField,paintEnemy,paintHud,stopVoice,syncVoice,convoyHit,enemy,sfx,drawAsset};
 })();
